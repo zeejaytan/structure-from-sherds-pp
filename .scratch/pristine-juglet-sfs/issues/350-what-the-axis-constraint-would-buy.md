@@ -1,7 +1,6 @@
 # Ticket 350 — what the axis constraint would buy
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 350-what-the-axis-constraint-would-buy, in /c/PR/worktrees/structure-from-sherds-pp/350
 **Worker:** dsh one-shot subagent w350, dispatched 2026-11-14 by the lead
 **Waits for:** nothing — ticket 349 landed 2026-11-14

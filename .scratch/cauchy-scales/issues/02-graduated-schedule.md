@@ -13,7 +13,7 @@ actually measured rather than the one the research report predicted.
 **Blocked by:** 01 — measured. Done: the endpoints in this ticket come from the
 38,584 dump files of job 32696452, not from guesses.
 
-**Status:** done (hunk landed `fd3e42f`, run `32722789`, verdict below;
+**Status:** resolved (hunk landed `fd3e42f`, run `32722789`, verdict below;
 boxes ticked 2026-10-12)
 
 ## What E-0 measured (the only premise this ticket rests on)

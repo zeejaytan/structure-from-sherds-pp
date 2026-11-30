@@ -1,7 +1,6 @@
 # Ticket 346 — which candidate of a pair the picker takes, and by what number
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 346-which-candidate-of-a-pair-the-picker-takes, in /c/PR/worktrees/structure-from-sherds-pp/346
 **Worker:** dsh one-shot subagent b10b2864, dispatched 2026-11-14 by the lead
 **Waits for:** nothing -- ticket 345 landed 2026-11-14 (the 5-7 join is already 8.9 mm from its own profile when it is made); work only in the worktree this ticket opens

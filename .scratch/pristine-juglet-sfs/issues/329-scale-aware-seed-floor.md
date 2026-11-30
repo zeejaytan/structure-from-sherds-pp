@@ -1,7 +1,6 @@
 # Ticket 329 — Scale-aware seed floor: a pair registers on the evidence its pieces can supply
 
 **Status:** wontfix — dropped by the conservator 2026-11-11 (m03342): the binding gate is the edgeline's physical length, not the count floor this ticket edits; bar 1 evidence kept, bars 2-7 never run, branch not merged
-**Working in:** dropped (worker stood down; bar 1 was measured, bars 2-7 not started)
 **Branch:** 329-scale-aware-seed-floor, in C:/PR/worktrees/structure-from-sherds-pp/329
 **Answers:** S1
 **Depends on:** 328 (cured Juglet trees and final binaries; bar 1 is its ten-pot confirmation), 326 (diag harness and scale-measurement code; branch not merged — run-dir copies cited below)

@@ -1,7 +1,6 @@
 # Ticket 353 - how the pair's spin is chosen
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 353-how-the-pair-spin-is-chosen, in /c/PR/worktrees/structure-from-sherds-pp/353
 **Worker:** dsh one-shot subagent w353, dispatched 2026-11-14 by the lead
 **Waits for:** nothing - ticket 350 landed 2026-11-14 and closed the axis question

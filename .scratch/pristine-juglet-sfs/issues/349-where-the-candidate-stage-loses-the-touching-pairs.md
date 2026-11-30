@@ -1,7 +1,6 @@
 # Ticket 349 — where the candidate stage loses the touching pairs
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 349-where-the-candidate-stage-loses-the-touching-pairs, in /c/PR/worktrees/structure-from-sherds-pp/349
 **Worker:** dsh one-shot subagent w349, dispatched 2026-11-14 by the lead
 **Waits for:** nothing — ticket 348 landed 2026-11-14

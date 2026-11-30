@@ -1,7 +1,6 @@
 # Ticket 344 — one bounded bar arm: does admitting 5-7 buy accuracy
 
 **Status:** needs-info
-**Working in:** chat on Thinkbook16 (2026-11-14)
 **Branch:** to be created at start by `scripts/ticket_dispatch.sh`; work only in the worktree it names
 **Answers:** S1
 **Depends on:** 341 (the numbers behind the refusals), 340 (which candidate is applied), 337 (widening the branch window did not help)

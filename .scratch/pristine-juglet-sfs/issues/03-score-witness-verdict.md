@@ -8,7 +8,7 @@ reassembly looked at (not just counted), and S3 updated — so the loop closes i
 
 **Blocked by:** 02 (needs the run output).
 
-**Needs-eye:** `visual-qa/preview/manifest-juglet-pristine.json` (stage the pair with the visual-qa-helper; mesh/point-cloud pair, never a bare picture)
+**Needs-eye:** `visual-qa/preview/retired/manifest-juglet-pristine.json` (stage the pair with the visual-qa-helper; mesh/point-cloud pair, never a bare picture)
 
 **Status:** results-in — attributed + staged by juglet-score-worker 2026-10-15; S3 verdict + board rebuild with lead
 

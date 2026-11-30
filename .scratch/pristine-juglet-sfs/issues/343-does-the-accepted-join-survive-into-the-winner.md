@@ -1,7 +1,6 @@
 # Ticket 343 — does the accepted 1-2 join survive into the winning state
 
 **Status:** needs-info
-**Working in:** chat on Thinkbook16 (2026-11-14)
 **Branch:** to be created at start by `scripts/ticket_dispatch.sh`; work only in the worktree it names
 **Answers:** S1
 **Depends on:** 342 (which join the winner carries), 340 (which candidate the search accepts), 338 (the final errors)

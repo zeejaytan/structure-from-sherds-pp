@@ -1,7 +1,6 @@
 # Ticket 339 — which admission boundary drops the join
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-13)
+**Status:** resolved
 **Branch:** 339-which-admission-boundary-drops-the-join, in /c/PR/worktrees/structure-from-sherds-pp/339
 **Answers:** S1
 **Depends on:** 338 (the loss is before the fit), 337 (width is not the next lever), 336 (stage trace; leave it)

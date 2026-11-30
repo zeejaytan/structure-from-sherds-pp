@@ -1,7 +1,6 @@
 # Ticket 356 - does the surface separate the joins the breakline cannot
 
 **Status:** ready-for-agent
-**Working in:** chat on Thinkbook16 (2026-11-14)
 **Branch:** to be created at dispatch
 **Worker:** unassigned
 **Waits for:** nothing - ticket 354 landed 2026-11-14

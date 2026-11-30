@@ -1,7 +1,6 @@
 # Ticket 348 — what the joins are worth once the contact is measured
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 348-what-the-joins-are-worth-once-the-contact-is-measured, in /c/PR/worktrees/structure-from-sherds-pp/348
 **Worker:** dsh one-shot subagent w348, dispatched 2026-11-14 by the lead
 **Answers:** S1

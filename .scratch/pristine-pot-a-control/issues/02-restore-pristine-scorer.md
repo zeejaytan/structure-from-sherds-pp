@@ -25,7 +25,7 @@ COMMIT b35905b421e875169130b0cc1f264e03af1b57df — C2-restore: pairwise axis ga
 
 Answers: S1
 
-Status: done (lead-verified 2026-10-20: criteria 1-3 green, see Comments; VERDICT-matcher spacing fix outstanding as follow-up)
+Status: resolved (lead-verified 2026-10-20: criteria 1-3 green, see Comments; VERDICT-matcher spacing fix outstanding as follow-up)
 
 ## Comments (lead, 2026-10-20)
 

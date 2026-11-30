@@ -1,7 +1,6 @@
 # Ticket 345 — the step-0 join was never shape-tested: what does the test say about it
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 345-the-step-0-join-was-never-shape-tested, in /c/PR/worktrees/structure-from-sherds-pp/345
 **Worker:** dsh one-shot subagent d299a21d, dispatched 2026-11-14 by the lead
 **Answers:** S1

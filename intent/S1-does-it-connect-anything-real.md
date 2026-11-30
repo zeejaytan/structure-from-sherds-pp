@@ -1079,18 +1079,12 @@ along the surface - five to eight times that floor - yet the in-zone RMS barely 
 median over 11-39 mm). At the best spin the key's rotation error grows on 8 of the 13 measurable joins and
 shrinks on 5, which is what a noise-level argmin looks like.
 
-**So the residue is not a spin the fit failed to optimise.** The pair fit's 3-14 deg of residual spin is real,
-but the contact curve cannot see it, and the 165.65 deg on 6-7 is a genuine back-to-front correspondence (the
-run's own `SIGN-AXIS: accepted, axes are direction-consistent (0% of pairs > 90 deg)` rules out an axis-sign
-artefact). The lever is therefore the data - denser or longer contact, i.e. the scale lane - or an objective
-that registers along the arc rather than across it; not another spin estimator, and not the axis, which 350
-showed buys two joins.
+**The sweep cannot decide why the residual turn remains.** The curve is flat around its
+minimum at the tested placement. One run and fixed translation limit the result, and
+pairs 3-5 and 4-6 have no dots in the zone at any angle. Pair 6-7 is back-to-front at
+165.65 deg. The run reported direction-consistent axes (0% of pairs above 90 deg).
 
-**Limits.** One log (r1), translation held throughout: this tests the spin at a fixed placement, not a joint
-pose search, and not run-to-run variation. The two rows with no dots in the zone at any angle (3-5, 4-6) read
-not-determinable for the translation's sake.
-**Correction (2026-11-14).** The conclusion above overreaches, and the sentence "the lever is the data" is
-withdrawn. Three choices in 353 each suppress the signal: the sweep ran at the candidate's own translation
+Three choices in 353 each suppress the signal: the sweep ran at the candidate's own translation
 (up to 24 mm off the axis, where the pieces are not in contact at all), it scored only dots already inside
 3.0 mm so a wrong spin can look good by losing the dots that would show it, and it required the gap to rise
 on **both** sides of the minimum. Re-run at the true pose with the dot set frozen at zero turn (the lead's
@@ -1282,14 +1276,10 @@ the search was changed. The reason nothing had to be is measurable: at the GT po
 engine, same 50 bar, three segmentations, and only the older two refuse the true placement. The overlap test was
 counting the spurious off-lip flap; the flap is gone, so the test passes the pair it should pass.
 
-Two things to carry forward. `score58.py`'s 4.596 bar is a 1x bar and reports 0 of 9 on a 3x bundle; the bar has
-to be derived from `SFS_TREE_UNITS_PER_MM`, not typed. And the non-adjacent pair 4-6 (62.9 deg / 14.3 mm at its
-fit) still rides inside the single correct cluster: a wrong join inside a right assembly is invisible to
-chamfer, so the join table is what certifies an assembly, not the picture.
-
-**Amended by the lead, same day:** the 9 of 9 is a seating only when its bar is said out loud. The staged mesh is
-the 3x file, so the own-place bar is 13.788 tree units, not score58's hard-coded 4.596; and the join table, not
-the chamfer, is what certifies the assembly while a false 4-6 join can ride inside the correct cluster.
+The staged mesh is at 3x scale. Its 9 of 9 seated sherds use a bar of 13.788 tree units
+derived from `SFS_TREE_UNITS_PER_MM`. `score58.py` uses a hard-coded 1x bar of 4.596
+and reports zero on that bundle. Read the join table alongside the seating count.
+It catches the false non-adjacent 4-6 join (62.9 deg / 14.3 mm at its fit) inside the correct cluster.
 
 Reading: `fixed-edgeline-keeps-6-7`. What it means for S1: with the breakline fixed, an assembly the search can
 certify exists - the open problem is no longer whether the pipeline can put the juglet back together, but which

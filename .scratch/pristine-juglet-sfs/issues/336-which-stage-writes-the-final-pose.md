@@ -1,7 +1,6 @@
 # Ticket 336 — which stage writes the final pose? Trace each true join from the candidate list to the output transform
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-13)
+**Status:** resolved
 **Branch:** 336-which-stage-writes-the-final-pose, in /c/PR/worktrees/structure-from-sherds-pp/336
 **Answers:** S1
 **Depends on:** 335, 334, 333, 331, 328

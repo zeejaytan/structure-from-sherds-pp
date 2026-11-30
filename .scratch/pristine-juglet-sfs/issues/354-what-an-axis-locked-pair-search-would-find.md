@@ -1,7 +1,6 @@
 # Ticket 354 - what an axis-locked pair search would find
 
-**Status:** landed
-**Working in:** chat on Thinkbook16 (2026-11-14)
+**Status:** resolved
 **Branch:** 354-what-an-axis-locked-pair-search-would-find, in /c/PR/worktrees/structure-from-sherds-pp/354
 **Worker:** dsh one-shot subagent w354, dispatched 2026-11-14 by the lead
 **Waits for:** nothing - ticket 353 landed 2026-11-14 (its reading is corrected below)

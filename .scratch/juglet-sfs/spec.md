@@ -1,5 +1,7 @@
 # juglet-sfs: test the 65 mm Palestinian Juglet end to end on SFS++
 
+**Answers:** S1, S2
+
 9 hand-built sherds (tora `juglet_gt.hdf5`, conservator's Blender reassembly
 2026-08-10). SFS++ has never seen this object. Two open questions meet here:
 
