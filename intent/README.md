@@ -11,12 +11,14 @@ developing, and a thin project honestly gets two questions rather than a forced 
 This folder is **state, not a log**. The research-phase writeups at the repo root
 (`docs/notes/ROOT_CAUSE_DIAGNOSIS.md`, `docs/notes/NURBS_FIX_RESULTS.md`, and the rest) are the log.
 
-Prefix **`S`**, permanent. Numbers are never reused. **S3 is next.**
+Prefix **`S`**, permanent. Numbers are never reused. **S5 is next.**
 
 | # | Question | Status | Blocked by |
 |---|---|---|---|
 | [S1](S1-does-it-connect-anything-real.md) | After the unit-conversion fixes, does it find any real joins? | open — the zero result predates the fixes | none |
 | [S2](S2-axial-symmetry-and-our-material.md) | Is the axial-symmetry assumption compatible with Rabati material? | open | none |
+| [S3](S3-does-the-untouched-program-connect-the-juglet.md) | Does the authors' untouched program find any joins on the Juglet? | resolved 2026-10-15 (0/10 honest; render witness pending) | none |
+| [S4](S4-barone-uneroded-reassembly.md) | Does our current SfS++ pipeline reassemble Barone et al.'s uneroded archive? | open | none |
 
 ## What is established
 
