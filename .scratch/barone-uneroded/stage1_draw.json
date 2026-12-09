@@ -1,0 +1,128 @@
+{
+ "record": "10.15161/oar.it/396dr-9yj86",
+ "seed": 20261204,
+ "rule": "first non-control 11-20 breakage of each form, in draw order",
+ "source_listing": "uneroded_dataset.zip central directory, md5 7a5e84800119fdd55a9ba28c0fe0463e",
+ "n": 5,
+ "n_control": 0,
+ "smoke_of": "draw.json",
+ "breakages": [
+  {
+   "form": "class_1",
+   "breakage": "13",
+   "band": "11-20",
+   "sherds": 11,
+   "control": false,
+   "uuids": [
+    "0a29090d-6a7f-444a-841c-4a19bd431ea0",
+    "44a43b5f-0388-47bb-aa81-4d8da0647de2",
+    "68b836f6-bfe5-4b5e-a0e6-f57f1c284d85",
+    "756b969c-c763-4fae-8a40-2a1af37c4a6a",
+    "88aee6d7-c476-43d5-a28f-bdac52e41871",
+    "8b684e74-9d07-46bf-96ea-8814979d922a",
+    "8c798f44-fb7e-4c38-bbda-48598441a8a3",
+    "b79ecfdb-938e-429a-92cd-adebd580e598",
+    "df4b402f-eb51-46e3-90cd-eb5780782b82",
+    "eb14a5a5-7c56-4249-b84e-be4285b7025d",
+    "eb71e8d5-74e8-464a-81ee-a4e29ab3a977"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "01",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "0da58bfe-690c-42ed-866d-907a3d96c24d",
+    "33a03464-fd47-414d-91c6-b4105f26b860",
+    "37dba29d-62f9-433e-972e-d28513662da7",
+    "3ff48f4d-07e3-4155-a0dc-10e5ebf1dfe8",
+    "5ffe81a7-fcf2-4af5-92d6-fe2f71741679",
+    "86beb85e-2148-43cb-8a31-a664343d94e1",
+    "9c64be87-f3d6-45eb-bd7e-6d41081c87ad",
+    "a09eec5a-fbd3-4710-9892-bfea5585918d",
+    "ac0a4051-cd74-47c3-9dfe-f5517883b324",
+    "b095e3b0-9aee-4473-9eb7-2a093cbf12a3",
+    "d25e7c4a-6703-4211-8997-a2b11f0ddd41",
+    "ea3b55d8-13fb-4820-abc0-ce53505b548d",
+    "f88f7785-065a-485a-a0b0-f4fa2902be4f"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "14",
+   "band": "11-20",
+   "sherds": 19,
+   "control": false,
+   "uuids": [
+    "071cb397-ebf7-425a-8b33-025a84a88f37",
+    "26d91f66-35b8-4b8c-ad4d-6a77e0564814",
+    "354357f7-0897-470f-9a07-11d17e7c2c96",
+    "3c22d7c3-ba6e-4b84-9b83-10301bbc4770",
+    "5d665886-03ff-4009-9423-15695b2c55bb",
+    "60aaaa21-e092-4e46-bb24-648ba393a435",
+    "7acdd2dd-75bc-4bf7-ab24-2f0432dc4c40",
+    "89d666cc-fae8-4bce-bf7f-0a450943377b",
+    "8a2cc2a7-25e3-4527-832f-6f0c4f2c9608",
+    "8bb80c25-f9af-4084-a1c9-2ede9f0629d9",
+    "98ec9948-8b82-441e-88c2-b19b7844f3e5",
+    "9e0ce826-4e72-4fb2-bbeb-27d7962329a4",
+    "a82ec167-eecf-4465-84da-e55d059f5ee9",
+    "c9362172-c310-4e92-b613-3039f42466a5",
+    "ccc68e55-8f41-4300-9851-f31a8fa3d3c7",
+    "ccd90da7-6301-415a-9ade-0daa3e920a6b",
+    "d9ab3261-96f8-41a1-8ee4-fff9a4d03932",
+    "e17ae6d6-af2f-44bc-942d-ba99691a8589",
+    "f856daea-0613-4d30-a95b-ecee1b6447db"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "11",
+   "band": "11-20",
+   "sherds": 15,
+   "control": false,
+   "uuids": [
+    "14508de9-dc1b-4fd2-8d2d-256da35ebca9",
+    "16f8caad-5a17-4c04-b8f4-53636bd34cb7",
+    "27031cb5-4075-492d-9791-cffd7e07d468",
+    "31c9457c-6078-4e80-a393-238ea2b8b822",
+    "325f2bd6-f2fa-4901-a48d-7783a4e46bc3",
+    "5cf7e5e7-9f39-4e96-a865-c1f9b4975fa0",
+    "7b16252e-3d63-4d4f-a35a-7aec4bf6eeec",
+    "85181071-9212-4d4e-a567-7eef5176e57f",
+    "91fe6362-9735-47c6-a5c8-3af7a71f97fc",
+    "a9552575-bb1a-4b8b-bc68-d4b135a8926c",
+    "c5d624d9-10d6-4478-9de0-1ad572979d2d",
+    "ed1fb803-47d0-4f33-822c-72c53157ae9c",
+    "f0f342c2-884c-4208-b920-d909138515dc",
+    "f9d175d5-7cf1-4814-8058-de8d37b8aea8",
+    "fcdc024b-1989-4c8e-890e-2b0b94036ab4"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "12",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "08086552-43a9-4f8a-8e7a-05ad8e21e295",
+    "0ed2a1c6-1e1d-4e4c-a6ea-6c5654339811",
+    "16800e3e-1a0d-41b0-9bee-68dae01bd65e",
+    "1d86897e-18d3-4947-99c0-a329b207d336",
+    "472d9211-4a60-4265-b5a9-bac9434caf23",
+    "539aff4c-735d-498c-8935-5b3ab2b3a856",
+    "6184505f-e03e-472c-8fd5-5bb8ff7abcd9",
+    "82099ec5-e05c-4c7c-b39e-2453ee9d7b64",
+    "84e965c2-4124-41d6-b3cb-f045187f81cb",
+    "92ef2477-359d-45b7-84a0-cbd9a2590633",
+    "a64dab01-ec0a-42aa-9e4a-b1a2d9131b8d",
+    "b8474093-2334-44f7-94ed-f764a77ee0d7",
+    "ca409ca7-6efa-4bc3-8d66-a9cee3bd3a88"
+   ]
+  }
+ ],
+ "total_sherds": 71
+}

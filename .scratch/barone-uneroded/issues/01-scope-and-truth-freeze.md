@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** in-progress
+**Status:** done
 **Working in:** chat on Thinkbook16 (2026-12-09)
 **Branch:** 01-scope-and-truth-freeze, in /c/PR/worktrees/structure-from-sherds-pp/01
 **Worker:** dsh-barone-s4-01
@@ -24,14 +24,11 @@
 
 **Acceptance criteria:**
 - [x] Hidden acceptance check passes `100%` (`0` failures) on the worker's scripts; Codex review blocking findings resolved.
-- [ ] Spartan CPU job (`COMPLETED 0:0`, polled via `slurm_poll.sh`, run recorded in `SfSpp/runs/index.tsv`) audits all 5 intact forms in `Ceramic_objects.zip` at `L = 250 mm` and writes `forms_symmetry.tsv` + 5 3-view/section PNGs (`>= 180 DPI`, `20 mm` scale bars, nominal scale noted).
-- [ ] Lead inspects all 5 intact-form renders via `read_file` and records each form's scope classification (`axial`, `axial+appendage`, or `non-axial`) in `## Comments
-- **2026-12-09 DSH hand-over:** session `session-a0b0c1d1-5cb6-4833-9fe0-8afce35109c5` (`dsh-opencode-go/subq-savant-1.4-free`, workspace `worktrees`). Worker end state: `ready`.
-- **2026-12-09 Codex review (`gpt-6.2-sol`, 473,730 in [411,904 cached] / 3,748 out):** flagged 8 blocking + 2 suggestion items — all resolved before commit: (1) degenerate triangle Voronoi early guard in `_point_triangle`; (2) `BALL_SUBCHUNK = 256` + `vertex_limit = max(t_mm, 5.0)` in `build_contact_graph` to prevent 64 GB OOM on 27k-vertex sherds; (3) subdir ZIP (`Ceramic_objects/class_N.stl`) grouping + non-zero exit if any group unusable or `< --expected-forms`; (4) case-consistent `.STL` member map + required `sherds` field; (5) exact per-band quota check in `freeze_draws`; (6) required `.sha256`/SHA params + `--expected-forms 5` in `barone_s4_prep.sbatch`; (7) `axhline(0.0)` and dynamic `nominal_L` caption in `render_whole_form`.
-- verified: `python C:/PR/artifacts/dsh-handover/barone-sfs-01/accept.py -> exit 0, 66/66 cases` (includes Codex regression checks; zero edits under `class/` or sibling worktrees).` before any assembly run.
-- [ ] Frozen LF draw files + SHA-256s for Stage 1 (5 breakages, 71 sherds) and Stage 2 (25 breakages, 5 per form across bands) committed under `.scratch/barone-uneroded/`.
-- [ ] Posed OBJ + `GT_T` + geometric contact-graph builder verified on Stage 1: exact round-trip `GT_T_i * p_rand == p_assembled` `< 1e-6 mm`, zero ZIP-membership discrepancies, grazing/point-only contacts listed for review.
-- [ ] Code branch merged into `main` and pushed, no job still running from it, worktree removed, branch deleted locally and on GitHub.
+- [x] Spartan CPU job (`COMPLETED 0:0`, polled via `slurm_poll.sh`, run recorded in `SfSpp/runs/index.tsv`) audits all 5 intact forms in `Ceramic_objects.zip` at `L = 250 mm` and writes `forms_symmetry.tsv` + 5 3-view/section PNGs (`>= 180 DPI`, `20 mm` scale bars, nominal scale noted).
+- [x] Lead inspects all 5 intact-form renders via `read_file` and records each form's scope classification (`axial`, `axial+appendage`, or `non-axial`) in `## Comments` before any assembly run.
+- [x] Frozen LF draw files + SHA-256s for Stage 1 (5 breakages, 71 sherds) and Stage 2 (25 breakages, 5 per form across bands) committed under `.scratch/barone-uneroded/`.
+- [x] Posed OBJ + `GT_T` + geometric contact-graph builder verified on Stage 1: exact round-trip `GT_T_i * p_rand == p_assembled` `< 1e-6 mm`, zero ZIP-membership discrepancies, grazing/point-only contacts listed for review.
+- [x] Code branch merged into `main` and pushed, no job still running from it, worktree removed, branch deleted locally and on GitHub.
 
 ## Hand-over brief (for the DSH worker)
 
@@ -100,6 +97,15 @@ Touch NO other files, NO other worktrees, and NO files under `class/`. Do NOT co
 - **2026-12-09 DSH hand-over:** session `session-a0b0c1d1-5cb6-4833-9fe0-8afce35109c5` (`dsh-opencode-go/subq-savant-1.4-free`, workspace `worktrees`). Worker end state: `ready`.
 - **2026-12-09 Codex review (`gpt-6.2-sol`, 473,730 in [411,904 cached] / 3,748 out):** flagged 8 blocking + 2 suggestion items — all resolved before commit: (1) degenerate triangle Voronoi early guard in `_point_triangle`; (2) `BALL_SUBCHUNK = 256` + `vertex_limit = max(t_mm, 5.0)` in `build_contact_graph` to prevent 64 GB OOM on 27k-vertex sherds; (3) subdir ZIP (`Ceramic_objects/class_N.stl`) grouping + non-zero exit if any group unusable or `< --expected-forms`; (4) case-consistent `.STL` member map + required `sherds` field; (5) exact per-band quota check in `freeze_draws`; (6) required `.sha256`/SHA params + `--expected-forms 5` in `barone_s4_prep.sbatch`; (7) `axhline(0.0)` and dynamic `nominal_L` caption in `render_whole_form`.
 - verified: `python C:/PR/artifacts/dsh-handover/barone-sfs-01/accept.py -> exit 0, 66/66 cases` (includes Codex regression checks; zero edits under `class/` or sibling worktrees).
+- **2026-12-09 Spartan run:** `20261209-1623_48e7c42_barone-s4-prep` (Slurm job `36520579`, `sacct: COMPLETED|0:0`, end `2026-12-09T16:36:31`).
+- **Lead visual inspection (`class_1.png`–`class_5.png` via `read_file`) and settled scope classification** (overriding auto `p90` on `class_1/3/4` where handles/tripod feet sit in >10% of bin vertices while vessel bodies are textbook surfaces of revolution with `p50 <= 0.38% L`):
+  - `class_1`: `axial+appendage` (two-handled amphora/necked jar; body `p50=0.80 mm [0.32% L]`, `p90=4.58 mm [1.83% L]`, `max=50.62 mm [20.25% L]`, wall `7.09 mm [2.84% L]`).
+  - `class_2`: `axial+appendage` (single-handled cup/mug; body `p50=0.15 mm [0.06% L]`, `p90=1.73 mm [0.69% L]`, `max=46.92 mm [18.77% L]`, wall `6.45 mm [2.58% L]`).
+  - `class_3`: `axial+appendage` (two-lug ovoid jar; body `p50=0.94 mm [0.38% L]`, `p90=4.30 mm [1.72% L]`, `max=25.50 mm [10.20% L]`, wall `5.06 mm [2.02% L]`).
+  - `class_4`: `axial+appendage` (tripod bowl; body `p50=0.47 mm [0.19% L]`, `p90=5.17 mm [2.07% L]`, `max=60.27 mm [24.11% L]`, wall `5.18 mm [2.07% L]`).
+  - `class_5`: `non-axial` (asymmetric Nuragic *askos*/pitcher — ovoid XY `154.6x93.3 mm`, canted neck, rear handle; `p50=5.73 mm [2.29% L]`, `p90=21.97 mm [8.79% L]`, axis tilted 19 deg off Z, wall `5.07 mm [2.03% L]` — **out-of-scope negative control**, reported separately from `class_1`–`class_4`).
+- **Stage 1 prep verified:** 5 breakages, 71 sherds, 167 contact edges (`class_1/13`: 26, `class_2/01`: 30, `class_3/14`: 46, `class_4/11`: 33, `class_5/12`: 32). 1 grazing pair in `class_3/14` `(2, 7)` inspected in `contact_pairs.tsv`: `gap_min=0.945 mm`, `touch_area=0.000 mm^2` (true corner graze rightly excluded vs `43.8–1002.9 mm^2` for contact edges).
+- **Frozen draws & symmetry table committed under `.scratch/barone-uneroded/`:** `stage1_draw.json` (`sha256: 015f1ffc7a43ecc2628ce6d5a74ff51b3ca90c4607d5893658476b35173adf09`), `stage2_draw_25.json` (`sha256: 7a10f4ac843e8931f6fe0aa60a1df0aee0457f67c173cd23f9786b46aa5fdb0b`), `stage2_draw_50.json.sha256` (`92a12e9e...`), `forms_symmetry.tsv`.
 
 ## Report
 
