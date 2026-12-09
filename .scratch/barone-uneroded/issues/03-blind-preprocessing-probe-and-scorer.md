@@ -18,7 +18,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** in-progress
+**Status:** done
 **Working in:** chat on Thinkbook16 (2026-12-09)
 **Branch:** 03-blind-preprocessing-probe-and-scorer, in /c/PR/worktrees/structure-from-sherds-pp/03
 **Worker:** dsh-barone-s4-03
@@ -31,10 +31,10 @@
 **Repo:** `structure-from-sherds-pp` (harness scripts under `.scratch/barone-uneroded/` or `hpc/`; calls `SfSpp_preprocessing` `main` @ `e43c1459` read-only — zero edits to `sfs_axes/` or C++ preprocessing algorithms)
 
 **Acceptance criteria:**
-- [ ] Hidden acceptance check (scorer unit fixtures, post-read dedup probe, alias isolation, renderer non-empty/scale-bar check) and Codex review pass.
-- [ ] **Blind Pot A end-to-end gate (Seam 3):** running the complete blind chain (including single-cloud starting-axis generation + `MeshPreprocessingHeadless` + `EdgeLineExtractionHeadless` + two-wall `sfs_axes` `e43c1459` + `SFS_MANIFEST` assembler, zero authors' axes anywhere) on Pot A achieves **`8/8` sherds, `15/15` edges** (`sacct COMPLETED 0:0`, recorded in `SfSpp/runs/index.tsv`).
-- [ ] Zero edits to `SfSpp_preprocessing/sfs_axes/`, `mesh_processing_headless.cpp`, `edgeline_extraction_headless.cpp`, or `structure-from-sherds-pp/class/*.cpp`.
-- [ ] Code branch merged into `main` and pushed, worktree removed, branch deleted locally and on GitHub.
+- [x] Hidden acceptance check (scorer unit fixtures, post-read dedup probe, alias isolation, renderer non-empty/scale-bar check) and Codex review pass.
+- [x] **Blind Pot A end-to-end gate (Seam 3):** running the complete blind chain (including single-cloud starting-axis generation + `MeshPreprocessingHeadless` + `EdgeLineExtractionHeadless` + two-wall `sfs_axes` `e43c1459` + `SFS_MANIFEST` assembler, zero authors' axes anywhere) on Pot A achieves **`8/8` sherds, `15/15` edges** (`sacct COMPLETED 0:0`, recorded in `SfSpp/runs/index.tsv`).
+- [x] Zero edits to `SfSpp_preprocessing/sfs_axes/`, `mesh_processing_headless.cpp`, `edgeline_extraction_headless.cpp`, or `structure-from-sherds-pp/class/*.cpp`.
+- [x] Code branch merged into `main` and pushed, worktree removed, branch deleted locally and on GitHub.
 
 ## Hand-over brief (for the DSH worker)
 
@@ -253,4 +253,13 @@ End state: ready
   - `hpc/scripts/barone_s4_preprocess_breakage.sh`: resolved all path arguments to absolute paths up front; added `Dataset/Surfaces/$POT` and `Temp/{Data,Temp_edge}/$POT` stage dirs; passed `-o "$ST/Dataset/Point/$POT"` directory (plus `modules.sh` guard) to `cc_mesh_to_pcd.sh`; prioritized `Surface_0/1.xyz` before `.ply`; removed unsafe cross-pot regex fallback in `resolve_gt()`.
   - `hpc/sbatch/barone_s4_blind_pota_gate.sbatch`: fixed `MESH_SIF` to `${PREPROC_REPO}/pcl_191_nurbs.sif`; built headless binaries against `/preproc` instead of `/src`; aborted fast on archive/build/prep failures; cleaned stale assembly outputs, propagated `assembly.rc`, and fixed `CountResult` regex + output render filename `pota_blind_assembly.png`.
 - `verified: python C:/PR/artifacts/dsh-handover/barone-sfs-03/accept.py -> exit 0 (78/78 passed)`
+
+### Spartan Blind Pot A Gate (2026-12-10)
+- **Passing run:** `20261210-0137_7039136_barone-s4-blind-pota` (Slurm job `36572624`, `sacct: COMPLETED|0:0`, `00:28:19`, `spartan-bm186`, commit `70391361d1373a65589fb711862d6946332143d1`), zero authors' axes anywhere.
+- **Superseded diagnostic runs:** `36568934` (`FAILED|1:0`, 6s, `sed` missing `/g` on `PLACEHOLDER`), `36570125` (`CANCELLED`, hung in `CloudCompare --version` offscreen Qt event loop under `pipefail` — fixed by subshell-local `export -f CloudCompare` `--version` guard leaving `SfSpp_preprocessing` `e43c1459` untouched).
+- **Gate & dual scorer:** `gate_report.txt` = `GATE PASS` (`assembler exit code == 0`, `Sherd accuracy 8/8`, `Edge accuracy 15/15`; independent scorer `oriented_90 = 8/8`, `oriented_30 = 8/8`, `own_place = 8/8`, `swap_allowed = 8/8`, `paper_sherds = 8/8`, `paper_edges = 15/15`, `strict_edges = 8/15`, `unit_mm = 194.132`, `seat_bar_mm = 13.727`, max sherd turn `2.29 deg`, max `home_pct = 0.833%`).
+- **Preprocessing & diagnostic probe:** `prep_summary.tsv` `8/8 ok/done` (`841k–843k` PCD points, `max_bbox_diff_mm` `0.022–0.064 mm`, `2,866–32,972` surface points/wall, `bl0` `57–204` points, `mesh_marker=1`, `wallpair_marker=1`, `appendage_flags.tsv` all `False`). `probe.json`: `8/8` admitted, `15/15` contact pairs `seam_2mm_pass_rate = 1.0`, `normal_agree_rate = 1.0`, `same_face_agree_rate = 1.0` (diagnostic `valid_segments_all: false` traced to `EdgeLineExtractionHeadless` writing pre-dedup header `# 2 147 0` with `WIDTH 145` on `Pot_A_Piece_06`; does not affect assembly).
+- **Visual verification:** `C:/PR/artifacts/barone-sfs-03/spartan_out/pota_blind_assembly.png` inspected via `read_file`; Row 3 matches Ground truth across XY/XZ/YZ with closed seams and clean circular silhouette.
+- `verified: C:/PR/artifacts/barone-sfs-03/spartan_out/gate_report.txt -> GATE PASS (8/8 sherds, 15/15 edges, oriented_30=8)`
+- `verified: sacct -j 36572624 -> COMPLETED|0:0 (00:28:19)`
 
