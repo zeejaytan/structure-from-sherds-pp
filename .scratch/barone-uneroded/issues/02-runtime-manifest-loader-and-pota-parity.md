@@ -6,8 +6,7 @@
 
 **Blocked by:** None (can start in parallel with Ticket 01)
 
-**Status:** done
-**Working in:** chat on Thinkbook16 (2026-12-09)
+**Status:** resolved
 **Branch:** 02-runtime-manifest-loader-and-pota-parity, in /c/PR/worktrees/structure-from-sherds-pp/02
 **Worker:** dsh-barone-s4-02
 

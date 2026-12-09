@@ -6,8 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** done
-**Working in:** chat on Thinkbook16 (2026-12-09)
+**Status:** resolved
 **Branch:** 01-scope-and-truth-freeze, in /c/PR/worktrees/structure-from-sherds-pp/01
 **Worker:** dsh-barone-s4-01
 
