@@ -6,9 +6,11 @@
 
 **Blocked by:** 01, 02, 03
 
-**Status:** ready-for-agent
+**Status:** in-progress
+**Working in:** chat on Thinkbook16 (2026-12-10)
+**Branch:** 04-stage1-pilot-run-and-gate, in /c/PR/worktrees/structure-from-sherds-pp/04
+**Worker:** dsh-barone-s4-04
 
-**Worker:** unassigned
 
 **Budget:** medium 5
 
