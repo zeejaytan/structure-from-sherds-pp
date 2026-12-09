@@ -70,7 +70,7 @@ make -j8 MeshPreprocessingHeadless EdgeLineExtractionHeadless || exit 1
 cp -f MeshPreprocessingHeadless EdgeLineExtractionHeadless /barone/bin/ || exit 1
 ls -lh /barone/bin/
 EOM
-sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/" "${RUN_DIR}/container_build_mesh.sh"
+sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/g" "${RUN_DIR}/container_build_mesh.sh"
 echo "--- build mesh/edge headless (${MESH_SIF})"
 "${APPTAINER}" exec --bind "${PREPROC_DIR}:/preproc:ro" --bind "${RUN_DIR}:/barone" "${MESH_SIF}" bash /barone/container_build_mesh.sh > "${RUN_DIR}/logs/build_mesh.log" 2>&1 || RC=1
 [ -x "${RUN_DIR}/bin/MeshPreprocessingHeadless" ] || { echo "mesh headless binary missing after build" >&2; RC=1; }
@@ -100,7 +100,7 @@ bash shim_link.txt || exit 1
 ls -lh Hierarchy-Batch
 cp -f Hierarchy-Batch /barone/bin/ || exit 1
 EOS
-sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/" "${RUN_DIR}/container_build.sh"
+sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/g" "${RUN_DIR}/container_build.sh"
 echo "--- build Hierarchy-Batch (${SIF})"
 "${APPTAINER}" exec --bind "${SRC}:/src:ro" --bind "${RUN_DIR}:/barone" "${SIF}" bash /barone/container_build.sh > "${RUN_DIR}/logs/build_hierarchy.log" 2>&1 || RC=1
 [ -x "${RUN_DIR}/bin/Hierarchy-Batch" ] || { echo "Hierarchy-Batch missing after build" >&2; RC=1; }
@@ -164,7 +164,7 @@ echo "$asm_rc" > /barone/out/assembly.rc
 grep -E "Sherd accuracy|Edge accuracy|Result save finish|Saving transformation" /barone/out/assembly.log | tail -n 6 || true
 exit "$asm_rc"
 EOR
-sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/" "${RUN_DIR}/container_run.sh"
+sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/g" "${RUN_DIR}/container_run.sh"
 echo "--- assembly (${SIF})"
 "${APPTAINER}" exec --bind "${SRC}:/src:ro" --bind "${RUN_DIR}:/barone" --bind "${DATASET}:/Dataset/SfS_pp:ro" "${SIF}" bash /barone/container_run.sh > "${RUN_DIR}/logs/assembly_outer.log" 2>&1 || RC=1
 
