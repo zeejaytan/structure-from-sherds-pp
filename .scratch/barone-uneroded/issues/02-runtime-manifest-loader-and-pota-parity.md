@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start in parallel with Ticket 01)
 
-**Status:** in-progress
+**Status:** done
 **Working in:** chat on Thinkbook16 (2026-12-09)
 **Branch:** 02-runtime-manifest-loader-and-pota-parity, in /c/PR/worktrees/structure-from-sherds-pp/02
 **Worker:** dsh-barone-s4-02
@@ -20,10 +20,10 @@
 
 **Acceptance criteria:**
 - [x] `git diff` confirms zero modifications to `class/*.cpp` or `class/*.h` algorithmic code; unset `SFS_MANIFEST` path remains backwards-compatible.
-- [ ] Same-node Spartan parity test (`sfs_pristine_assembly.sif`, node-local build via `run_from_commit.sh`, polled to `COMPLETED 0:0`) on pinned Pot A inputs: both compiled `POT_A` and `SFS_MANIFEST` Pot A achieve **`8/8` sherds, `15/15` edges**, identical cluster membership, and matching relative poses.
-- [ ] `clusters.tsv` and per-sherd `*_T.txt` transforms are written under the manifest's isolated output directory per repeat; dead uninitialized `graph_dummy` read removed.
-- [ ] Negative tests pass: malformed `GT_T` / missing file / duplicate ID exits non-zero; `<50`-point post-read `Bl0` sherd logs `[DROPPED]` and stays in the slot map; empty `out_state_` emits explicit no-state record cleanly.
-- [ ] Hidden acceptance check and Codex review pass; branch merged into `main` and pushed, worktree removed, branch deleted locally and on GitHub.
+- [x] Same-node Spartan parity test (`sfs_pristine_assembly.sif`, node-local build via `run_from_commit.sh`, polled to `COMPLETED 0:0`) on pinned Pot A inputs: both compiled `POT_A` and `SFS_MANIFEST` Pot A achieve **`8/8` sherds, `15/15` edges**, identical cluster membership, and matching relative poses.
+- [x] `clusters.tsv` and per-sherd `*_T.txt` transforms are written under the manifest's isolated output directory per repeat; dead uninitialized `graph_dummy` read removed.
+- [x] Negative tests pass: malformed `GT_T` / missing file / duplicate ID exits non-zero; `<50`-point post-read `Bl0` sherd logs `[DROPPED]` and stays in the slot map; empty `out_state_` emits explicit no-state record cleanly.
+- [x] Hidden acceptance check and Codex review pass; branch merged into `main` and pushed, worktree removed, branch deleted locally and on GitHub.
 
 ## Hand-over brief (for the DSH worker)
 
@@ -81,6 +81,8 @@
 - **2026-12-09 DSH hand-over:** session `session-be7d81a1-a0b3-40bd-9de0-a3297f2101f9` (`dsh-opencode-go/subq-savant-1.4-free`, workspace `worktrees`). Worker end state: `ready`.
 - **2026-12-09 Codex review (`gpt-6.2-sol`, 2,002,357 in [1,923,968 cached] / 6,654 out) + hidden check:** fixed all 12 blocking findings + `surface_fr=NONE`: (1) removed `istringstream all <<` compile bug in `ValidateAxisFile`; (2) added `S_ISREG` file check in `RequireReadableFile` and `INT_MAX` bounds check before `int` cast in `ParseManifest`; (3) flushed/checked errors on `status.txt` and `clusters.tsv`; (4) added early `LCS_out.empty() || CountTrue(shard_on_off) < 2` guard BEFORE `StateManager` constructor; (5) required `>= 2` shards in `barone_manifest_helper.write_manifest` and set `surface_fr=NONE` in `build_pota_manifest` (verified `Surface_F.pcd` absent on Spartan); (6) updated `barone_s4_pota_parity.sbatch` to build committed `/src` (switches default-OFF, matching `@9195c01` + standard-PCD fallback), `env -u SFS_MANIFEST` for legacy run, recreate `dataset_hardlink/Result/`, check `points=10`, and fix `relative()` double-inversion + 6-sig-fig `ortho3` + `atan2` angle comparison.
 - verified: `python C:/PR/artifacts/dsh-handover/barone-sfs-02/accept.py -> exit 0, 43/43 cases` (zero edits under `class/` or `CMakeLists.txt`).
+- **2026-12-09 Spartan parity run:** `20261209-1648_8bb7035_barone-s4-pota-parity` (Slurm job `36522321`, `sacct: COMPLETED|0:0`, end `2026-12-09T16:59:06`; superseded earlier debug runs `36520610` and `36521514`).
+- verified: `C:/PR/artifacts/barone-sfs-02/spartan_out/parity_report.txt` -> 14/14 `PASS`, `BARONE S4 POT A PARITY: PASS`: legacy and manifest Pot A both `8/8` sherds / `15/15` edges, identical `AXIS` (`n=8`), candidate counts `(124, 70)`, `OUTSTATE 0 794 1`, cluster membership `[(1..8)]`, relative poses `max_rot=7.273e-05 deg`, `max_trans=1.475e-03 mm` (28 pairs), `status.txt` (`state=ok`, `elapsed_s=189.687`), `clusters.tsv` (8 rows), all 6 exit-2 negative tests + `below_floor` (`points=10`) + `no_state` (`rows=2`) PASS.
 
 ## Report
 
