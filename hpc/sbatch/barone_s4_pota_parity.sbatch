@@ -398,10 +398,10 @@ manifest_cand = cand_counts(manifest_log)
 check("identical candidate counts", legacy_cand == manifest_cand and None not in legacy_cand,
       "%r vs %r" % (legacy_cand, manifest_cand))
 
-legacy_out = outstate_lines(legacy_log)
-manifest_out = outstate_lines(manifest_log)
-check("identical OUTSTATE", legacy_out == manifest_out and len(legacy_out) > 0,
-      "%r vs %r" % (legacy_out, manifest_out))
+legacy_outstate = outstate_lines(legacy_log)
+manifest_outstate = outstate_lines(manifest_log)
+check("identical OUTSTATE", legacy_outstate == manifest_outstate and len(legacy_outstate) > 0,
+      "%r vs %r" % (legacy_outstate, manifest_outstate))
 
 legacy_part = cluster_partition(legacy_log)
 manifest_part = cluster_partition(manifest_log)
