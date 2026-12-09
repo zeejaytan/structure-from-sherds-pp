@@ -12,7 +12,7 @@
 
 **Budget:** medium 5
 
-**Hand-over:** lead — experimental execution, render eye-check, attrition diagnosis, and Stage-2 gate presentation stay with the lead (zero new code).
+**Hand-over:** dsh-opencode-go/muse-ember-1.1-free (user requested 2026-12-10): C:/PR/artifacts/dsh-handover/barone-sfs-04/ (hidden check written first) + Codex review before lead's. Lead submits and polls the Stage 1 Spartan pilot job, inspects all 5 renders via `read_file`, and pauses at the mandatory conservator gate before Stage 2.
 
 **Acceptance criteria:**
 - [ ] Every Spartan job (preprocessing, assembly, scoring, Pot A control) reaches terminal `sacct COMPLETED 0:0` and is recorded in `SfSpp/runs/index.tsv` (blank `verdict`/`human_note` until lead records them).
@@ -20,5 +20,80 @@
 - [ ] Full per-stage attrition table (`stage1_funnel.tsv`) and dual-metric scores (`stage1_scores.tsv`: `own_place` + `right_way_round` 90°/30° at `7.07%` of `L`, paper-style `20° / 50 nominal mm`, strict `5° / 10 mm`, best-of-2 with repeat count) written and verified.
 - [ ] All 5 3-view renders (`20 mm` scale bars, nominal `L = 250 mm` noted, scrambled / truth / best attempt) fetched into gitignored `artifacts/barone-sfs-stage1/` and inspected via `read_file`, linked as clickable workspace-relative Markdown links in the report.
 - [ ] Conservator reviews Stage 1 findings, runtime/cost, and authorizes Stage 2 size (25 breakages, 50 breakages, or stop) — decision recorded in `## Comments`.
+
+## Hand-over brief (for the DSH worker)
+
+**Boundary:** Edit ONLY inside worktree `C:/PR/worktrees/structure-from-sherds-pp/04`. Create/edit ONLY:
+- `hpc/analysis/barone_s4_stage1_report.py` (new)
+- `hpc/sbatch/barone_s4_stage1_pilot.sbatch` (new)
+- `.scratch/barone-uneroded/issues/04-stage1-pilot-run-and-gate.md` (append a `## Report` section at the bottom only)
+
+Touch NO other files, NO other worktrees, and make ZERO edits under `class/`, `CMakeLists.txt`, `SfSpp_preprocessing/`, `hpc/tools/main_pristine_batch.cpp`, `hpc/analysis/barone_s4_pipeline.py`, or `hpc/scripts/barone_s4_preprocess_breakage.sh`. Do NOT commit (`git commit` is the lead's). Report, do not conclude; end with one end state from `docs/agents/delegation.md` (`ready`, `incomplete`, `blocked`, or `failed-validation`). Budget: medium 5.
+
+**Environment constraint:** Spartan's TORA Python (`$P/TORA/envs/tora/bin/python`) has **NO `rtree`, NO `embree`, NO `torch`, NO `pytorch3d`**. `barone_s4_stage1_report.py` must import cleanly with `sys.modules["rtree"] = None` set before any `barone_s4_pipeline` / `trimesh` import, using only Python stdlib + `numpy`, `scipy`, `matplotlib`, and sibling `barone_s4_pipeline.py`.
+
+### 1. Required public functions & CLI in `hpc/analysis/barone_s4_stage1_report.py`
+
+1. `parse_assembly_log(log_path) -> dict`:
+   - Reads `log_path` line-by-line (if missing/unreadable, return all `0` counts and `sherd_acc=None`, `edge_acc=None`, `dropped_count=0`).
+   - Counts `[SFS-336]` lines (check tab/whitespace token `toks[1]` when `toks[0].startswith("[SFS-336]")` or line contains `[SFS-336]`):
+     - `axis_count`: tag `AXIS`
+     - `cand_generated`: tag `CAND`
+     - `cand_dropped`: tag `DROP`
+     - `cand_after_prune`: tag `SURV`
+     - `outstate_count`: tag `OUTSTATE`
+     - `cluster_count`: tag `CLUSTER`
+     - `final_count`: tag `FINAL`
+   - Counts lines containing `[DROPPED]` -> `dropped_count: int`.
+   - Parses `Sherd accuracy\s*:\s*(\d+)\s*/\s*(\d+)` -> `sherd_acc: [int, int]` (last match if repeated) or `None`; `Edge accuracy\s*:\s*(\d+)\s*/\s*(\d+)` -> `edge_acc: [int, int]` or `None`.
+
+2. `parse_prep_summary(tsv_path, floor=50) -> dict`:
+   - Reads `prep_summary.tsv` (`slot, uuid, alias, status, stage, pcd_points, surf0, surf1, bl0_points, bl1_points, mesh_marker, wallpair_marker, note`). Missing/empty file returns zero counts cleanly.
+   - For each row, returns:
+     - `n_sherds`: total rows
+     - `n_cloud_ok`: rows where `status == "ok"` OR `stage not in ("init", "alias", "stage_mesh", "cc_pcd", "check_pcd")`
+     - `n_start_axis_ok`: rows where `status == "ok"` OR `stage not in ("init", "alias", "stage_mesh", "cc_pcd", "check_pcd", "blind_axis")`
+     - `n_surfaces_ok`: rows where `int(surf0) > 0 and int(surf1) > 0 and int(mesh_marker) == 1 and int(wallpair_marker) == 1`
+     - `n_bl0_extracted`: rows where `int(bl0_points) > 0`
+     - `n_final_axis_ok`: rows where `status == "ok"`
+     - `n_admitted_50`: rows where `status == "ok" and int(bl0_points) >= int(floor)`
+     - `dropped_by_stage`: `{stage: count}` for rows where `status != "ok"`.
+
+3. `evaluate_pota_control(pota_dir) -> dict`:
+   - Reads `pota_dir/assembly.log` (`parse_assembly_log`), `pota_dir/assembly.rc` (int exit code if present else `None`), `pota_dir/score.json`, and locates the PNG at `pota_dir/pot_a_control.png` or `pota_dir/pota_blind_assembly.png` (or `None` if neither exists).
+   - `valid` is `True` **iff** ALL five hold: `asm_rc == 0`, `sherd_acc == [8, 8]`, `edge_acc == [15, 15]`, `oriented_90 == 8`, and `paper_edges == 15`. Collect plain-text failure reasons in `reasons: list[str]`.
+   - Returns `{"valid": bool, "asm_rc": int|None, "sherd_acc": ..., "edge_acc": ..., "oriented_90": ..., "oriented_30": ..., "paper_edges": ..., "own_place": ..., "png_path": str|None, "reasons": list[str]}`.
+
+4. `build_stage1_report(run_root, draw_json, forms_symmetry_tsv, out_dir, floor=50, nominal_L=250.0, repeats=("rep_01", "rep_02")) -> dict`:
+   - Reads `draw_json` (`breakages` list; `breakage_id = f"{b['form']}_{b['breakage']}"`).
+   - Resolves `form -> symmetry_class`: read `forms_symmetry_tsv` (`form` or `class` key column). If an explicit visual classification column exists (`symmetry_class`, `classification`, `visual_class`) and is non-empty, use it; otherwise apply the settled Ticket 01 whole-form visual classification (`class_1`–`class_4` -> `"axial+appendage"`, `class_5` -> `"non-axial"`), falling back to `suggested_scope` only for unfamiliar form names. (Note: `forms_symmetry.tsv` shipped from Ticket 01 uses `form` + heuristic `suggested_scope`, so never let raw `suggested_scope` reclassify `class_1`/`class_3`/`class_4` as `non-axial`!)
+   - Evaluates `run_root/pot_a_control` via `evaluate_pota_control` -> sets `batch_valid = bool(pot_a["valid"])`, `status = "VALID" if batch_valid else "BATCH_VOID"`.
+   - For each breakage in `draw_json` and each `rep` in `repeats` (`run_root/breakages/<breakage_id>/<rep>/`):
+     - Reads `prep/prep_summary.tsv`, `prep/appendage_flags.tsv` (count rows where `flagged` is truthy/`"True"`), `gt_probe/probe.json`, `assembly.log`, `assembly.rc`, `prep/assembly/status.txt` (first token -> `asm_state`, default `"no_state"`), `score.json`, and optional `timing.json` / `timing.tsv` (`prep_sec`, `asm_sec`, default `0.0`).
+     - Selects best-of-repeats using `barone_s4_pipeline.select_best_repeat(rep_scores)` (never median).
+     - Copies the winning repeat's `assembly_plate.png` (or `plate.png`) to `<out_dir>/renders/<breakage_id>_best.png` if present, and copies Pot A's control PNG to `<out_dir>/renders/pot_a_control.png` if present.
+   - Writes ALL three files under `out_dir` unconditionally (even when `batch_valid` is `False`):
+     - `stage1_funnel.tsv` (1 row per breakage × repeat; columns: `breakage_id`, `form`, `symmetry_class`, `repeat`, `n_sherds`, `n_cloud_ok`, `n_start_axis_ok`, `n_surfaces_ok`, `n_bl0_extracted`, `n_final_axis_ok`, `n_admitted_50`, `probe_pairs_tested`, `probe_seam_2mm_rate`, `probe_normal_agree_rate`, `probe_same_face_rate`, `n_appendage_flagged`, `asm_rc`, `asm_state`, `cand_generated`, `cand_after_prune`, `n_clusters`, `largest_cluster_size`, `own_place`, `oriented_90`, `oriented_30`, `paper_edges`, `strict_edges`, `total_ref_edges`, `prep_sec`, `asm_sec`).
+     - `stage1_scores.tsv` (1 row per breakage, best-of-2; columns: `breakage_id`, `form`, `symmetry_class`, `band`, `n_sherds`, `total_ref_edges`, `best_repeat`, `n_reaching_best_oriented_90`, `n_reaching_best_own`, `own_place`, `oriented_90`, `oriented_30`, `swap_allowed`, `paper_sherds`, `paper_edges`, `strict_edges`, `seat_bar_pct`, `seat_bar_mm`, `nominal_L_mm`, `largest_cluster_size`, `n_clusters`, `anchor_slot`, `rep1_oriented_90`, `rep2_oriented_90`, `rep1_paper_edges`, `rep2_paper_edges`, `best_render_png`). (`seat_bar_pct` = `barone_s4_pipeline.SEAT_PCT` or `100.0 * seat_bar_mm / unit_mm`.)
+     - `stage1_summary.json`: `{"batch_valid": bool, "status": "VALID"|"BATCH_VOID", "pot_a_control": ..., "nominal_L_mm": float, "floor": int, "groups": {"axial+appendage": {...}, "non-axial": {...}}, "timing": {"total_prep_sec": float, "total_asm_sec": float}, "breakages": [...]}` where each group dict aggregates `n_breakages`, `n_sherds`, `total_ref_edges`, `sum_own_place`, `sum_oriented_90`, `sum_oriented_30`, `sum_paper_edges`, `sum_strict_edges` strictly separated between `"axial+appendage"` and `"non-axial"`.
+   - CLI:
+     `barone_s4_stage1_report.py --run-root DIR --draw-json FILE --forms-symmetry FILE --out-dir DIR [--floor 50] [--nominal-l 250.0]`
+     Prints summary JSON to stdout and exits `0` iff `batch_valid` is `True`, else exits `1`.
+
+### 2. Required deliverable: `hpc/sbatch/barone_s4_stage1_pilot.sbatch`
+- Header: `#SBATCH --account=punim2657`, `--partition=sapphire`, `--nodes=1`, `--ntasks=1`, `--cpus-per-task=16`, `--mem=96G`, `--time=08:00:00`, `--job-name=barone_s4_stage1`.
+- Top: `set -uo pipefail`, `export PYTHONDONTWRITEBYTECODE=1`, `export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1`.
+- Reuse exact Ticket 03 Spartan paths & pinned commits (`PREPROC_REPO=/data/gpfs/projects/punim2657/sfs_preprocessing`, `PREPROC_COMMIT=e43c145957b1b7352737c13240e48a0d8aa8acf2`, `SIF=${MAIN}/sfs_pristine_assembly.sif`, `MESH_SIF=${PREPROC_REPO}/pcl_191_nurbs.sif`, `DATASET=${MAIN}/original_samples/SfS_pp`, `STAGE1_PREP_DIR=${STAGE1_PREP_DIR:-/data/gpfs/projects/punim2657/SfSpp/runs/20261209-1623_48e7c42_barone-s4-prep/out/stage1}`, `MAX_PREP_JOBS=${MAX_PREP_JOBS:-6}`, `MAX_ASM_JOBS=${MAX_ASM_JOBS:-2}`).
+- **IMPORTANT traps from Ticket 03 to follow:**
+  1. Always use global `sed -i "s/PLACEHOLDER/${SLURM_JOB_ID}/g"` (with `/g`!) in helper container scripts.
+  2. Build `MeshPreprocessingHeadless` + `EdgeLineExtractionHeadless` from `/preproc` inside `MESH_SIF` (`${PREPROC_REPO}/pcl_191_nurbs.sif`), and `Hierarchy-Batch` from `/src` inside `SIF`, ONCE at the start of the job; fail fast if any build fails.
+  3. Clean stale `prep/assembly` before running `Hierarchy-Batch`.
+- **Stage 1 + Pot A Control execution layout:**
+  - Stage Pot A meshes ONLY (`Pot_A_Piece_01..08_Mesh.obj`, zero authors' axes) into `${RUN_DIR}/out/pot_a_control/input/Mesh/`, run blind `barone_s4_preprocess_breakage.sh` with `--pot-letter A --gt-dir "${DATASET}/Ground Truth" --gt-graph "${DATASET}/Ground Truth/Pot_A_simple_graph.txt" --floor 50`.
+  - Read breakages + repeats (`rep_01`, `rep_02`) from `${SRC}/.scratch/barone-uneroded/stage1_draw.json` (each task directory: `${RUN_DIR}/out/breakages/${BID}/${REP}/`, sourcing posed meshes from `${STAGE1_PREP_DIR}/${BID}/${REP}/Mesh`, GT transforms from `${STAGE1_PREP_DIR}/${BID}/${REP}/GT`, contact graph from `${STAGE1_PREP_DIR}/${BID}/contact_graph.txt`, sorted sherd UUIDs from `${STAGE1_PREP_DIR}/${BID}/breakage_meta.json` `"uuids"` if passed or auto-detected, with `--pot-letter Q --floor 50`). Pass `--uuids-file` or rely on sorted `*_Mesh.obj`? Note `barone_s4_preprocess_breakage.sh` globs `*_Mesh.obj | sort` in UUID alphabetical order — identical to `stage1_draw.json` `"uuids"` (which are already sorted), AND matching `contact_graph.txt` row order! Let's check or pass `--uuids-file` explicitly if needed, or let sorted `*_Mesh.obj` match.
+  - Run all 11 `barone_s4_preprocess_breakage.sh` jobs with bounded concurrency (`MAX_PREP_JOBS`), recording per-task `prep_sec` in `timing.json`.
+  - Per task: rewrite `assembly.manifest` -> `assembly_container.manifest` mapping `${RUN_DIR}` -> `/barone`, `${STAGE1_PREP_DIR}` -> `/stage1`, `${DATASET}` -> `/Dataset/SfS_pp`. Run `gt-probe`. Count eligible shards (`$3 == 1` in `SHARD` rows): if `< 2`, skip `Hierarchy-Batch`, write `0` to `assembly.rc`, `status.txt` = `no_state 0 0 0 0 0`, and header-only `clusters.tsv`; otherwise bind `/src:ro`, `/barone`, `/stage1:ro`, `/Dataset/SfS_pp:ro` into `${SIF}`, run `env -u SFS_AXIS_SIGN SFS_MANIFEST=... SFS_STAGE_TRACE=1 ./Hierarchy-Batch <N_ELIG_OR_N>` in a unique per-task `/tmp/asm-${SLURM_JOB_ID}-<task>` dir, capture `assembly.rc`, `assembly.log`, and `asm_sec` into `timing.json` (`MAX_ASM_JOBS` concurrency).
+  - Run `score-run` (`--nominal-l 250.0` for Barone tasks, no `--nominal-l` override for Pot A control) and `render-assembly` (`pot_a_control.png` for Pot A, `assembly_plate.png` with `--title-prefix "${BID} (${REP}): "` for each Barone task).
+  - Finally run `barone_s4_stage1_report.py --run-root "${RUN_DIR}/out" --draw-json "${SRC}/.scratch/barone-uneroded/stage1_draw.json" --forms-symmetry "${SRC}/.scratch/barone-uneroded/forms_symmetry.tsv" --out-dir "${RUN_DIR}/out" --floor 50 --nominal-l 250.0` and exit with its exit code.
 
 ## Comments
