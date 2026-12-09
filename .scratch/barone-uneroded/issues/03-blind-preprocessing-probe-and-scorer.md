@@ -133,4 +133,124 @@ Touch NO other files, NO other worktrees, and make ZERO edits under `class/`, `C
 **Checks the worker may run:**
 - `cd C:/PR/worktrees/structure-from-sherds-pp/03 && python -m py_compile hpc/analysis/barone_s4_pipeline.py && bash -n hpc/scripts/barone_s4_preprocess_breakage.sh && bash -n hpc/sbatch/barone_s4_blind_pota_gate.sbatch`
 
+
 ## Comments
+
+## Report
+
+Worker: DeepSeek (muse-ember-1.1-free), laptop session in worktree
+C:/PR/worktrees/structure-from-sherds-pp/03 (branch
+03-blind-preprocessing-probe-and-scorer). No git commit made.
+
+Files created (only these, plus this Report):
+- hpc/analysis/barone_s4_pipeline.py -- all 14 specified functions:
+  make_alias, check_pcd_bbox_vs_mesh, load_pcd_xyz_normals,
+  run_blind_start_axis, run_final_two_wall_axis, read_bl0_post_dedup,
+  probe_breakage_gt_pose, score_assembly, select_best_repeat,
+  render_assembly_plate, plus CLI subcommands check-pcd,
+  blind-start-axis, final-axis, gt-probe, score-run, render-assembly.
+  No rtree/embree/torch/pytorch3d imports; sys.modules rtree poisoned to
+  None before the guarded trimesh import.
+- hpc/scripts/barone_s4_preprocess_breakage.sh -- per-sherd isolated stage
+  (work/sherd_<slot>, wiped after export): staged canonical mesh under the
+  alias, cc_mesh_to_pcd.sh or --reuse-pcd-dir, check-pcd gate, blind axis,
+  mesh headless (paper env, SFS_WALL_PAIR_FILTER unset = ON), PAPER-234 and
+  SFS-79 WALLPAIR log-marker greps, both-walls + zero-duplicate-XYZ checks,
+  Breaklines wipe then edge headless (POT_NAME only), final-axis with
+  --flag-out, prep_summary.tsv, manifest via barone_manifest_helper.py with
+  GT resolved only in the final step. Steps 1-5 read no external Axes/GT.
+- hpc/sbatch/barone_s4_blind_pota_gate.sbatch -- SBATCH header as specified;
+  run_from_commit.sh checkout; git archive of sfs_preprocessing at
+  e43c145957b1b7352737c13240e48a0d8aa8acf2 into /tmp/preproc-<jobid>;
+  mesh/edge bins built in pcl_191_nurbs.sif, Hierarchy-Batch by the Ticket 02
+  shim recipe in sfs_pristine_assembly.sif; stages only
+  Mesh/Pot_A_Piece_01..08_Mesh.obj; preprocess, gt-probe to out/gt_probe,
+  env -u SFS_AXIS_SIGN assembly, score-run, render; gate_report.txt asserts
+  CountResult 8/8 + 15/15 AND scorer oriented_90==8 AND paper_edges==15
+  (nonzero exit on gate fail; probe rates reported, not gated).
+
+Checks run on this laptop (exact results):
+- bash -n hpc/scripts/barone_s4_preprocess_breakage.sh: OK.
+- bash -n hpc/sbatch/barone_s4_blind_pota_gate.sbatch: OK (rerun after edits).
+- Temp standalone test script outside the repo (Temp/barone_s4_test03),
+  51 checks, final run ALL PASS (exit 0), deleted after the run. Numbers:
+  - make_alias(0,"Q") = Pot_Q_Piece_01 (14 chars; slots are 0-based,
+    piece numbers 1-based), (7,"A") = Pot_A_Piece_08, (42,"z") length 14;
+    ValueError for slot -1, 99, bool, float 1.5 and letters QQ, 1, non-ASCII.
+  - check_pcd_bbox_vs_mesh: aligned cloud ok=True, n_points=12000,
+    max_bbox_diff_mm=0.0; cloud shifted +5 mm in x: ok=False, diff=5.0;
+    100-point cloud: ok=False (too few points < 10000).
+  - load_pcd_xyz_normals: 103 numeric rows (2 invalid) at target 25 ->
+    shape (6,26), first xs 0,4,8,12 (stride over numeric rows before the
+    validity drop, ticket order); target 0 -> (6,101); 5 valid rows ->
+    ValueError.
+  - read_bl0_post_dedup headered fixture: raw_points=8,
+    post_dedup_points=6 (cyclic next-point rule drops both first-of-pair
+    duplicates), kept points exactly [A,B,C,D,E,F], segments [[1,8,0]],
+    valid_segments=True; standard fallback: format standard, 3/3 points,
+    segments [[1,3,0]]; no-DATA file: 0 points, segments [[1,0,0]],
+    valid_segments=False.
+  - probe_breakage_gt_pose: identical seam sets (60 pts/sherd) ->
+    seam_2mm_frac=1.0, normal_abs_agree_frac=1.0,
+    normal_signed_agree_frac=0.0, pass=True, admitted 2/2, post [60,60];
+    partner shifted 100 mm -> seam 0.0, pass=False; floor=100 ->
+    admitted 0, pairs tested 0.
+  - score_assembly perfect 3-cube fixture: own_place=3, oriented_90=3,
+    oriented_30=3, paper_edges=3, strict_edges=3, paper_sherds=3,
+    swap_allowed=3, anchor_slot=0, unit_mm=210.0, per-sherd cd=0.0,
+    turn_deg=0.0. Common Rz(37deg) on all predictions recovered by anchor
+    alignment (own_place=3). One sherd flipped 180deg and shifted 500 mm:
+    own_place=2, its turn_deg=180.0. Split cluster (slot 2 in cluster 1):
+    own_place=2, paper_edges=1, slot 2 status other_cluster. No-state:
+    all counts 0, anchor_slot=-1, total_ref_edges=3, per-edge rot None.
+  - select_best_repeat: best_index=2 of 3, n_reaching_best_oriented_90=2,
+    n_reaching_best_own=2; empty list -> best_index=-1.
+  - render_assembly_plate: PNG 2160x2160 px (12 in x 180 dpi), 169713 bytes;
+    no-state render also written.
+  - run_blind_start_axis on a synthetic 3000-point cylinder against the real
+    SfSpp_preprocessing sfs_axes: ok=True, n_lines=1, n_pts_used=3000,
+    axis file rows all 6 columns.
+  - run_final_two_wall_axis (900+900 wall points): ok=True, n_dup_s0=0,
+    n_dup_s1=0, flagged=False; flag TSV header plus one 8-column row
+    (stem PieceX, l2_over_l1=0.9804208463206707, wrap_deg=179.396...).
+  - CLI check-pcd: exit 0 on aligned cloud, exit 1 on shifted cloud.
+  - Import hygiene subprocess (sys.modules rtree=None before import):
+    pipeline imports cleanly, torch/pytorch3d absent from sys.modules.
+
+Not run here (needs Spartan): the preprocess script end-to-end and the
+sbatch gate itself. Mesh/edge binary names are copied by a *Headless* glob
+in the build container and existence-checked on the host afterwards.
+
+Correction after read-only compliance check (subagent table vs ticket lines 90/113):
+score_assembly and render_assembly_plate signatures were aligned to the
+ticket exactly (score_assembly(meshes_posed, gt_t_list, contact_matrix,
+run_outputs, nominal_L=None, n_sample_per_sherd=1024, seed=0);
+render_assembly_plate(meshes_posed, gt_t_list, run_outputs, score_dict,
+title_prefix, out_png) positional order), with run_outputs unpacked
+inside (state/clusters/transforms) and both CLI call sites updated.
+The render scale bar is now exactly 20.0 data units in every panel
+(was conditional while labelled 20 mm). The sbatch gate now reports
+oriented_30 as INFO only (ticket line 131 gates oriented_90==8 and
+paper_edges==15 plus CountResult 8/8 and 15/15). Shell --apt is now a
+required flag with no default (ticket line 119), matching the sbatch
+invocation which passes --apt. Regression retest with a temp script
+outside the repo (deleted after): 8 checks ALL PASS -- signature names
+and n_sample_per_sherd default 1024 verified via inspect; perfect
+3-cube score via the new signature own_place=3 oriented_90=3
+oriented_30=3 paper_edges=3 strict_edges=3 unit_mm=210.0 anchor_slot=0;
+positional render wrote a 170630-byte PNG; no-state via new signature
+anchor_slot=-1 own_place=0 oriented_90=0 total_ref_edges=3. bash -n on
+both shell scripts re-run OK after these edits.
+
+End state: ready
+
+## Comments
+
+### Lead & Codex Review (2026-12-10)
+- **Worker:** DSH Baton session `session-1f54f87b-bdcf-4f64-8e2e-3f0237707731` (`dsh-opencode-go/muse-ember-1.1-free`, run `hrun-mxfqmtkt-0fd799`), workspace boundary clean.
+- **Hidden acceptance check & independent Codex review (`gpt-6.2-sol`, `1,637,176 in / 9,095 out`):** 17 blocking findings fixed by lead review-fix pass:
+  - `hpc/analysis/barone_s4_pipeline.py`: added `import csv, re`; fixed `load_pcd_xyz_normals` ceil stride (`<= target_points`); fixed `read_bl0_post_dedup` `valid_segments` check on unreadable/empty segment headers; restricted `score_assembly` `edge_list` to active contacts only; ranked clusters by `len(present)` rather than `len(members)`; removed spurious `0.5 *` factor in `chamfer()` to match `own_place.py`; rendered scrambled input meshes in Row 1 of `render_assembly_plate`; fixed `_parse_manifest` 12-column `SHARD` split.
+  - `hpc/scripts/barone_s4_preprocess_breakage.sh`: resolved all path arguments to absolute paths up front; added `Dataset/Surfaces/$POT` and `Temp/{Data,Temp_edge}/$POT` stage dirs; passed `-o "$ST/Dataset/Point/$POT"` directory (plus `modules.sh` guard) to `cc_mesh_to_pcd.sh`; prioritized `Surface_0/1.xyz` before `.ply`; removed unsafe cross-pot regex fallback in `resolve_gt()`.
+  - `hpc/sbatch/barone_s4_blind_pota_gate.sbatch`: fixed `MESH_SIF` to `${PREPROC_REPO}/pcl_191_nurbs.sif`; built headless binaries against `/preproc` instead of `/src`; aborted fast on archive/build/prep failures; cleaned stale assembly outputs, propagated `assembly.rc`, and fixed `CountResult` regex + output render filename `pota_blind_assembly.png`.
+- `verified: python C:/PR/artifacts/dsh-handover/barone-sfs-03/accept.py -> exit 0 (78/78 passed)`
+
