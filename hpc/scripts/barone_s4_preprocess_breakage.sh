@@ -178,8 +178,21 @@ process_piece() {
       # shellcheck disable=SC1091
       source /etc/profile.d/modules.sh
     fi
-    bash "$SFS_PREPROC/cc_mesh_to_pcd.sh" -i "$STMESH" -o "$ST/Dataset/Point/$POT" -f \
-      > "$LOGDIR/${UUID}_cc.log" 2>&1 || { NOTE="cc_mesh_to_pcd.sh failed"; return 1; }
+    # CloudCompare 2.12.4 treats --version without -SILENT as a GUI launch,
+    # which can block cc_mesh_to_pcd.sh:171 indefinitely in offscreen Qt under
+    # pipefail. Answer only --version via a subshell-local exported function and
+    # delegate every real CloudCompare -SILENT call to the unmodified binary.
+    (
+      CloudCompare() {
+        if [ "${1:-}" = "--version" ]; then
+          echo "CloudCompare ${EBVERSIONCLOUDCOMPARE:-2.12.4}"
+          return 0
+        fi
+        command CloudCompare "$@"
+      }
+      export -f CloudCompare
+      bash "$SFS_PREPROC/cc_mesh_to_pcd.sh" -i "$STMESH" -o "$ST/Dataset/Point/$POT" -f
+    ) > "$LOGDIR/${UUID}_cc.log" 2>&1 || { NOTE="cc_mesh_to_pcd.sh failed"; return 1; }
   fi
   [ -f "$STPCD" ] || { NOTE="point pcd missing after step 2"; return 1; }
   STAGE="check_pcd"
