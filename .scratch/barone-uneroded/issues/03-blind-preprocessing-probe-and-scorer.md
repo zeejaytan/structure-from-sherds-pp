@@ -24,7 +24,7 @@
 
 **Budget:** large 8
 
-**Hand-over:** DeepSeek: C:/PR/artifacts/dsh-handover/barone-sfs-03/ (hidden check written first: scorer unit fixtures — exact recovery, global rigid shift, >90° turned sherd, swapped sherd, 2-cluster disconnected output, no-state output; post-read dedup probe fixture; 14-char alias isolation & zero-shift check) + Codex review before lead's. Lead runs and verifies the **blind Pot A end-to-end gate** (`8/8` sherds, `15/15` edges with ZERO authors' axes anywhere).
+**Hand-over:** dsh-opencode-go/muse-ember-1.1-free (user requested 2026-12-09): C:/PR/artifacts/dsh-handover/barone-sfs-03/ (hidden check written first) + Codex review before lead's. Lead runs and verifies the **blind Pot A end-to-end gate** (`8/8` sherds, `15/15` edges with ZERO authors' axes anywhere).
 
 **Repo:** `structure-from-sherds-pp` (harness scripts under `.scratch/barone-uneroded/` or `hpc/`; calls `SfSpp_preprocessing` `main` @ `e43c1459` read-only — zero edits to `sfs_axes/` or C++ preprocessing algorithms)
 
@@ -33,5 +33,102 @@
 - [ ] **Blind Pot A end-to-end gate (Seam 3):** running the complete blind chain (including single-cloud starting-axis generation + `MeshPreprocessingHeadless` + `EdgeLineExtractionHeadless` + two-wall `sfs_axes` `e43c1459` + `SFS_MANIFEST` assembler, zero authors' axes anywhere) on Pot A achieves **`8/8` sherds, `15/15` edges** (`sacct COMPLETED 0:0`, recorded in `SfSpp/runs/index.tsv`).
 - [ ] Zero edits to `SfSpp_preprocessing/sfs_axes/`, `mesh_processing_headless.cpp`, `edgeline_extraction_headless.cpp`, or `structure-from-sherds-pp/class/*.cpp`.
 - [ ] Code branch merged into `main` and pushed, worktree removed, branch deleted locally and on GitHub.
+
+## Hand-over brief (for the DSH worker)
+
+**Boundary:** Edit ONLY inside worktree `C:/PR/worktrees/structure-from-sherds-pp/03`. Create/edit ONLY:
+- `hpc/analysis/barone_s4_pipeline.py` (new)
+- `hpc/scripts/barone_s4_preprocess_breakage.sh` (new)
+- `hpc/sbatch/barone_s4_blind_pota_gate.sbatch` (new)
+- `.scratch/barone-uneroded/issues/03-blind-preprocessing-probe-and-scorer.md` (append a `## Report` section at the bottom only)
+
+Touch NO other files, NO other worktrees, and make ZERO edits under `class/`, `CMakeLists.txt`, or `SfSpp_preprocessing/`. Do NOT commit (`git commit` is the lead's). Report, do not conclude; end with one end state from `docs/agents/delegation.md` (`ready`, `incomplete`, `blocked`, or `failed-validation`). Budget: large 8.
+
+**Environment constraint (critical):** Spartan's TORA Python (`$P/TORA/envs/tora/bin/python`) has **NO `rtree`, NO `embree`, NO `torch`, NO `pytorch3d`**. Everything in `barone_s4_pipeline.py` must work with `sys.modules["rtree"] = None` set before importing `trimesh`, using only `numpy`, `scipy.spatial.cKDTree`, `scipy.optimize.linear_sum_assignment`, `trimesh`, `matplotlib` (`Agg` backend), and Python stdlib (plus importing `sfs_axes` from `--sfs-preproc-root` ONLY inside the axis-extraction functions, and importing `hpc/tools/barone_manifest_helper.py`).
+
+### 1. Required public functions & CLI in `hpc/analysis/barone_s4_pipeline.py`
+
+1. `make_alias(slot: int, pot_letter: str = "Q") -> str`:
+   - Returns `f"Pot_{pot_letter}_Piece_{slot + 1:02d}"` (exact 14 characters matching SfS++ `substr(0, 14)` and `Pot_X_Piece_NN`). Raises `ValueError` if `slot` is outside `0 <= slot < 99` (check `isinstance(slot, bool)`!) or if `pot_letter` is not a single ASCII letter.
+
+2. `check_pcd_bbox_vs_mesh(mesh_obj_path, pcd_path, max_offset_mm=1.0, min_points=10000) -> dict`:
+   - Loads OBJ vertices (`v` lines or `trimesh`) and ASCII PCD points (`DATA ascii` -> `x y z nx ny nz`, ignoring blank/comment lines).
+   - Verifies `n_points >= min_points`, finite coordinates, and `max_bbox_diff_mm = max(abs(pcd_min - mesh_min).max(), abs(pcd_max - mesh_max).max()) <= max_offset_mm` (catches any CloudCompare `-GLOBAL_SHIFT` offset).
+   - Returns `{"ok": bool, "n_points": int, "max_bbox_diff_mm": float, "mesh_bbox": [min3, max3], "pcd_bbox": [min3, max3], "reason": str}`.
+
+3. `load_pcd_xyz_normals(pcd_path, target_points=25000) -> np.ndarray`:
+   - Reads ASCII PCD after `DATA ascii`, parses `x y z nx ny nz`, drops non-finite or near-zero-norm normal rows (`||n|| <= 1e-12`), applies deterministic uniform stride `step = max(1, n // target_points)` when `target_points` is set (`> 0`), and returns `(6, m)` float64 `[x, y, z, nx, ny, nz]`. Raises `ValueError` if fewer than 6 valid points remain.
+
+4. `run_blind_start_axis(pcd_path, out_axis_xyz, sfs_preproc_root, target_points=25000) -> dict`:
+   - Adds `os.path.abspath(sfs_preproc_root)` to `sys.path` if missing, imports `sfs_axes.potsac` and `sfs_axes.io_axes`.
+   - Loads `C0 = load_pcd_xyz_normals(pcd_path, target_points=target_points)`.
+   - Calls `sfs_axes.potsac.run_potsac_union(C0, C1=None, seeds=range(10), step=10, max_candidates=6, normalized=True, line_rule=True, base_orient=True, tri_select=True, appendage_trim=False)`.
+   - Writes position-first `K x 6` `out_axis_xyz` via `sfs_axes.io_axes.write_axes(out_axis_xyz, vt)` (creating parent dirs; raises `RuntimeError` if `vt.shape[1] < 1`).
+   - Returns `{"ok": True, "n_lines": int(vt.shape[1]), "n_pts_used": int(C0.shape[1]), "axis_path": str(out_axis_xyz)}`.
+
+5. `run_final_two_wall_axis(surf0_xyz, surf1_xyz, out_axis_xyz, sfs_preproc_root, flag_tsv=None, stem="piece") -> dict`:
+   - Loads `C0`, `C1` as `(6, n)` float64 from ASCII N×6 `.xyz` files, validating non-empty both walls, finite values, and counting exact duplicate XYZ rows in each wall (`n_dup_s0`, `n_dup_s1`).
+   - Calls `sfs_axes.potsac.run_potsac_union(C0, C1, seeds=range(10), step=10, max_candidates=6, normalized=True, line_rule=True, base_orient=True, tri_select=True, appendage_trim=True)`.
+   - Writes `out_axis_xyz` via `write_axes`. If `flag_tsv` is non-empty, calls `sfs_axes.appendage.assess_standalone_appendage(C0, C1, vt)` and appends one TSV row (`stem\tflagged\treasons\tl2_over_l1\tthick_over_l2\twrap_deg\tmed_norm_res\tarm_spread_deg`, creating header if new/empty).
+   - Returns `{"ok": True, "n_lines": int(vt.shape[1]), "n_s0": int, "n_s1": int, "n_dup_s0": int, "n_dup_s1": int, "flagged": bool_or_none, "reasons": str}`.
+
+6. `read_bl0_post_dedup(pcd_path, floor=50) -> dict`:
+   - **Reproduces `BreakLine::ReadPCDFileWithInfo` (`class/data_structure.cpp:178-355`) byte-for-logic:**
+     - Read non-empty lines (`strip()` empty lines).
+     - If `len(lines) >= 2` and `lines[1].split()[0] == "#"`: parse `totalSegments`, `totalPts`, `info_index` from `lines[1].split()[:4]`; read `totalSegments` segment rows `(start, end, flag)` from `lines[2 .. totalSegments+1]`; strip `totalSegments + 12` header lines; parse remaining rows as `x y z nx ny nz`; apply the **exact cyclic consecutive-duplicate filter**: keep index `i` iff `||p[(i + 1) % raw_n] - p[i]|| > 0.0` (matching `data_structure.cpp:331-339`!); validate `valid_segments`: every segment satisfies `1 <= start <= end <= raw_points`. Return `{"format": "headered", "raw_points": int, "post_dedup_points": int, "admitted": post_dedup >= floor, "points": (M, 3), "normals": (M, 3), "segments": list, "valid_segments": bool}`.
+     - Else (standard PCD fallback, matching `data_structure.cpp:245-296`): find the first `DATA` line, parse point rows after it (`x y z [nx ny nz]`, defaulting normals to `(0, 0, 1)`), no cyclic dedup, `segments = [[1, M, 0]]`, `valid_segments = (M > 0)`.
+
+7. `probe_breakage_gt_pose(bl0_paths, surf0_paths, surf1_paths, gt_t_paths, contact_matrix, floor=50, seam_tol_mm=2.0, normal_cos_min=0.5) -> dict`:
+   - Diagnostic only (separate output namespace, never read by preprocessing or assembly). Reads each sherd's post-dedup `Bl0` and optional `Surface_0`/`Surface_1` (missing or `< floor` files cleanly yield `admitted=False`), transforms points (`R p + t`) and normals (`R n`) by 4x4 `GT_T_i`.
+   - For every reference contact pair `(i, j)` (`i < j`, `contact_matrix[i][j] == 1`) with both `i` and `j` admitted:
+     - Bidirectional `Bl0` nearest-neighbor distances via `cKDTree`: `seam_2mm_frac` = fraction of points across both sides with NN distance `<= seam_tol_mm`; among points within `seam_tol_mm`, compute `normal_abs_agree_frac` (`|n_i · n_j| >= normal_cos_min`) and `normal_signed_agree_frac` (`n_i · n_j >= normal_cos_min`). A pair passes if `seam_2mm_frac > 0.0` and `normal_abs_agree_frac >= 0.5` (report exact fractions!).
+     - Interior/exterior same-face agreement across contact `(i, j)`: when `S0_i`, `S0_j`, `S1_j` (and/or `S0_j`, `S0_i`, `S1_i`) exist and are non-empty, take `S0_i` points within `3 * seam_tol_mm` of `S0_j ∪ S1_j` (or all if sparse), check `median(d(S0_i_near, S0_j)) <= median(d(S0_i_near, S1_j))` (both directions `i->j` and `j->i` if available) -> `same_face_ok: bool | None`.
+   - Aggregate across tested pairs: `{"n_sherds": N, "n_admitted": int, "post_dedup_counts": list[int], "valid_segments_all": bool, "contact_pairs_total": int, "contact_pairs_tested": int, "seam_2mm_pass_rate": float, "normal_agree_rate": float, "same_face_agree_rate": float, "pairs": list[dict]}`.
+
+8. `score_assembly(meshes_posed, gt_t_list, contact_matrix, run_outputs, nominal_L=None, n_sample_per_sherd=1024, seed=0) -> dict`:
+   - `meshes_posed`: list of `N` `(v_posed, f)` tuples OR OBJ file paths; `gt_t_list`: list of `N` 4x4 matrices OR `_T.txt` file paths; `contact_matrix`: `N x N` symmetric 0/1 matrix; `run_outputs`: dict matching `barone_manifest_helper.parse_run_outputs` (`state`, `n_shards`, `clusters`, `transforms`).
+   - Compute assembled GT meshes `v_gt_i = (GT_T_i[:3,:3] @ v_posed_i.T).T + GT_T_i[:3,3]`. Ruler `unit = float(nominal_L)` if given else longest assembled GT AABB side across all `N` sherds.
+   - Deterministically sample `n_sample_per_sherd` area-weighted points per sherd using `np.random.default_rng(seed + slot)` (pure numpy triangle-area CDF + uniform barycentric coords — NO `rtree`) -> `pts_posed[i]`, mapped to `pts_gt[i]` via `GT_T_i`.
+   - Count `total_ref_edges = sum(1 for i in range(N) for j in range(i+1, N) if contact_matrix[i][j])`.
+   - **No-state / zero-cluster handling:** if `run_outputs.get("state") != "ok"` or no row has `cluster_id >= 0`, return all counts `0` with full `N` / `total_ref_edges` denominators (`n_sherds=N`, `anchor_slot=-1`, `largest_cluster_id=-1`, `largest_cluster_size=0`, `n_clusters=0`, `own_place=0`, `oriented_90=0`, `oriented_30=0`, `swap_allowed=0`, `paper_sherds=0`, `paper_edges=0`, `strict_edges=0`, `total_ref_edges=total_ref_edges`, `unit_mm=unit`, `seat_bar_mm=SEAT_PCT/100.0*unit`, `per_sherd=[...]`, `per_edge=[...]`).
+   - **Largest cluster + largest-area anchor alignment:** group slots in `clusters` by `cluster_id >= 0` (must also have `slot in transforms`); pick largest cluster (tie-break: max `graph_score`, then min `cluster_id`). Inside largest cluster, pick `anchor_slot` = member with largest mesh surface area (tie-break: min `slot`). Compute rigid alignment `A = GT_T[anchor_slot] @ np.linalg.inv(transforms[anchor_slot])`. Only sherds inside the largest cluster receive `T_aligned[i] = A @ transforms[i]` and `pts_pred[i]`. Sherds outside the largest cluster (other clusters, unclustered, dropped) are ALWAYS unseated (`status="other_cluster"|"unclustered"|"dropped"`) with full `N` denominator.
+   - **Workspace seating bar (`TAU = 0.01`, `SEAT_PCT = 100 * sqrt(TAU / 2)` ≈ `7.071068%`, `TURN_LIMIT_DEG = 90.0`, `STRICT_TURN_DEG = 30.0`):**
+     - For `i` in largest cluster: bidirectional unit-box chamfer `cd[i, i] = mean(d_gt2pred**2) + mean(d_pred2gt**2)` via `cKDTree` on `(pts / unit)`, `home_pct = 100 * sqrt(cd[i, i] / 2)`, `point_pct = 100 * median(||pts_pred[i] - pts_gt[i]||) / unit`, `turn_deg` = exact rotation angle (deg, SO(3)-projected `atan2`) of `(T_aligned[i] @ np.linalg.inv(GT_T[i]))[:3, :3]`.
+     - `own_place`: count with `cd[i, i] < TAU`.
+     - `oriented_90`: count with `cd[i, i] < TAU` AND `point_pct < SEAT_PCT` AND `turn_deg < 90.0`.
+     - `oriented_30`: count with `cd[i, i] < TAU` AND `point_pct < SEAT_PCT` AND `turn_deg < 30.0`.
+     - `swap_allowed`: Hungarian assignment (`linear_sum_assignment((cd_lc >= TAU).astype(float))`) over largest-cluster members using `cd_lc[a, b]` between `pts_gt[a]/unit` and `pts_pred[b]/unit`.
+   - **Paper-style & strict join tally:** for every reference edge `(i, j)` (`i < j`, `contact_matrix[i][j]`):
+     - `same_cluster = (cid[i] >= 0 and cid[i] == cid[j] and i in transforms and j in transforms)`.
+     - If `same_cluster`: `GT_rel = inv(GT_T[i]) @ GT_T[j]`, `T_rel = inv(transforms[i]) @ transforms[j]`, `D = GT_rel @ inv(T_rel)`. Compute exact `rot_deg` of `D[:3,:3]`, `trans_mm = ||D[:3,3]||`, `trans_pct_L = 100 * trans_mm / unit`.
+     - `paper_pass = same_cluster and rot_deg <= 20.0 and trans_mm <= 0.20 * unit` (`50 mm` at `L = 250 mm`).
+     - `strict_pass = same_cluster and rot_deg <= 5.0 and trans_mm <= 0.04 * unit` (`10 mm` at `L = 250 mm`).
+     - `paper_sherds` = number of distinct sherds `0..N-1` incident to `>= 1` `paper_pass` edge.
+
+9. `select_best_repeat(repeat_scores: list[dict]) -> dict`:
+   - Ranks repeats by key `(s["oriented_90"], s["oriented_30"], s["own_place"], s["paper_edges"])`, returning `{"best_index": int, "best_score": dict, "n_repeats": int, "n_reaching_best_oriented_90": int, "n_reaching_best_own": int}`.
+
+10. `render_assembly_plate(meshes_posed, gt_t_list, run_outputs, score_dict, title_prefix, out_png)`:
+    - `matplotlib` (`Agg`, `dpi=180`), 3 rows × 3 views (`XY`, `XZ`, `YZ`): Row 1 = Scrambled input (`meshes_posed`), Row 2 = Ground truth (`GT_T`), Row 3 = Best predicted assembly (largest cluster aligned to GT via `anchor_slot`, or clear `"NO ASSEMBLY STATE"` banner on `state != "ok"`). Every panel has equal aspect mm axes and an explicit `20 mm` scale bar; subtitle prints `Nominal test scale: L = <unit_mm:g> mm (not museum mm)`; suptitle prints honest counts from `score_dict` (e.g., `Right way round 90°/30°: X/N (Y/N) | Own place: Z/N | Paper joins: E/E_tot | Largest cluster: C/N`).
+
+11. CLI subcommands: `check-pcd`, `blind-start-axis`, `final-axis`, `gt-probe`, `score-run`, `render-assembly`.
+
+### 2. Preprocessing script `hpc/scripts/barone_s4_preprocess_breakage.sh`
+- CLI flags: `--mesh-dir DIR --out-dir DIR --sfs-preproc DIR --mesh-bin PATH --edge-bin PATH --sif PATH --py PATH --apt PATH [--reuse-pcd-dir DIR] [--gt-dir DIR --gt-graph PATH] [--uuids-file PATH] [--floor 50] [--pot-letter Q]`.
+- Maps ordered `*_Mesh.obj` files to 14-char aliases via `make_alias`. Per sherd in an isolated `$WORK/sherd_<slot>/` (wiped after exporting):
+  1. `$SFS_PREPROC/cc_mesh_to_pcd.sh -i ... -o ... -f` (or copies from `--reuse-pcd-dir` when provided) -> `barone_s4_pipeline.py check-pcd`.
+  2. `barone_s4_pipeline.py blind-start-axis` -> `$ST/Dataset/Axes/${ALIAS}_Axis.xyz`.
+  3. `$APT exec --bind /data:/data "$SIF" env POT_NAME="Pot_${POT_LETTER}" SFS_AXIS_FILE=... SFS_STATUS_FILE=... SFS_PAPER_CHAIN=1 SFS_PAPER_THETA=3.4 SFS_PAPER_KAPPA=1.0 SFS_PAPER_NB=10 SFS_SMOOTHNESS_DEG=3.4 SFS_CURVATURE_THRESH=1.0 SFS_TREE_UNITS_PER_MM=1.0 "$MESH_BIN"` (with `SFS_WALL_PAIR_FILTER` unset = default ON; all other `SFS_*` unset). Verify 0 dup XYZ and non-empty `Surface_0.xyz` & `Surface_1.xyz`.
+  4. Wipe `$ST/Dataset/Breaklines/Pot_${POT_LETTER}` then run `"$APT" exec --bind /data:/data "$SIF" env POT_NAME="Pot_${POT_LETTER}" "$EDGE_BIN"`.
+  5. `barone_s4_pipeline.py final-axis` (two-wall `e43c1459` `sfs_axes` + `--flag-out $OUT_DIR/appendage_flags.tsv`) -> `$OUT_DIR/Axes/${UUID}_Axis.xyz`.
+- **Zero leakage:** Steps 1–5 NEVER read any external `Axes/` or `GT/` directory. Optional `--gt-dir` / `--gt-graph` are passed ONLY to `barone_manifest_helper.py` when writing `$OUT_DIR/assembly.manifest`. Writes `$OUT_DIR/prep_summary.tsv` recording per-sherd survival/drop stage and counts.
+
+### 3. Spartan gate `hpc/sbatch/barone_s4_blind_pota_gate.sbatch`
+- `#SBATCH --account=punim2657 --partition=sapphire --nodes=1 --ntasks=1 --cpus-per-task=8 --mem=64G --time=04:00:00 --job-name=barone_s4_blind_pota`
+- Sources `run_from_commit.sh "$CANONICAL" "$SOURCE_COMMIT" "$RUN_DIR"`, archives `SfSpp_preprocessing` commit `e43c145957b1b7352737c13240e48a0d8aa8acf2` via `git -C /data/gpfs/projects/punim2657/sfs_preprocessing archive e43c145957b1b7352737c13240e48a0d8aa8acf2` into `/tmp/preproc-$SLURM_JOB_ID`, builds `MeshPreprocessingHeadless` + `EdgeLineExtractionHeadless` inside `/data/gpfs/projects/punim2657/sfs_preprocessing/pcl_191_nurbs.sif`, and builds `Hierarchy-Batch` (from `$SRC` + `hpc/tools/main_pristine_batch.cpp`) inside `/data/gpfs/projects/punim2657/sfs_main/sfs_pristine_assembly.sif` (Ticket 02 recipe).
+- Stages ONLY `original_samples/SfS_pp/Mesh/Pot_A_Piece_01..08_Mesh.obj` (ZERO authors' axes/surfaces/breaklines!), runs `barone_s4_preprocess_breakage.sh`, runs `barone_s4_pipeline.py gt-probe` into separate `out/gt_probe/`, runs `env -u SFS_AXIS_SIGN SFS_MANIFEST=... SFS_STAGE_TRACE=1 ./Hierarchy-Batch 8`, runs `score-run` and `render-assembly`, and asserts **both** `CountResult` (`8/8` sherds, `15/15` edges) AND dual scorer (`oriented_90 == 8`, `paper_edges == 15`), writing `out/gate_report.txt` and exiting non-zero if anything fails.
+
+**Checks the worker may run:**
+- `cd C:/PR/worktrees/structure-from-sherds-pp/03 && python -m py_compile hpc/analysis/barone_s4_pipeline.py && bash -n hpc/scripts/barone_s4_preprocess_breakage.sh && bash -n hpc/sbatch/barone_s4_blind_pota_gate.sbatch`
 
 ## Comments
