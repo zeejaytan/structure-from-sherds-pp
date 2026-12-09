@@ -18,8 +18,7 @@
 
 **Blocked by:** 01, 02
 
-**Status:** done
-**Working in:** chat on Thinkbook16 (2026-12-09)
+**Status:** resolved
 **Branch:** 03-blind-preprocessing-probe-and-scorer, in /c/PR/worktrees/structure-from-sherds-pp/03
 **Worker:** dsh-barone-s4-03
 
