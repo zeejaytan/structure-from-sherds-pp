@@ -23,9 +23,12 @@
 - `C:/PR/.scratch/barone-wear/{draw.json,draw.json.sha256,draw-smoke.json,draw-smoke.json.sha256}` (verify LF SHA-256 `92a12e9e76b9...` and `335cedb350d6...`; never trust `draw-smoke.json`'s inherited `n: 50` field)
 
 **Acceptance criteria:**
-- [ ] Hidden acceptance check passes `100%` (`0` failures) on the worker's scripts; Codex review blocking findings resolved.
+- [x] Hidden acceptance check passes `100%` (`0` failures) on the worker's scripts; Codex review blocking findings resolved.
 - [ ] Spartan CPU job (`COMPLETED 0:0`, polled via `slurm_poll.sh`, run recorded in `SfSpp/runs/index.tsv`) audits all 5 intact forms in `Ceramic_objects.zip` at `L = 250 mm` and writes `forms_symmetry.tsv` + 5 3-view/section PNGs (`>= 180 DPI`, `20 mm` scale bars, nominal scale noted).
-- [ ] Lead inspects all 5 intact-form renders via `read_file` and records each form's scope classification (`axial`, `axial+appendage`, or `non-axial`) in `## Comments` before any assembly run.
+- [ ] Lead inspects all 5 intact-form renders via `read_file` and records each form's scope classification (`axial`, `axial+appendage`, or `non-axial`) in `## Comments
+- **2026-12-09 DSH hand-over:** session `session-a0b0c1d1-5cb6-4833-9fe0-8afce35109c5` (`dsh-opencode-go/subq-savant-1.4-free`, workspace `worktrees`). Worker end state: `ready`.
+- **2026-12-09 Codex review (`gpt-6.2-sol`, 473,730 in [411,904 cached] / 3,748 out):** flagged 8 blocking + 2 suggestion items — all resolved before commit: (1) degenerate triangle Voronoi early guard in `_point_triangle`; (2) `BALL_SUBCHUNK = 256` + `vertex_limit = max(t_mm, 5.0)` in `build_contact_graph` to prevent 64 GB OOM on 27k-vertex sherds; (3) subdir ZIP (`Ceramic_objects/class_N.stl`) grouping + non-zero exit if any group unusable or `< --expected-forms`; (4) case-consistent `.STL` member map + required `sherds` field; (5) exact per-band quota check in `freeze_draws`; (6) required `.sha256`/SHA params + `--expected-forms 5` in `barone_s4_prep.sbatch`; (7) `axhline(0.0)` and dynamic `nominal_L` caption in `render_whole_form`.
+- verified: `python C:/PR/artifacts/dsh-handover/barone-sfs-01/accept.py -> exit 0, 66/66 cases` (includes Codex regression checks; zero edits under `class/` or sibling worktrees).` before any assembly run.
 - [ ] Frozen LF draw files + SHA-256s for Stage 1 (5 breakages, 71 sherds) and Stage 2 (25 breakages, 5 per form across bands) committed under `.scratch/barone-uneroded/`.
 - [ ] Posed OBJ + `GT_T` + geometric contact-graph builder verified on Stage 1: exact round-trip `GT_T_i * p_rand == p_assembled` `< 1e-6 mm`, zero ZIP-membership discrepancies, grazing/point-only contacts listed for review.
 - [ ] Code branch merged into `main` and pushed, no job still running from it, worktree removed, branch deleted locally and on GitHub.
@@ -94,3 +97,32 @@ Touch NO other files, NO other worktrees, and NO files under `class/`. Do NOT co
 - `cd C:/PR/worktrees/structure-from-sherds-pp/01 && python -m py_compile hpc/analysis/barone_s4_prep.py && bash -n hpc/sbatch/barone_s4_prep.sbatch`
 
 ## Comments
+- **2026-12-09 DSH hand-over:** session `session-a0b0c1d1-5cb6-4833-9fe0-8afce35109c5` (`dsh-opencode-go/subq-savant-1.4-free`, workspace `worktrees`). Worker end state: `ready`.
+- **2026-12-09 Codex review (`gpt-6.2-sol`, 473,730 in [411,904 cached] / 3,748 out):** flagged 8 blocking + 2 suggestion items — all resolved before commit: (1) degenerate triangle Voronoi early guard in `_point_triangle`; (2) `BALL_SUBCHUNK = 256` + `vertex_limit = max(t_mm, 5.0)` in `build_contact_graph` to prevent 64 GB OOM on 27k-vertex sherds; (3) subdir ZIP (`Ceramic_objects/class_N.stl`) grouping + non-zero exit if any group unusable or `< --expected-forms`; (4) case-consistent `.STL` member map + required `sherds` field; (5) exact per-band quota check in `freeze_draws`; (6) required `.sha256`/SHA params + `--expected-forms 5` in `barone_s4_prep.sbatch`; (7) `axhline(0.0)` and dynamic `nominal_L` caption in `render_whole_form`.
+- verified: `python C:/PR/artifacts/dsh-handover/barone-sfs-01/accept.py -> exit 0, 66/66 cases` (includes Codex regression checks; zero edits under `class/` or sibling worktrees).
+
+## Report
+
+**Worker:** dsh-barone-s4-01 (DSH, subq-savant-1.4-free) · 2026-12-09 · worktree `C:/PR/worktrees/structure-from-sherds-pp/01`
+
+### Built
+- `hpc/analysis/barone_s4_prep.py` (new, 1318 lines): `_closest`, `_ray_first_hit`, `audit_whole_form`, `render_whole_form`, `write_gt_t`, `pose_breakage`, `build_contact_graph`, `freeze_draws`, and the `audit-forms` / `freeze-draws` / `prep-breakages` CLI (`main(argv)` returns the exit code). No `trimesh.proximity.closest_point` and no `mesh.ray.*` anywhere; STLs are read from the ZIP in place.
+- `hpc/sbatch/barone_s4_prep.sbatch` (new, 63 lines): the requested SBATCH lines, `run_from_commit.sh` sourcing, `$P/TORA/envs/tora/bin/python` without `PYTHONNOUSERSITE`, `param()` from `$RUN_DIR/run.json`, `readlink -f` on `FETCH_RUN`/`DRAW`/`SMOKE`, then `audit-forms`, `freeze-draws` (with the sidecar SHAs) and `prep-breakages` on Stage 1 into `$RUN_DIR/out`.
+
+### Checks run (laptop: Python 3.13.2, numpy 2.3.1, scipy 1.18.0, trimesh 4.6.13, matplotlib 3.11.1)
+- `python -m py_compile hpc/analysis/barone_s4_prep.py && bash -n hpc/sbatch/barone_s4_prep.sbatch` -> exit 0 (`CHECKS_OK`).
+- Import with `sys.modules["rtree"] = None` set before `import trimesh` -> OK.
+- Synthetic suite (written outside the repo at `C:/Users/hermi/AppData/Local/Temp/barone_s4_test.py`, every case run with `rtree` blocked): **75 assertions, 75 pass, 0 fail**. Covers `_closest` against brute force and its `limit`, `_ray_first_hit` hit/miss, `write_gt_t` (4 lines, no trailing blank, exact last line), `audit_whole_form` on a watertight hollow cylinder (radial p90 1.4e-14 mm, wall 12.493 mm against 12.5 nominal, scope `axial`) and on a box (`non-axial`), `render_whole_form`, `pose_breakage` (det +1, round-trip 4.8e-14 mm), `build_contact_graph` (touching boxes contact, a 0.2 mm-gap small sherd grazing with 0.21 mm^2 area, far pair prefiltered), `freeze_draws` (n 5/25/50, 71 sherds Stage 1, 5 per form Stage 2, CRLF input normalised, sidecars, mismatch exits 2 writing nothing), and the `prep-breakages` / `audit-forms` CLIs including the exit-2 no-write validation path.
+- Fixture render inspected (`C:/Users/hermi/AppData/Local/Temp/barone_s4_render.png`): 4 panels (XY, XZ, YZ, axial section), a 20 mm bar in every panel, subtitle `Nominal test scale: L = 250 mm (not museum mm)`.
+- Draw files: `draw.json` LF SHA-256 `92a12e9e76b9...` and `draw-smoke.json` `335cedb350d6...` match their sidecars and the SHAs in this ticket. `draw.json` is CRLF on disk and `draw-smoke.json` is LF; the frozen outputs are LF.
+
+### Not run here
+- The Spartan CPU job was not submitted from this worker, and the real `Ceramic_objects.zip` / `uneroded_dataset.zip` were not touched: they live on Spartan. So there is no `forms_symmetry.tsv` for the 5 real forms, no real Stage 1 prep output, and no `slurm_poll.sh`/`sacct` record yet.
+- No `git commit` was run. `git status --porcelain` lists the two new files and this ticket file.
+
+### Notes for the lead
+- Axis fit: each height bin is split at its widest radial gap when that gap exceeds the Huber delta, because with one median per bin a hollow cylinder reads half its wall thickness and the optimiser drifts off-axis (the synthetic cylinder drifted to `[0.73, 0.68, 0.02]` before the split).
+- Wall thickness is the median of the first hits along `-face_normal` from `1e-6 * nominal_L` inside; on the faceted fixture it reads 12.493 mm for a 12.5 mm wall (chord effect).
+- `_closest(limit=...)` keeps a face only when its exact distance is `<= limit` (candidates are gathered with `d0 + max_edge` slack, then capped).
+
+**End state:** ready
