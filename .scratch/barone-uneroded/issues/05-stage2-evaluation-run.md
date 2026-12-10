@@ -6,9 +6,11 @@
 
 **Blocked by:** none (Ticket 04 resolved; conservator approved all 50 breakages on 2026-12-10)
 
-**Status:** ready-for-agent
+**Status:** in-progress
+**Working in:** chat on Thinkbook16 (2026-12-10)
+**Branch:** 05-stage2-evaluation-run, in /c/PR/worktrees/structure-from-sherds-pp/05
+**Worker:** dsh-barone-s4-05
 
-**Worker:** unassigned
 
 **Budget:** medium 5
 
