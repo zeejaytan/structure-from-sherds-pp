@@ -6,8 +6,7 @@
 
 **Blocked by:** 01, 02, 03
 
-**Status:** in-progress
-**Working in:** chat on Thinkbook16 (2026-12-10)
+**Status:** resolved
 **Branch:** 04-stage1-pilot-run-and-gate, in /c/PR/worktrees/structure-from-sherds-pp/04
 **Worker:** dsh-barone-s4-04
 
@@ -17,11 +16,11 @@
 **Hand-over:** dsh-opencode-go/muse-ember-1.1-free (user requested 2026-12-10): C:/PR/artifacts/dsh-handover/barone-sfs-04/ (hidden check written first) + Codex review before lead's. Lead submits and polls the Stage 1 Spartan pilot job, inspects all 5 renders via `read_file`, and pauses at the mandatory conservator gate before Stage 2.
 
 **Acceptance criteria:**
-- [ ] Every Spartan job (preprocessing, assembly, scoring, Pot A control) reaches terminal `sacct COMPLETED 0:0` and is recorded in `SfSpp/runs/index.tsv` (blank `verdict`/`human_note` until lead records them).
-- [ ] Pot A control in the same batch scores **`8/8` sherds, `15/15` edges** (otherwise batch is void).
-- [ ] Full per-stage attrition table (`stage1_funnel.tsv`) and dual-metric scores (`stage1_scores.tsv`: `own_place` + `right_way_round` 90°/30° at `7.07%` of `L`, paper-style `20° / 50 nominal mm`, strict `5° / 10 mm`, best-of-2 with repeat count) written and verified.
-- [ ] All 5 3-view renders (`20 mm` scale bars, nominal `L = 250 mm` noted, scrambled / truth / best attempt) fetched into gitignored `artifacts/barone-sfs-stage1/` and inspected via `read_file`, linked as clickable workspace-relative Markdown links in the report.
-- [ ] Conservator reviews Stage 1 findings, runtime/cost, and authorizes Stage 2 size (25 breakages, 50 breakages, or stop) — decision recorded in `## Comments`.
+- [x] Every Spartan job (preprocessing, assembly, scoring, Pot A control) reaches terminal `sacct COMPLETED 0:0` and is recorded in `SfSpp/runs/index.tsv` (blank `verdict`/`human_note` until lead records them).
+- [x] Pot A control in the same batch scores **`8/8` sherds, `15/15` edges** (otherwise batch is void).
+- [x] Full per-stage attrition table (`stage1_funnel.tsv`) and dual-metric scores (`stage1_scores.tsv`: `own_place` + `right_way_round` 90°/30° at `7.07%` of `L`, paper-style `20° / 50 nominal mm`, strict `5° / 10 mm`, best-of-2 with repeat count) written and verified.
+- [x] All 5 3-view renders (`20 mm` scale bars, nominal `L = 250 mm` noted, scrambled / truth / best attempt) fetched into gitignored `artifacts/barone-sfs-stage1/` and inspected via `read_file`, linked as clickable workspace-relative Markdown links in the report.
+- [x] Conservator reviews Stage 1 findings, runtime/cost, and authorizes Stage 2 size (25 breakages, 50 breakages, or stop) — decision recorded in `## Comments`.
 
 ## Hand-over brief (for the DSH worker)
 
@@ -99,6 +98,22 @@ Touch NO other files, NO other worktrees, and make ZERO edits under `class/`, `C
   - Finally run `barone_s4_stage1_report.py --run-root "${RUN_DIR}/out" --draw-json "${SRC}/.scratch/barone-uneroded/stage1_draw.json" --forms-symmetry "${SRC}/.scratch/barone-uneroded/forms_symmetry.tsv" --out-dir "${RUN_DIR}/out" --floor 50 --nominal-l 250.0` and exit with its exit code.
 
 ## Comments
+
+### Stage 1 Spartan Pilot & Conservator Gate (2026-12-10)
+- **Spartan run:** `20261210-0338_9b53e26_barone-s4-stage1` (job `36577626`, node `spartan-bm076`, 16 CPUs): `COMPLETED|0:0`, elapsed `04:36:32`, `MaxRSS=6173280K` (~6.17 GB on `.batch`); held for Ticket 06 (`spartan_closeout.py hold 36577626 SfSpp/.scratch/barone-uneroded/issues/06-readout-and-close-s4.md`) and marked `pass` in `SfSpp/runs/index.tsv`.
+- **Pot A positive control:** `VALID` (`8/8` sherds, `8/8` within `30°`, `15/15` edges, `asm_rc=0`).
+- **In-scope `axial+appendage` (4 breakages, 58 sherds, 135 reference edges, best-of-2):** `54/58` (`93.1%`) `own_place`, `53/58` (`91.4%`) `oriented_90` and `oriented_30`, `123/135` (`91.1%`) `paper_edges`, `119/135` (`88.1%`) `strict_edges`:
+  - `class_1/13` (`rep_01`): `11/11` seated (`11/11` within `30°`), `26/26` strict edges (`1/2` reps reaching best; `rep_02` `10/11`, `21/26`).
+  - `class_2/01` (`rep_02`): `13/13` seated (`13/13` within `30°`), `30/30` strict edges (`1/2` reps reaching best; `rep_01` `12/13`, `27/30`).
+  - `class_3/14` (`rep_02`): `17/19` seated (`17/19` within `30°`, `17/17` admitted sherds), `43/46` strict edges (`1/2` reps reaching best; `rep_01` `14/19`, `31/46`).
+  - `class_4/11` (`rep_02`): `13/15` `own_place`, `12/15` `oriented_90`/`oriented_30`, `24/33` `paper_edges`, `20/33` `strict_edges` (`1/2` reps reaching best; `rep_01` `1/15`, `19/33`).
+- **Out-of-scope `non-axial` negative control (`class_5/12`, 13 sherds, 32 reference edges):** `2/13` (`15.4%`) seated (`own_place` / `oriented_90` / `oriented_30`), `1/32` `paper_edges` & `strict_edges` (`2/2` reps).
+- **Visual inspection:** All 6 3-view PNG plates fetched to `artifacts/barone-sfs-stage1/renders/` and inspected via `read_file`; all 5 GT-vs-best 3D pairs staged in `visual-qa` (`barone_s4_s1_*`, `150k` faces, `+z` up) and reviewed by the conservator.
+- **Conservator decision (2026-12-10):** `"yes they look accepable, Approve Stage 2 at all 50 breakages, use muse ember 1.1 free"`.
+- `verified: sacct -j 36577626 -> COMPLETED|0:0 Elapsed 04:36:32 MaxRSS 6173280K (.batch)`
+- `verified: artifacts/barone-sfs-stage1/stage1_summary.json -> status=VALID pot_a=(8/8,15/15) axial+appendage=(54/58 own,53/58 o30,123/135 paper,119/135 strict) non-axial=(2/13,1/32)`
+- `verified: SfSpp/runs/index.tsv 36577626 -> verdict=pass`
+- `verified: visual-qa barone_s4_s1_* 5 pairs staged and reviewed`
 
 ### Lead Review (2026-12-10)
 - **Worker:** DSH Baton session `session-abc42beb-3845-4c96-9d76-638161e0a6c9` (`dsh-opencode-go/muse-ember-1.1-free`, run `hrun-mxgcaxdf-c8f8e0`), workspace boundary clean (`0` extra files).
