@@ -103,3 +103,34 @@ Aggregates all Stage 2 shard run directories against the frozen 50-breakage draw
 - CLI: `barone_s4_stage2_aggregate.py --draw-json FILE --forms-symmetry FILE --shard-runs DIR [DIR ...] --out-dir DIR [--draw-sha256 SHA] [--floor 50] [--nominal-l 250.0]`. Prints `stage2_summary.json` to stdout; exits `0` iff `all_valid`, `2` on SHA mismatch, else `1`.
 
 ## Comments
+
+### Lead Review (2026-12-10)
+- **Worker:** DSH Baton session `session-21c8adb0-523a-44bf-9f9c-568d921e77d4` (`dsh-opencode-go/muse-ember-1.1-free`, run `hrun-mxgwwf8v-95fa9c`), workspace boundary clean (`0` extra files).
+- **Code check:** Verified `prep50` LF-SHA gate (`92a12e9e...`), Stage 1 5-breakage byte-parity check, `shard` zero-drift toolchain (`PREPROC_COMMIT=e43c145957b1b7352737c13240e48a0d8aa8acf2`, `env -u SFS_AXIS_SIGN`, `--floor 50`, `--nominal-l 250.0`, `< 2` eligible `no_state` skip, in-batch blind Pot A gate), and `barone_s4_stage2_aggregate.py` strict `axial+appendage` vs `non-axial` separation + `no_state` vs `infra_error` distinction + deterministic `renders_rep/` selection. Added 3-line trailing-slash strip on `STAGE2_PREP_DIR`/`RUN_DIR`/`DATASET` in `barone_s4_stage2_shard.sbatch`.
+- `verified: python -B C:/PR/artifacts/dsh-handover/barone-sfs-05/accept.py -> exit 0 (67/67 passed)`
+
+## Report
+
+Worker execution inside worktree C:/PR/worktrees/structure-from-sherds-pp/05 only. No git commit was made (lead commit step). No Spartan job was run by this worker; per the brief the lead submits and polls the prep50 job, the 10 shard jobs and the aggregation, and inspects representative renders.
+
+Created (new files):
+- hpc/analysis/barone_s4_stage2_aggregate.py (801 lines): public classify_repeat_outcome, pick_representative_renders, aggregate_stage2 and main; sets sys.modules["rtree"] = None before sibling imports; SHA gate writes nothing and raises SystemExit(2) on LF-normalised mismatch; copies Pot A and best-repeat renders; writes stage2_funnel.tsv (34 columns), stage2_scores.tsv (32 columns) and stage2_summary.json unconditionally.
+- hpc/sbatch/barone_s4_stage2_prep50.sbatch (147 lines): sapphire 16 CPU / 96G / 04:00:00; run_from_commit checkout; LF SHA verify with exit 2 on mismatch; per-breakage prep-breakages runs at MAX_PREP_PROCS concurrency; completeness and Stage 1 byte-parity verification; prep50_manifest.json; exits 0 only when all_ok and stage1_parity_ok, else 1.
+- hpc/sbatch/barone_s4_stage2_shard.sbatch (347 lines): sapphire 16 CPU / 96G / 12:00:00; SHARD_FORM/SHARD_BAND/STAGE2_PREP_DIR from env or run.json params with exit 2 when missing or prep dir absent; LF SHA verify; shard_draw.json filter with input checks; pinned preprocessing archive and one-time Mesh/Edge/Hierarchy-Batch builds; blind Pot A (pot-letter A) plus shard breakages (pot-letter Q, floor 50); container manifest rewrite to /stage2; gt-probe; no-state skip below 2 eligible shards; score-run and render-assembly; unmodified Stage 1 reporter captured as REPORT_RC; shard_meta.json written; exits with REPORT_RC.
+
+Checks run and observed:
+- Git Bash syntax check passed for both sbatch files (prep50 and shard).
+- A temporary literal-audit script outside the repo checked required headers, environment defaults, pinned commits/SHAs, key command fragments, manifest/summary keys and the absence of the old Stage 1 prep-dir variable in the shard script; all literals found.
+- Comprehensive unit tests were stored in a temporary directory outside the repo (Temp/barone_s4_05_tests/test_stage2.py), run with PYTHONDONTWRITEBYTECODE=1 and python -B, with sys.modules["rtree"] = None set before import: 135 checks passed. Coverage: __all__ and function signatures/defaults; classify assembled vs no_state vs infra_error for prep-summary missing/header-only, assembly.rc missing/unparseable/nonzero, score.json missing/unparseable/non-dict, and no_state-with-bad-rc; representative-render selection by the ratio tuple, the fifth oriented_90 key, earliest-draw-order ties for best and worst, and ratio-over-raw-count; aggregate valid scenario over direct and out/ shard layouts with best-of-2 (never median), tie-to-earliest, Pot A PNG copies, best/worst renders_rep selection and bytes, stratified groups (axial+appendage class_1-class_4 strictly separate from non-axial class_5; by_form, by_band, by_symmetry_and_band, by_form_and_band, by_control), timing totals, exact summary keys, and funnel/scores TSV column counts (34/32) plus row counts; missing, duplicate (first shard kept) and void-Pot-A/infra scenario with MISSING rows and unconditional outputs; SHA mismatch raising SystemExit(2) with no output directory created, and a CRLF draw passing the LF-normalised gate; empty shard list; CLI direct and subprocess exits 0 (valid), 1 (invalid) and 2 (SHA mismatch, plus argparse with no arguments), and --help listing the options.
+- First test run failed the valid scenario as INVALID because the test fixture omitted the breakages/ level under each shard; the fixture (test only, no aggregate change) was corrected and the rerun passed with 135 checks.
+- Temporary test directories outside the repo were removed and verified gone before finish; no __pycache__ or temporary test files remain in the worktree (git status shows none).
+
+Recorded implementation choices where the brief under-specifies a field:
+- prep50 manifest stage1_parity_checked is the integer count of Stage 1 breakages compared (5).
+- slurm_job_id in prep50_manifest.json and shard_meta.json is the string form of SLURM_JOB_ID.
+- Missing-breakage score rows retain the draw n_sherds with all outcome sums zero; n_covered_repeats counts repeat directories that exist.
+- Representative entries record best_render_png as the copied renders/<breakage>_best.png path and rep_render_png as the renders_rep copy (empty when no source render exists).
+- Boolean control values are written to TSVs by the csv writer as True/False.
+
+Boundary verification: git status --porcelain in the worktree after cleanup showed only the three new untracked deliverable files above; after this Report append the only additional modification is this ticket file. No other files, worktrees or clones were touched, and no commit was made.
+
