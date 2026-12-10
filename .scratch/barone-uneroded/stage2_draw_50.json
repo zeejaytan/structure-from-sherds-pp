@@ -1,0 +1,1012 @@
+{
+ "record": "10.15161/oar.it/396dr-9yj86",
+ "seed": 20261204,
+ "rule": "per form, per band (6-10, 11-20 sherds): random.Random(seed).sample(sorted pool,5), then one control by rng.choice; forms in sorted order, band 6-10 first",
+ "source_listing": "uneroded_dataset.zip central directory, md5 7a5e84800119fdd55a9ba28c0fe0463e",
+ "n": 50,
+ "n_control": 10,
+ "breakages": [
+  {
+   "form": "class_1",
+   "breakage": "01",
+   "band": "6-10",
+   "sherds": 9,
+   "control": true,
+   "uuids": [
+    "02ee29bb-3100-4b6e-9ca9-366919f8e21a",
+    "191d5dc1-4795-4013-9fac-5a745e4b941e",
+    "340b4a3c-6dcc-43ce-84b2-36fe7fafefe2",
+    "6bd274c0-4537-4022-b2fa-82e3f0e20372",
+    "785e7444-20e2-4f8f-befa-fa4167673031",
+    "945679cb-10d5-4040-86dd-05dcb9c18597",
+    "b22c2cc3-6ca7-4d44-8a33-a555da34294e",
+    "c52e0473-b76b-4a3b-a4fa-26ff7a5238a8",
+    "f352ae86-d9d1-4d1e-9cdf-f151090ad251"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "03",
+   "band": "6-10",
+   "sherds": 10,
+   "control": false,
+   "uuids": [
+    "038964d2-29a2-4ede-b9d1-c7a0ceb8d913",
+    "0a0a4f64-b4c1-4026-b624-1b1d7cd8a97c",
+    "1ea72d83-d811-4dcc-a53b-431c365baaae",
+    "30f56a25-75d1-4c6a-ae70-94fdf02bbe17",
+    "399f1f0d-fd22-4743-b73d-6190da6c070c",
+    "6680ca2a-ae4b-4781-b841-1ef3ebc784c4",
+    "88ac39bc-d7ba-4b49-9f36-f74975671f05",
+    "b429c254-df97-40d8-8ee1-fda74ba3cd69",
+    "d3c4f381-43d5-4d61-ad85-8c9fe23a7510",
+    "f94f29c3-877e-4740-a5cc-69332756a002"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "21",
+   "band": "6-10",
+   "sherds": 9,
+   "control": false,
+   "uuids": [
+    "167ad907-cde2-4638-b8b7-a368f91d9444",
+    "2b2dec50-4a8c-4978-a770-857627311787",
+    "3bfcab98-f6c5-4b02-b98c-c28367de9a9d",
+    "588534ff-34e6-4e0e-8b7a-168570273dc0",
+    "89709684-91f1-4769-9a1a-0db2f72f1564",
+    "a4425590-d2fe-4982-9dda-4d56fbb994e6",
+    "b4e2392b-8d5d-4014-aef6-899ebc491852",
+    "b7d134fa-ccb7-4089-bfad-1d269c7b06dd",
+    "ea33d727-8ea3-4134-bdd4-b03a342f0152"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "34",
+   "band": "6-10",
+   "sherds": 6,
+   "control": false,
+   "uuids": [
+    "4b143f96-d99d-4d57-a418-5ce1cc56416c",
+    "5cb7b4f9-f7f0-4b4b-bdbb-49e39377d924",
+    "a330333a-9d99-4270-83a8-b26182e8256a",
+    "b87b26d2-b75c-42e6-8045-e571e2a5528a",
+    "cea5e820-cdb2-40c3-bc3e-325ba197dbcd",
+    "ef395cf0-9a15-49ec-83c9-2394e4c6e45b"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "50",
+   "band": "6-10",
+   "sherds": 8,
+   "control": false,
+   "uuids": [
+    "4bf8e524-db97-4455-ae64-db9253cf840d",
+    "7f0969f6-9e14-4c8c-b127-9cd7ae390a13",
+    "8cc758e1-cd63-4cca-a813-0ef7fe9cd336",
+    "9d1b64a5-a7a4-4b95-82b0-3fc1cc633d13",
+    "a50aab48-db7d-4e63-9a1e-852d23b95070",
+    "a7ea6074-53e9-465b-8485-6821f117dedb",
+    "b1b4189e-fb93-46e3-9e91-532e1a91d6f2",
+    "d78371b8-a209-417d-a66e-8fef743db5d5"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "13",
+   "band": "11-20",
+   "sherds": 11,
+   "control": false,
+   "uuids": [
+    "0a29090d-6a7f-444a-841c-4a19bd431ea0",
+    "44a43b5f-0388-47bb-aa81-4d8da0647de2",
+    "68b836f6-bfe5-4b5e-a0e6-f57f1c284d85",
+    "756b969c-c763-4fae-8a40-2a1af37c4a6a",
+    "88aee6d7-c476-43d5-a28f-bdac52e41871",
+    "8b684e74-9d07-46bf-96ea-8814979d922a",
+    "8c798f44-fb7e-4c38-bbda-48598441a8a3",
+    "b79ecfdb-938e-429a-92cd-adebd580e598",
+    "df4b402f-eb51-46e3-90cd-eb5780782b82",
+    "eb14a5a5-7c56-4249-b84e-be4285b7025d",
+    "eb71e8d5-74e8-464a-81ee-a4e29ab3a977"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "20",
+   "band": "11-20",
+   "sherds": 11,
+   "control": false,
+   "uuids": [
+    "3050eb85-d78c-4a9b-9dd2-2c7031d2efe2",
+    "36f90133-bfc5-45bc-b097-6485f318e5ca",
+    "5b088f98-5a91-4da7-afc0-5a7224fb12a6",
+    "5dee2dc5-43cf-4f49-8e83-1d1d62bb31fc",
+    "8a0bf5ef-899b-4ea9-afe1-22b1c04f3ec2",
+    "8b02f075-e98e-44c1-bf69-531df13c4989",
+    "91c09db6-c8f0-4058-8550-f83c13332cf2",
+    "baa63d4a-0fb5-419f-8e0e-acfb0bd2fd6d",
+    "c9dd7f18-fa8c-4721-8ce1-a827b1fb417e",
+    "d153adb6-1916-403e-a302-33ba15c5287f",
+    "dbc84f17-222f-4f84-b2ba-f86951bd61a4"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "36",
+   "band": "11-20",
+   "sherds": 18,
+   "control": false,
+   "uuids": [
+    "027ca4c2-dc97-4e30-aff4-a89c1c08de22",
+    "11825da3-92c4-47cc-8496-27d7326d8e8d",
+    "482b707c-7ebd-4303-b973-6c3cd03338f1",
+    "57d04a4b-bb52-44a7-85f7-33315c615792",
+    "6002657a-fec1-4ab0-9b9c-788ee86576fb",
+    "6f6c4719-b6a6-47d1-a637-faa29fef3bba",
+    "76a3959e-9b8d-4af1-ac56-fbd3e00f7e5e",
+    "7822b760-73e7-4b05-9fd2-eca17b249e76",
+    "816026c4-a601-4bed-85c9-fb3d3a5bd801",
+    "a2754c4b-b153-49ea-a1de-7dc44c5a32cb",
+    "b166c6c2-0e62-4265-82e9-d3bc2f84e770",
+    "b5863da5-b75b-4145-928b-ce258e768d64",
+    "c422f14a-e454-47be-9003-014d5ea4f5c8",
+    "ca86fd14-b511-4e79-8edc-73453e2f3313",
+    "d05076f2-998b-4186-b5aa-8c32518638d0",
+    "f3ea2d2d-8e2c-481a-aae6-b142264c1344",
+    "f503f627-4d22-4c38-864d-ca1e8c5d4eba",
+    "fd05f92c-a6bc-472b-aa21-cafbe2648af1"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "49",
+   "band": "11-20",
+   "sherds": 13,
+   "control": true,
+   "uuids": [
+    "0d26a127-affa-438f-97fe-5cd904e2ee47",
+    "180a9e9b-a748-4b2d-a430-b1d8cf158447",
+    "27f028b4-09f9-42f9-b072-382a9df489c9",
+    "3986ac8f-d345-4c9c-88f0-75d874737f72",
+    "442d18f0-ee4a-432b-a2ef-a010de815a49",
+    "5741b6a9-61f6-4a57-9b3e-6ac6526b8e65",
+    "82dbdd20-c19d-4926-bc66-c47908fb65c1",
+    "9cd87e80-d37e-4e57-af8b-f9e325ffaac3",
+    "a99deb30-ff05-4d5c-be2c-065004eefff9",
+    "ab9b1474-9de9-4bca-8a19-47323f123d8e",
+    "b0f5710e-a123-4a79-a328-b195efc70751",
+    "c7b15abb-f100-41f6-b818-4d37b1bcfbd4",
+    "fde919aa-768c-4c7d-9307-ee0ecf37d44b"
+   ]
+  },
+  {
+   "form": "class_1",
+   "breakage": "54",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "0542020c-0dac-4627-9540-f6c341955b29",
+    "1cef57d4-84ba-4cce-b4d7-daa3165f4722",
+    "3bb9014c-0113-4fa0-a02e-fd4d94f623c5",
+    "538dd845-18b1-4a4d-af99-99da65fdb2da",
+    "79ac112b-7f55-4606-acdd-3de4735f1cae",
+    "8ea207e3-90fa-4c14-8ffa-64a5caa4fe67",
+    "91f9b18e-660f-4214-be20-a980561d485c",
+    "9d2606f7-0000-4b4e-a58a-be757848a539",
+    "a9dc3bfb-5e21-45f1-acd0-2d48dd9eea23",
+    "bef48b45-3f2a-45f9-bb76-9f95f11e4570",
+    "c694758e-cc4b-4a61-ab4b-b473a7e7f5cd",
+    "c8a57c0e-010a-4656-bae2-c41cdf1f1647",
+    "f60e7ebd-c6bd-4c1f-b294-f27494a3d1be"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "02",
+   "band": "6-10",
+   "sherds": 10,
+   "control": false,
+   "uuids": [
+    "1298ed75-4c39-4958-b34b-b7c8751def4f",
+    "213bcf72-87ff-4039-9775-829436ab6825",
+    "2d7528a9-4e00-4a18-8a52-130720ad4d45",
+    "39af45b6-2b83-4650-afbb-872564ee2902",
+    "53ea91a8-a486-45b0-ae38-fc96ddf26fc9",
+    "78466e76-9995-4b0f-92d8-d65fa4cd631e",
+    "7c0ca6a8-bed8-4ab9-ab2b-f2f363053abd",
+    "9c3bc0e9-674f-44d8-9112-7b253bdf34cc",
+    "bd9acadc-b430-45ed-8626-1b47970be600",
+    "f17335b2-4547-4baa-afc0-ec2a0a5cc413"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "24",
+   "band": "6-10",
+   "sherds": 7,
+   "control": false,
+   "uuids": [
+    "014e350e-6322-496a-ac72-ef0204989f94",
+    "03cef7bc-d349-4cc8-b930-e64b1f4a63e6",
+    "3c8058c7-66e0-41e4-b8ad-ff0fb510bcba",
+    "594dd17e-5476-425c-af3b-e1d2c162736c",
+    "77064e18-5807-48a1-aa01-1ebe952bc4c5",
+    "94182a2e-4ad7-4a73-911e-352516cad43e",
+    "dae62713-a45e-4cca-abb3-fd890f770afc"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "25",
+   "band": "6-10",
+   "sherds": 10,
+   "control": false,
+   "uuids": [
+    "12e8bab9-38dd-451f-bbaa-fc92f1533794",
+    "41dbdee5-cb25-4529-a39b-0dc7c4c3194a",
+    "56275de2-aa6f-4499-82e7-423b61dfed85",
+    "89ef02d4-aabd-4fd7-bf1e-16ca45aca8ab",
+    "8c9a4088-f84d-45fd-8ea1-047068e4d1b7",
+    "b462a7e1-45f6-49c7-abf1-a028e2384fd2",
+    "e87c5f9a-fd33-4a0d-aa91-ccaa7b39be7a",
+    "efa2d53b-308d-4c89-a647-65b854bc8e5d",
+    "f87eb715-d653-4f51-9742-d91d7c752ef7",
+    "ff2f7814-26eb-4ebc-8121-79817bd10bcd"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "44",
+   "band": "6-10",
+   "sherds": 10,
+   "control": true,
+   "uuids": [
+    "024c5a9a-521d-4d6e-9298-93b213e37b8c",
+    "1845ef88-18af-4db1-9859-df92f5f460b1",
+    "2080172e-d283-441d-a013-4cc6ca442b04",
+    "45bd49dc-acd0-4a61-a91d-7e367f27b52a",
+    "56a5d02d-17b9-43e9-9615-69e35a68d13a",
+    "5aa3d412-fc42-42f4-b677-eb5ee34c6690",
+    "8222f20e-b023-480d-8693-67df9cf556fa",
+    "9802b410-ed03-461c-b9e5-3ae53ae32aef",
+    "bae6c257-2147-4c20-92a9-6cdd8791e994",
+    "e9e62b01-88b4-4784-b487-447abe931fcd"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "52",
+   "band": "6-10",
+   "sherds": 7,
+   "control": false,
+   "uuids": [
+    "064998bb-791e-47b9-b879-036cd9348eba",
+    "2ae650cf-fbab-44c8-b18e-b3587f8cc70b",
+    "572a4042-193c-41de-a5d1-6f9b7f6998e8",
+    "64075bb0-3539-449e-86da-5bccf7a4ee5d",
+    "83df6fa3-7be5-40d2-94bb-c226328c4ddf",
+    "906f2409-7d25-4726-913e-418ec718d27a",
+    "b32397df-645a-433e-bf4d-643c5add87f0"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "01",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "0da58bfe-690c-42ed-866d-907a3d96c24d",
+    "33a03464-fd47-414d-91c6-b4105f26b860",
+    "37dba29d-62f9-433e-972e-d28513662da7",
+    "3ff48f4d-07e3-4155-a0dc-10e5ebf1dfe8",
+    "5ffe81a7-fcf2-4af5-92d6-fe2f71741679",
+    "86beb85e-2148-43cb-8a31-a664343d94e1",
+    "9c64be87-f3d6-45eb-bd7e-6d41081c87ad",
+    "a09eec5a-fbd3-4710-9892-bfea5585918d",
+    "ac0a4051-cd74-47c3-9dfe-f5517883b324",
+    "b095e3b0-9aee-4473-9eb7-2a093cbf12a3",
+    "d25e7c4a-6703-4211-8997-a2b11f0ddd41",
+    "ea3b55d8-13fb-4820-abc0-ce53505b548d",
+    "f88f7785-065a-485a-a0b0-f4fa2902be4f"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "20",
+   "band": "11-20",
+   "sherds": 12,
+   "control": false,
+   "uuids": [
+    "0b9a4247-9d2f-4139-a334-2c85262f5055",
+    "3fa1ec30-f177-4c24-99c7-fed3ab47bb61",
+    "57d82488-c71d-45bd-ac43-8f714b5df06f",
+    "7e741f50-09cb-4ccb-87dd-3db002449a0a",
+    "82384569-6b3f-4c6e-8db5-f7815ba78732",
+    "97f923b4-0821-49c5-8daf-03639b995cc1",
+    "9e752862-1ba2-4cc8-9fac-f28e49c26b8c",
+    "ac818ac1-60ca-4d3f-b97e-cc5f67b1ece4",
+    "d726b4bb-8be4-46f3-8f77-a418f06d6133",
+    "e0ff028b-cf23-4e33-8a40-4efb72c6d62d",
+    "e474a57c-27ba-47b7-a3b6-354c59dfaf1f",
+    "f0169d86-62b6-4da4-95fc-4665bb3e029e"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "39",
+   "band": "11-20",
+   "sherds": 16,
+   "control": false,
+   "uuids": [
+    "0fa88578-a7cf-448d-8559-86bd6c976636",
+    "33ebac4b-fc33-4327-abc8-d95a530312e3",
+    "36cd7b53-d88d-4aa3-9819-c7a68f93266e",
+    "4624e1ef-1b3c-40ee-92eb-90fdd647cb61",
+    "66ade1e5-a864-41a6-abed-d1d2eefb9179",
+    "71b7a8a2-1778-4719-96e4-311ee6e8f1b6",
+    "92f56ab9-ae92-4f0a-9a45-bd8ccb47ee0a",
+    "9ed6ea19-b36b-4e36-a9a2-ca0c3f3e579c",
+    "ad4c5d75-d285-487c-bad6-5f0afd5a91f6",
+    "b636f761-f22e-4164-8b6d-808db42f9e6d",
+    "c3db0787-71f4-4ab1-9bd6-aec876e5d74d",
+    "d06c7f57-1fb9-4478-89f2-81bd8f3a7593",
+    "d507152a-93cb-496f-8905-aecfede1f46d",
+    "d96302e7-5806-4cb9-98e6-eaec0334a3ef",
+    "e5bc6134-0aa2-4c9f-8e76-f200d6e113b5",
+    "ea279d4f-1f87-4d14-b518-0238b7ef2b80"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "42",
+   "band": "11-20",
+   "sherds": 12,
+   "control": true,
+   "uuids": [
+    "01df7980-33fe-4986-a8e5-8fd381539bfb",
+    "17a13fb8-289f-41f0-815b-43fe27270924",
+    "1dc47b4d-f551-4633-b1d1-bacd25334189",
+    "26f6215c-62f0-4e21-8727-0a68770c7781",
+    "36da8ffa-86f5-4b3a-9afe-bdae2de5801c",
+    "3fe1596b-26cb-4b4b-b046-e8ffa678f035",
+    "4b11cb49-2a47-4164-818e-8be71b63d03e",
+    "7d42b1e7-6df6-42c2-a3b9-61222c82f699",
+    "a125a2b7-07f9-48de-aaee-6c01dfd1821a",
+    "bd18e205-d7f6-4c34-834c-3d55a4b61d55",
+    "d6e95238-9cc4-4f28-8853-338290e45f35",
+    "e4786867-c6cf-48b5-8baf-d11370542cce"
+   ]
+  },
+  {
+   "form": "class_2",
+   "breakage": "60",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "0f6fe488-175d-465e-bccf-7fb1a3a256f9",
+    "106d8705-27f6-403c-b752-b5e0e4eab123",
+    "15c53091-ed61-4803-82a7-080e8632bbd8",
+    "1dc2fa54-d32c-4140-8841-31142ff27c6f",
+    "2581b35d-496a-4686-ac97-719e9deb005a",
+    "42828486-5171-4027-8594-b8145eb991ab",
+    "67958534-afb2-45b5-9bc7-f792240358cd",
+    "8361e268-af7e-42c3-a404-f4d661804c07",
+    "89fd77ff-98c5-4d5e-b764-d257ea015d23",
+    "b62b8afe-8290-40ee-bb85-87691b983542",
+    "cffd04de-f50b-4921-800a-df7b89c7b5ea",
+    "e5eb7314-806a-4d97-a5cb-e10d3281be58",
+    "fb599a3c-0d41-4d9c-935d-6e6051d3e7b2"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "02",
+   "band": "6-10",
+   "sherds": 7,
+   "control": true,
+   "uuids": [
+    "13ac020a-0b1b-4154-a038-fe61acc108ee",
+    "19ffd797-bdc4-4ed8-b2bb-f6e63384dc06",
+    "6956d407-84c1-44f8-a483-2f7555711ad3",
+    "6f5c355b-90b2-4db4-86d1-b77e76a5deaf",
+    "765d6dd1-8010-4fe0-b52d-0622d420168c",
+    "a89c3251-e6a5-4b61-8850-518a7c805d09",
+    "d7f9c89b-0d82-4aeb-be42-43f823092583"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "26",
+   "band": "6-10",
+   "sherds": 7,
+   "control": false,
+   "uuids": [
+    "4ce23553-1548-4145-a2dd-c8489dcece90",
+    "53c46b30-ab48-4280-bd2a-65f0c0c83d78",
+    "6fce207b-961f-4ff9-877f-fabf394280cd",
+    "73fc22a2-fbd5-4d71-9956-aea2d091b010",
+    "b57212ae-a062-42d6-aecb-36aee3726d20",
+    "c3bdad3e-2531-41c1-b8f5-e7c04e1576b6",
+    "e815db94-3593-4ce2-97a5-5cf4396b83ee"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "44",
+   "band": "6-10",
+   "sherds": 9,
+   "control": false,
+   "uuids": [
+    "1c3348f9-1a66-40d1-91de-514a50902fb9",
+    "6feb753c-bcf9-4017-b656-b24ab23c1b6d",
+    "83c47aa2-10fd-4094-950b-f18e80b5fe17",
+    "96d7e8e1-9e7a-4ccc-8b30-cdd77cc73c79",
+    "9f672751-62fd-4d03-a5ac-541e725a2272",
+    "d460d0cf-f6bc-4643-9b41-4a94e2112dbd",
+    "e3646d88-1341-4fdb-9f48-4ca9aaeab00b",
+    "f142240b-0d6b-4dc9-a30b-5ada261fb9e1",
+    "f65ef61a-6846-4d6f-ae8d-38034bd4dfc1"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "53",
+   "band": "6-10",
+   "sherds": 6,
+   "control": false,
+   "uuids": [
+    "009b005e-047c-4c34-9baf-b124de026517",
+    "2d54acb8-9988-4e48-8730-3e1468b174f1",
+    "536f7bc5-76ec-4843-944f-d5397f216187",
+    "6beec55d-9495-41a8-b792-2df2d5b09a84",
+    "8287a205-387f-4fce-8d3f-88e22439d710",
+    "ab7f9134-029d-414d-a154-4a7ed20258d0"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "54",
+   "band": "6-10",
+   "sherds": 6,
+   "control": false,
+   "uuids": [
+    "19ce2203-d565-4c85-b434-f426461dedcd",
+    "35f4b253-e3d6-4cc6-83a5-9576d5514e73",
+    "6c7055b6-50e8-4de1-8870-d4552984bad5",
+    "78ca82c8-9895-4bf3-a76c-b252eb8df059",
+    "95911458-e25f-4383-967d-fa65b8f2df94",
+    "c4f2161f-36b3-4ad5-951c-69cebf0bae40"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "04",
+   "band": "11-20",
+   "sherds": 19,
+   "control": true,
+   "uuids": [
+    "25c6b7d5-fb6a-4392-8a4f-3f6ad9c6c99c",
+    "377e4175-d838-453a-8edf-5b6324cf66a0",
+    "563f729a-e6ac-4aec-a301-8d1a02441156",
+    "57f78499-1505-47dc-a479-afb4420a3474",
+    "623bec63-d421-4d02-b25a-313b9e752b3d",
+    "6d06e6f1-9069-40db-a395-ea9f9067025c",
+    "70f16fa2-5b32-4a4b-82c7-ca45c6b7a3f1",
+    "909035cd-0bc3-49e9-af44-4f8e202c3c4e",
+    "afb0e1ab-c9c5-40c9-8618-0d1dfcfd8a9d",
+    "b453ee5d-4600-4bd2-b112-e7eec25e7106",
+    "b7598d03-4f4c-4099-80c0-077546106fe9",
+    "bebc5883-ada1-4b3a-a0a0-8acf409a3930",
+    "cb98f5d1-fded-40a0-a676-1cdded687866",
+    "cea63f46-ff54-4563-af8f-acfdc8a016cf",
+    "d32c20e8-02bd-4013-9d84-fbba2f797f9f",
+    "dde96b7e-7c7e-4610-8eec-a37297e3410c",
+    "df2d7a58-823b-4c11-aa67-f9d2cdc25443",
+    "e8720539-bacd-45ce-b9c9-bff53c77c6f2",
+    "f2699d29-cd24-4b64-9db2-2fcd495b07f0"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "14",
+   "band": "11-20",
+   "sherds": 19,
+   "control": false,
+   "uuids": [
+    "071cb397-ebf7-425a-8b33-025a84a88f37",
+    "26d91f66-35b8-4b8c-ad4d-6a77e0564814",
+    "354357f7-0897-470f-9a07-11d17e7c2c96",
+    "3c22d7c3-ba6e-4b84-9b83-10301bbc4770",
+    "5d665886-03ff-4009-9423-15695b2c55bb",
+    "60aaaa21-e092-4e46-bb24-648ba393a435",
+    "7acdd2dd-75bc-4bf7-ab24-2f0432dc4c40",
+    "89d666cc-fae8-4bce-bf7f-0a450943377b",
+    "8a2cc2a7-25e3-4527-832f-6f0c4f2c9608",
+    "8bb80c25-f9af-4084-a1c9-2ede9f0629d9",
+    "98ec9948-8b82-441e-88c2-b19b7844f3e5",
+    "9e0ce826-4e72-4fb2-bbeb-27d7962329a4",
+    "a82ec167-eecf-4465-84da-e55d059f5ee9",
+    "c9362172-c310-4e92-b613-3039f42466a5",
+    "ccc68e55-8f41-4300-9851-f31a8fa3d3c7",
+    "ccd90da7-6301-415a-9ade-0daa3e920a6b",
+    "d9ab3261-96f8-41a1-8ee4-fff9a4d03932",
+    "e17ae6d6-af2f-44bc-942d-ba99691a8589",
+    "f856daea-0613-4d30-a95b-ecee1b6447db"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "22",
+   "band": "11-20",
+   "sherds": 16,
+   "control": false,
+   "uuids": [
+    "2472b607-469e-4bfb-8016-7daed5da2dad",
+    "35ec28f2-c627-4fd2-9680-29f2f5adad6b",
+    "3c6e3a43-d293-4126-beb9-9627bdc752de",
+    "402fb53a-4f21-47e4-bf74-c80bbca50fa2",
+    "43fc70d2-fa02-407c-819e-d5647f764a95",
+    "6bbf2996-9fe6-4a00-9dd0-6545c5c1a6bd",
+    "7658c836-d7f2-400a-9321-fee90092dccb",
+    "8e181355-0de6-4e0a-834b-bce22133dcb0",
+    "91c86d27-16af-4abd-914b-020470e8242e",
+    "9447ff73-7dc3-4f05-83e7-4693b1eba68e",
+    "9a425a86-8ac8-447e-9009-611675df1af1",
+    "bba56fd8-e0ea-42ac-9496-556bdfea7189",
+    "bebc62bf-252b-496a-9b52-d9d7df9c7c39",
+    "bfc384fe-009d-4102-a261-cade5118d422",
+    "c8fc63ca-c006-4265-9e6f-69f38691ea64",
+    "ccef30ca-ff6d-4170-93e8-7db348e4e435"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "25",
+   "band": "11-20",
+   "sherds": 16,
+   "control": false,
+   "uuids": [
+    "188e8508-4970-4711-b0fa-b966ed8fa058",
+    "2f9019b8-6c50-4389-8f5a-75409160d3dd",
+    "39d6568f-f048-46f6-858d-185ed8489352",
+    "42379853-365e-483f-9e90-cc5bb5cfb993",
+    "4c181b36-31e5-4250-8689-bbefcf480410",
+    "53ace406-f166-4ed7-b427-6ded3ecc922d",
+    "5535fec8-a843-4af4-96e4-c99f3a7ec4fc",
+    "5d1ad7c9-6ad0-470e-83a4-625a437d0b7c",
+    "61681c24-c701-4c0e-8c6f-e07d77b7c355",
+    "7d6edd60-3762-4055-9222-b7359550fd9f",
+    "7f11b4b2-cf69-4e56-9935-d4d73afe8018",
+    "8f6ce274-0a49-49b9-975f-6e019c924672",
+    "9f906b65-1568-41a1-801c-e11dd4680262",
+    "a309a17e-2d9f-45ce-a860-192eac1bf7ad",
+    "b7fd8cbc-740f-41ee-88e6-ba73978fff13",
+    "d363f5b0-5c92-4d43-bf18-cb856ad6a3c1"
+   ]
+  },
+  {
+   "form": "class_3",
+   "breakage": "45",
+   "band": "11-20",
+   "sherds": 11,
+   "control": false,
+   "uuids": [
+    "10caa784-2092-458f-a5c2-25c6f98b77b9",
+    "1ad5bdb7-1017-4785-a610-28b283184204",
+    "41b54b5c-9fd1-4d27-b605-03636615b235",
+    "4bfe2d63-1ae1-44ec-8b98-a532f580a08c",
+    "4eda7593-0aef-47b2-a6df-841bb5355b28",
+    "547a880f-276e-4107-af43-b2fbc61370b2",
+    "54939758-a472-4cfe-b7ab-9ad108afce6e",
+    "6b3805a5-6718-488d-8f33-a496071fbcb0",
+    "8b92cccc-ca7b-4812-a9b6-fb09027ff56b",
+    "9300b3a9-f6ed-494c-8255-e49becbdf846",
+    "e3b0e3fa-6a1b-4e01-8e18-9c49c6e3cb27"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "06",
+   "band": "6-10",
+   "sherds": 7,
+   "control": false,
+   "uuids": [
+    "29a96de9-ac8f-46e4-924c-216e20f70af4",
+    "408e0f14-6f62-4676-89a9-68609c0cb197",
+    "45baed66-95f2-4cdf-b7fe-aab7534e29eb",
+    "7cd14c07-8b89-4c85-9fbd-ddef06e5ebbb",
+    "95faeb10-3e3a-4b66-8094-c55206c72916",
+    "a121235d-72ea-4bf2-8f01-bce85ea39d30",
+    "f36822bf-6d8c-4fda-b3e1-4be445b89bdb"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "12",
+   "band": "6-10",
+   "sherds": 10,
+   "control": false,
+   "uuids": [
+    "12e450d4-82bb-442a-bcbf-c96fcc29e18e",
+    "41f080d8-fc8b-4647-948b-7e60c77bda9d",
+    "57ffd581-bfdf-4d26-a13c-0b03affb3003",
+    "a3729dac-6520-4284-a435-65b9b7f66b92",
+    "b0bd19e5-01a2-452d-adce-ea2b279afae9",
+    "b92fde00-6110-4c2a-a598-678346ee0888",
+    "f11c5d37-716f-4726-8fe2-2386faf5a7f6",
+    "f4c7847f-0eec-495f-9bed-fc0c76349d5d",
+    "f5211c76-3797-4c46-b165-866e0c81ecd9",
+    "fe194df9-449e-4d2f-8b64-2eb83be7f748"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "19",
+   "band": "6-10",
+   "sherds": 8,
+   "control": false,
+   "uuids": [
+    "0ba178f1-e082-4a58-87f4-7775eb648121",
+    "138ab12f-d960-40cc-a5ae-5d8bdb133b64",
+    "2c35d259-3e96-48dc-8bbd-6ea308feb30c",
+    "2f410a56-fd9c-41ca-af5b-899ac46ae4b8",
+    "3e2b6a5d-403b-4e2b-bf46-5ca43a17e206",
+    "4034e449-00b8-42a6-8a10-5fc373062c35",
+    "97bbdeb2-7529-4b98-8882-3aad14000110",
+    "b178747d-d983-4694-92bf-87720b5feea8"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "26",
+   "band": "6-10",
+   "sherds": 10,
+   "control": true,
+   "uuids": [
+    "1dfa4dee-c02e-4d69-b453-44bf26ac8659",
+    "3c1e923e-836e-415f-b7dc-d6306882778f",
+    "63eace56-1164-49b8-bd4e-0085a7c62144",
+    "a0ea8f81-1a1b-46b5-ae66-258eb4d64e2d",
+    "a43c39be-e704-4eef-9689-514d84c2d5bd",
+    "d05cb3de-f24b-48b5-bf8c-20f9de476f7b",
+    "d66ae499-b094-45a6-9576-f64d652e8eb7",
+    "d8d863a9-e42e-4c3b-96f3-4769109848a8",
+    "d8e2d770-3571-4e0c-a7ff-be03b703a179",
+    "e843142a-3cc0-450a-b415-70c41e7da946"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "56",
+   "band": "6-10",
+   "sherds": 6,
+   "control": false,
+   "uuids": [
+    "50cc568c-96b7-4626-9c7a-cd996b8f69f9",
+    "7e11089d-4003-4aca-a386-03d27a7ba6d8",
+    "9430f92e-2d97-4c2f-94c4-e92c4869f1a5",
+    "af60e796-82f1-4948-a97e-b6332a9fbf26",
+    "cd23eabd-59cf-44b7-9d2b-e36d669ad132",
+    "ea9cb00a-a552-4355-9262-1ca85bff0ddd"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "11",
+   "band": "11-20",
+   "sherds": 15,
+   "control": false,
+   "uuids": [
+    "14508de9-dc1b-4fd2-8d2d-256da35ebca9",
+    "16f8caad-5a17-4c04-b8f4-53636bd34cb7",
+    "27031cb5-4075-492d-9791-cffd7e07d468",
+    "31c9457c-6078-4e80-a393-238ea2b8b822",
+    "325f2bd6-f2fa-4901-a48d-7783a4e46bc3",
+    "5cf7e5e7-9f39-4e96-a865-c1f9b4975fa0",
+    "7b16252e-3d63-4d4f-a35a-7aec4bf6eeec",
+    "85181071-9212-4d4e-a567-7eef5176e57f",
+    "91fe6362-9735-47c6-a5c8-3af7a71f97fc",
+    "a9552575-bb1a-4b8b-bc68-d4b135a8926c",
+    "c5d624d9-10d6-4478-9de0-1ad572979d2d",
+    "ed1fb803-47d0-4f33-822c-72c53157ae9c",
+    "f0f342c2-884c-4208-b920-d909138515dc",
+    "f9d175d5-7cf1-4814-8058-de8d37b8aea8",
+    "fcdc024b-1989-4c8e-890e-2b0b94036ab4"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "20",
+   "band": "11-20",
+   "sherds": 15,
+   "control": true,
+   "uuids": [
+    "30e6761c-2914-4513-8b7a-a8df25b63f5e",
+    "3ed9f588-c955-441e-8ded-cbec94633ad6",
+    "5852e9b1-8187-42bb-8e70-eff28bb7c071",
+    "5d825c32-1ad3-427d-8cb9-fc94c240e304",
+    "649ac96e-8c4a-4a87-80c0-e14a4276d1c6",
+    "676e733a-a481-49f8-80f7-d997f41cc1fd",
+    "719f3e01-c271-442c-8b6b-fa0b254890c5",
+    "7a699b1b-9a30-4761-8bcb-4ae93a8ddf00",
+    "9cf2c53e-0ce9-46f0-a753-92eacaa8d3fb",
+    "a14e48dd-de85-4ecb-94fe-7eb062539e31",
+    "c1e839c6-fe68-4f16-add9-0d7ed903d95a",
+    "e05e6a57-723f-4476-bd80-6c295852a6fa",
+    "e2f84a2a-6d81-48cb-b26b-b842f20bf96a",
+    "e4996339-c1e4-492a-8f46-7ac1e9bf4a3e",
+    "fd3021bf-0c14-4f11-b76d-78644d2575a1"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "23",
+   "band": "11-20",
+   "sherds": 12,
+   "control": false,
+   "uuids": [
+    "1bf747c7-e5d7-4a7b-86c5-6b5b3e74ba8b",
+    "1f3f26a7-4e7f-4464-a6bd-91389454cd39",
+    "36ad3800-76af-41a2-9d86-f1ef9133e575",
+    "388cc047-1bba-4f9a-805d-5b90c260337f",
+    "390a04c9-8f65-4856-9a9f-05745fc3e78c",
+    "434dd952-e6d8-4c15-be39-da9e90dd400d",
+    "473a64f7-86f9-4e87-8aaa-1dac411e7ba0",
+    "66fb06f1-62a4-46a2-bd42-ee02f1b381d4",
+    "87c57e91-ae84-4d55-8718-7a9a1c8e86f4",
+    "f1ed0883-b02b-4cbd-9663-f0d14fc81371",
+    "f45604b2-88b0-41cb-bbed-c4ee459f84ac",
+    "f5585526-be52-4d09-ba52-3a3112ba98fa"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "43",
+   "band": "11-20",
+   "sherds": 12,
+   "control": false,
+   "uuids": [
+    "1af36a2a-ba8b-4879-b3d1-e4053ac5168e",
+    "241dd4f4-4698-4487-b5dd-c197c0cc122a",
+    "24f36a85-ea8c-4a05-8f1b-a45b0dce6b5f",
+    "2bd07c1b-4390-422d-b755-9c08a324637c",
+    "39b4482c-a52d-4253-8e69-76589c6fd79e",
+    "46063b79-e19c-4286-9e66-8019dac877c9",
+    "57a36f5d-a466-4c38-ade6-ecd32e6d0ab3",
+    "629f8fb2-61d6-4bd8-8a65-0764a5033d95",
+    "921b8f0b-7ef8-4a7e-949d-bde7d57d84dc",
+    "a0e1fcbc-221c-494a-9260-08237f7147dd",
+    "f476e396-e8ff-4e72-bd01-018953601ee1",
+    "fe98d38d-2491-49eb-b0a7-d29e417b08a8"
+   ]
+  },
+  {
+   "form": "class_4",
+   "breakage": "59",
+   "band": "11-20",
+   "sherds": 16,
+   "control": false,
+   "uuids": [
+    "07376215-c77a-465c-b30f-4a274bd09381",
+    "09887358-0772-4f9f-a93f-b3bb04a266c5",
+    "18a66930-57fa-40f9-8010-41d7fe865404",
+    "20d1f58d-8a16-4729-b162-23d658bfae3e",
+    "4baae4a3-13f3-4d75-b718-df896540b67f",
+    "5dfa43bb-a5dd-497d-9e7e-f95201b4efa2",
+    "66c6d10f-a3d9-463c-934b-a56ad37a8f44",
+    "6f0950ec-93f8-40c7-9618-0686ea8d9bb4",
+    "74668367-31e5-4c96-a654-e0a935d83a97",
+    "8849d393-7e3f-4e66-958e-569918d73b9c",
+    "94526c08-47f2-4d03-b6f2-3357d94b36ba",
+    "be13b2e5-b4a2-41bf-b4e1-8b601e72c7ef",
+    "c5c3dc93-3505-4c18-8d7b-6747e0af9768",
+    "d7f35f9b-c5f4-45ba-94ee-be3adca63f51",
+    "e3e07c28-0da1-4ccc-af6f-d1d6992baef7",
+    "e6e61076-ffc7-4284-83f5-24c3b02c9883"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "03",
+   "band": "6-10",
+   "sherds": 8,
+   "control": false,
+   "uuids": [
+    "0e64e3ee-8a3d-46a7-88a1-7c620b1ade8d",
+    "1587c1bb-20d6-433c-9fa4-ea51381d9643",
+    "1e3f1cb4-d337-4abe-8fa8-ece3e3174f87",
+    "32330689-954a-47a0-8661-b599b4700fe2",
+    "5388cc02-5efa-40fa-a467-86103db9ed44",
+    "6aac51da-23be-46a6-af30-70bbb889c1ed",
+    "7d9b5b56-526d-45d5-91e0-661e07e7df47",
+    "a9b96bde-7578-4ecd-80f6-b2c410746ca4"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "18",
+   "band": "6-10",
+   "sherds": 7,
+   "control": false,
+   "uuids": [
+    "034cb3dd-a64d-479d-b5d1-8db959ff6e37",
+    "35d111af-83b1-4949-9dc3-ae52adb69bb8",
+    "3dab864f-3ff8-4dc8-98ed-1a0250c2bbe3",
+    "5e2b6936-2825-45d2-a30f-36f5b5182a4d",
+    "8e2a29f2-7374-4417-afea-a7e2a982c11a",
+    "a02db29e-09f8-42cf-a9d3-827bf3c93a87",
+    "c9fb0d2e-e820-4421-95d2-5312f20e0e01"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "19",
+   "band": "6-10",
+   "sherds": 6,
+   "control": true,
+   "uuids": [
+    "00c0bcae-b5c4-41f9-ae4a-25ab46343005",
+    "19b7f946-2219-4564-acbf-36cff00fe7ed",
+    "8272ed54-751d-4072-bec7-80b8ec2f3cb6",
+    "a4fbdd07-55fa-4cf7-88d8-84cacdc10cbf",
+    "ac499896-5077-4771-bbcd-d710518dfed2",
+    "bc2f5017-e3c2-4ae0-90ca-5cadd7f91a56"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "29",
+   "band": "6-10",
+   "sherds": 10,
+   "control": false,
+   "uuids": [
+    "020879ef-6fa9-4dc2-964e-bd1442013cbc",
+    "14cd8163-b2eb-407d-8e8a-ef756bb3cf74",
+    "2aae7379-9eef-4c42-8996-d58f17b83d17",
+    "311eb643-b7b3-462b-b32e-309676494f04",
+    "31e450a9-9539-49e4-8cf8-26fd9c3e69f0",
+    "3f838470-74ff-4a92-a3b4-2c6ad15ccd71",
+    "4800a85b-7b39-4888-9062-0f4c3f640be7",
+    "7238a6d2-716b-4f3d-99d2-2cb9a03dcaf5",
+    "76ce6b0c-9595-43e7-847e-87768c1838b3",
+    "ee671ca3-6ec8-4864-95d8-d94dafb087cc"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "50",
+   "band": "6-10",
+   "sherds": 6,
+   "control": false,
+   "uuids": [
+    "088cdc65-ff7a-4fb9-b719-ad966eac20cb",
+    "27b54933-5111-49f6-90b5-ac2e475d7826",
+    "3fb405c0-06e8-4acc-ba8a-73e550f86302",
+    "5774ef36-e6aa-4672-a858-7e58d676969a",
+    "9f0f335c-e1fa-44d0-9424-29e8bd243337",
+    "a702342c-2307-4d93-a854-f5150d7258bb"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "12",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "08086552-43a9-4f8a-8e7a-05ad8e21e295",
+    "0ed2a1c6-1e1d-4e4c-a6ea-6c5654339811",
+    "16800e3e-1a0d-41b0-9bee-68dae01bd65e",
+    "1d86897e-18d3-4947-99c0-a329b207d336",
+    "472d9211-4a60-4265-b5a9-bac9434caf23",
+    "539aff4c-735d-498c-8935-5b3ab2b3a856",
+    "6184505f-e03e-472c-8fd5-5bb8ff7abcd9",
+    "82099ec5-e05c-4c7c-b39e-2453ee9d7b64",
+    "84e965c2-4124-41d6-b3cb-f045187f81cb",
+    "92ef2477-359d-45b7-84a0-cbd9a2590633",
+    "a64dab01-ec0a-42aa-9e4a-b1a2d9131b8d",
+    "b8474093-2334-44f7-94ed-f764a77ee0d7",
+    "ca409ca7-6efa-4bc3-8d66-a9cee3bd3a88"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "24",
+   "band": "11-20",
+   "sherds": 17,
+   "control": false,
+   "uuids": [
+    "00dd1f6c-da5d-44b5-96f3-2e55c37bc351",
+    "0b3d5f27-2a49-4f14-8f74-559f5a179afa",
+    "0fc7952a-7b7b-4d01-b524-83bc0c47658e",
+    "11c910a0-9657-4141-9676-27609c20b3de",
+    "1a42bc01-5f43-472e-857e-c054a0a70715",
+    "47a21543-030e-462b-817f-c9240987576a",
+    "495d580b-aced-4bd0-a678-9e73fa56d629",
+    "4de99cae-1c25-4d9c-b940-dba5e2629bd0",
+    "542a2577-c82e-4d20-a3b7-079e930fd5ea",
+    "5fae2eca-2668-4495-a295-9730e9916ec6",
+    "76b6baad-8566-4e37-ad05-c8cdc4bccab5",
+    "a3f7b6eb-026d-4661-92a2-1d24327c6f1e",
+    "a747e9df-2ea8-41ad-a174-78571aeaffd8",
+    "b42d1245-d49c-46fd-b408-1b85c6712066",
+    "d9623684-7d03-4e71-9592-8acd71b4dc76",
+    "f84a6d73-541f-4bac-901c-cfe1901aaa8c",
+    "fd8363a7-9d97-4cb4-8696-5bf0fc09414d"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "43",
+   "band": "11-20",
+   "sherds": 12,
+   "control": false,
+   "uuids": [
+    "452ff12e-dce2-41f2-b6ee-2baa859a35e9",
+    "49bffd86-27e7-4fe3-95eb-235d9353abdf",
+    "55e338fc-b0a9-4a98-bcc5-82ef923cda00",
+    "7e289012-fb27-4c8d-b3a3-2332c74e2900",
+    "8ed6dca8-bfec-4921-a9ff-2d721b5c55ad",
+    "ad148c41-fae4-471a-bb37-07fdd4030b0d",
+    "b92ec872-a80b-4564-8ce8-78bb9d979ea2",
+    "c0a1c0d0-5ac7-4874-a26b-eb0e2a9b9b0a",
+    "c777ecc3-5f4e-4a08-8f81-4f0e23527446",
+    "de7f117c-f008-412d-8d64-47f75b0fbe97",
+    "ea5d3e2f-649e-47d9-bb75-4fc78efb1688",
+    "fe42d594-a0ed-4f40-a3dc-833ebee17585"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "54",
+   "band": "11-20",
+   "sherds": 13,
+   "control": false,
+   "uuids": [
+    "27903f6a-65d8-4842-a0e8-c208039eca6b",
+    "3f7d1a42-6ee7-4ed5-a519-957559f7f4ea",
+    "4ca2775b-36e7-4405-8a07-2fd831641bce",
+    "56b079ec-8938-4bd5-804c-c0bf844c0257",
+    "5ad95aaf-b857-43ab-b9d1-01703e969f53",
+    "5d5b15ad-bdf1-4325-98b3-3e93ec9b72d3",
+    "752c2e9d-1ab5-43dd-b34e-4fbd0344626f",
+    "87600697-61e9-4fc3-a53a-25b4625987e9",
+    "91bfe967-7fc6-41ae-93b4-52b2d6dac765",
+    "9f92523f-e904-4f50-b390-2484fa95945e",
+    "c2f28d3f-388b-4232-b8fe-58c76a68efd7",
+    "d174142b-d419-4436-b37a-f621341558ee",
+    "ef203ba5-4795-4a0f-8e5b-f388aece9416"
+   ]
+  },
+  {
+   "form": "class_5",
+   "breakage": "57",
+   "band": "11-20",
+   "sherds": 15,
+   "control": true,
+   "uuids": [
+    "0dbbbaf9-c6ab-4328-9813-f33e07e34fe3",
+    "18c3473d-d24e-4f2f-8ba8-f560c65fead7",
+    "1a0fbc6f-ad83-4e91-9f81-079c1b907621",
+    "1c23ac44-a5c4-4317-940c-40f1ded694ec",
+    "1cb87b9c-c4e9-4a19-acbb-7e48c2eabdce",
+    "1d2a7a3a-87c9-43af-854a-83348ce26470",
+    "1ee65a87-a5f9-420e-9d23-ee877e2c1f3a",
+    "31f8c031-0e9e-4656-b9e4-f68718f0a9bc",
+    "3664e06f-6f76-497e-bbce-121cee233ab5",
+    "3e54a731-8cf2-4fa2-835d-a90a34e63b26",
+    "48a6b736-e66c-41e4-bb8b-cd09462d6514",
+    "5d455a76-4259-4235-8e0e-32f6340ae1c1",
+    "c483f23c-a694-4669-bc9d-84a10031575b",
+    "d4d88021-68ee-43b9-8e90-78b1794e22cd",
+    "f46eb2a2-372b-4227-b4c7-0de8f6b8a66c"
+   ]
+  }
+ ]
+}
