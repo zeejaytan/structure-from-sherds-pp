@@ -6,8 +6,7 @@
 
 **Blocked by:** none (Ticket 04 resolved; conservator approved all 50 breakages on 2026-12-10)
 
-**Status:** in-progress
-**Working in:** chat on Thinkbook16 (2026-12-10)
+**Status:** resolved
 **Branch:** 05-stage2-evaluation-run, in /c/PR/worktrees/structure-from-sherds-pp/05
 **Worker:** dsh-barone-s4-05
 
@@ -17,11 +16,11 @@
 **Hand-over:** dsh-opencode-go/muse-ember-1.1-free (user requested 2026-12-10): C:/PR/artifacts/dsh-handover/barone-sfs-05/ (hidden check written first) + lead review; zero edits to algorithm, pipeline, prep, or Stage 1 scripts. Lead submits and polls all Spartan jobs (1 prep50 + 10 parallel shards + aggregation), inspects representative best/worst renders via `read_file`.
 
 **Acceptance criteria:**
-- [ ] Exact approved Stage-2 draw SHA-256 (`92a12e9e76b9ebdd85123d0bab356fbdbcd09ca245cf5682101f8af6e50f4499`) and commit SHA pinned in `run.json` before launch; zero parameter drift from Ticket 04.
-- [ ] Every Slurm job (`prep50` + 10 shard jobs) reaches terminal `sacct COMPLETED 0:0` with rows appended to `SfSpp/runs/index.tsv`.
-- [ ] Pot A positive control passes **`8/8` sherds, `15/15` edges** in every assembly shard batch (`10/10` shards `VALID`).
-- [ ] Complete `stage2_scores.tsv` (50 rows) and `stage2_funnel.tsv` (100 rows) cover 100% of drawn breakages × 2 repeats (explicitly distinguishing valid `no_state` = 0 seated from infra errors, with `0` unresolved infra failures).
-- [ ] Representative best and worst 3-view renders per form (`renders_rep/`) fetched to gitignored `artifacts/barone-sfs-stage2/` and inspected via `read_file`.
+- [x] Exact approved Stage-2 draw SHA-256 (`92a12e9e76b9ebdd85123d0bab356fbdbcd09ca245cf5682101f8af6e50f4499`) and commit SHA pinned in `run.json` before launch; zero parameter drift from Ticket 04.
+- [x] Every Slurm job (`prep50` + 10 shard jobs) reaches terminal `sacct COMPLETED 0:0` with rows appended to `SfSpp/runs/index.tsv`.
+- [x] Pot A positive control passes **`8/8` sherds, `15/15` edges** in every assembly shard batch (`10/10` shards `VALID`).
+- [x] Complete `stage2_scores.tsv` (50 rows) and `stage2_funnel.tsv` (100 rows) cover 100% of drawn breakages × 2 repeats (explicitly distinguishing valid `no_state` = 0 seated from infra errors, with `0` unresolved infra failures).
+- [x] Representative best and worst 3-view renders per form (`renders_rep/`) fetched to gitignored `artifacts/barone-sfs-stage2/` and inspected via `read_file`.
 
 ## Hand-over brief (for the DSH worker)
 
@@ -103,6 +102,33 @@ Aggregates all Stage 2 shard run directories against the frozen 50-breakage draw
 - CLI: `barone_s4_stage2_aggregate.py --draw-json FILE --forms-symmetry FILE --shard-runs DIR [DIR ...] --out-dir DIR [--draw-sha256 SHA] [--floor 50] [--nominal-l 250.0]`. Prints `stage2_summary.json` to stdout; exits `0` iff `all_valid`, `2` on SHA mismatch, else `1`.
 
 ## Comments
+
+### Stage 2 Spartan Execution & Verification (2026-12-10)
+- **Spartan jobs (all `sacct COMPLETED|0:0`, commit `5a55b2ad306ce1ed9ea56bb87ee2273c160bb227`, held for Ticket 06 via `spartan_closeout.py hold`, all marked `verdict=pass` in `SfSpp/runs/index.tsv`):**
+  - `prep50`: `36603436` (`20261210-1312_5a55b2a_barone-s4-s2-prep50`, `00:13:59`, `MaxRSS 4265780K`, `spartan-bm056`) — prepped `50/50` breakages / `552` sherds × `2` repeats with `draw_sha256=92a12e9e76b9ebdd85123d0bab356fbdbcd09ca245cf5682101f8af6e50f4499` and verified Stage 1 5-breakage byte-parity (`stage1_parity_ok=true`, `all_ok=true`).
+  - `class_1_6-10`: `36603868` (`20261210-1328_5a55b2a_barone-s4-s2-c1-6to10`, `04:20:46`, `6205540K`, `spartan-bm148`)
+  - `class_1_11-20`: `36603869` (`20261210-1328_5a55b2a_barone-s4-s2-c1-11to20`, `06:19:48`, `6012996K`, `spartan-bm144`)
+  - `class_2_6-10`: `36603875` (`20261210-1328_5a55b2a_barone-s4-s2-c2-6to10`, `04:47:24`, `6260992K`, `spartan-bm071`)
+  - `class_2_11-20`: `36603876` (`20261210-1328_5a55b2a_barone-s4-s2-c2-11to20`, `04:49:33`, `6279636K`, `spartan-bm059`)
+  - `class_3_6-10`: `36603877` (`20261210-1328_5a55b2a_barone-s4-s2-c3-6to10`, `02:52:12`, `6197288K`, `spartan-bm196`)
+  - `class_3_11-20`: `36603878` (`20261210-1328_5a55b2a_barone-s4-s2-c3-11to20`, `07:50:28`, `6223660K`, `spartan-bm064`)
+  - `class_4_6-10`: `36603879` (`20261210-1328_5a55b2a_barone-s4-s2-c4-6to10`, `02:54:48`, `5936020K`, `spartan-bm193`)
+  - `class_4_11-20`: `36603880` (`20261210-1328_5a55b2a_barone-s4-s2-c4-11to20`, `03:20:17`, `6198144K`, `spartan-bm170`)
+  - `class_5_6-10`: `36603881` (`20261210-1328_5a55b2a_barone-s4-s2-c5-6to10`, `02:22:09`, `6106240K`, `spartan-bm065`)
+  - `class_5_11-20`: `36603882` (`20261210-1328_5a55b2a_barone-s4-s2-c5-11to20`, `05:32:44`, `6126124K`, `spartan-bm162`)
+- **Aggregate integrity (`barone_s4_stage2_aggregate.py`):** `all_valid=True`, `status=VALID`, `10/10` Pot A controls `VALID` (`8/8` sherds, `15/15` edges), `50/50` breakages (`552` sherds), `100/100` repeats covered, `n_valid_no_state_runs=0`, `n_infra_errors=0`, `missing_breakages=[]`, `duplicate_breakages=[]`, `void_shards=[]`. Total summed task compute across 100 Barone + 10 Pot A tasks: `prep_sec=270232.1 s`, `asm_sec=181596.1 s`.
+- **In-scope `axial+appendage` (`class_1`–`class_4`, `40` breakages, `445` sherds, `988` reference edges, best-of-2 at `7.07%` `L` = `17.68 nominal mm`):**
+  - Overall: `378/445` (`84.9%`) `own_place`, `372/445` (`83.6%`) `oriented_90` & `oriented_30`, `771/988` (`78.0%`) `paper_edges` (`20° / 50 mm`), `757/988` (`76.6%`) `strict_edges` (`5° / 10 mm`). Repeat consistency: `15/40` tied best `oriented_90` across both repeats; `12/40` seated `100%` of all sherds; `15/40` seated `100%` of admitted sherds (`431/445` admitted at `FLOOR=50`; `888/890` surface-OK, `886/890` two-wall axis OK across 890 sherd runs; `0.867` GT-pose `2 mm` seam pass rate).
+  - Per form: `class_1` `94/108` (`87.0%`) within `30°` / `212/254` paper (`211` strict); `class_2` `102/110` (`92.7%`) within `30°` / `214/239` strict & paper; `class_3` `95/116` own / `93/116` (`80.2%`) within `30°` / `194/269` paper (`189` strict); `class_4` `87/111` own / `83/111` (`74.8%`) within `30°` / `151/226` paper (`143` strict).
+  - By band: `6-10` (`20` brks, `162` sherds) `137` own / `136` (`84.0%`) within `30°` / `252/333` paper (`245` strict); `11-20` (`20` brks, `283` sherds) `241` own / `236` (`83.4%`) within `30°` / `519/655` paper (`512` strict).
+  - By control: `non_control` (`32` brks, `350` sherds) `303` own / `300` (`85.7%`) within `30°` / `628/775` paper (`620` strict); `control` (`8` brks, `95` sherds) `75` own / `72` (`75.8%`) within `30°` / `143/213` paper (`137` strict).
+- **Out-of-scope `non-axial` negative control (`class_5` *askos*, `10` breakages, `107` sherds, `239` reference edges, best-of-2):** `18/107` (`16.8%`) `own_place` & `oriented_30`, `15/239` (`6.3%`) `paper_edges`, `9/239` (`3.8%`) `strict_edges` (`6-10`: `9/37` within `30°`; `11-20`: `9/70` within `30°`; `control`: `3/21`; `non_control`: `15/86`; `8/10` consistent across repeats; `84/214` appendage-flagged, `0.665` GT-pose `2 mm` seam pass rate).
+- **Visual inspection:** All 10 representative best/worst 3-view PNG plates (`class_1_49`, `class_1_36`, `class_2_01`, `class_2_02`, `class_3_25`, `class_3_04`, `class_4_56`, `class_4_23`, `class_5_50`, `class_5_24`) fetched to `artifacts/barone-sfs-stage2/renders_rep/` and inspected via `read_file`.
+- `verified: sacct -j 36603436,36603868,36603869,36603875..36603882 -> all 11 COMPLETED|0:0`
+- `verified: artifacts/barone-sfs-stage2/stage2_summary.json -> status=VALID all_valid=true 10/10 Pot A VALID 50/50 breakages 100/100 repeats n_infra_errors=0`
+- `verified: artifacts/barone-sfs-stage2/stage2_scores.tsv (51 lines = header + 50 rows) & stage2_funnel.tsv (101 lines = header + 100 rows)`
+- `verified: SfSpp/runs/index.tsv -> all 11 Stage 2 rows verdict=pass and held for Ticket 06`
+- `verified: artifacts/barone-sfs-stage2/renders_rep/*.png -> all 10 PNGs inspected via read_file`
 
 ### Lead Review (2026-12-10)
 - **Worker:** DSH Baton session `session-21c8adb0-523a-44bf-9f9c-568d921e77d4` (`dsh-opencode-go/muse-ember-1.1-free`, run `hrun-mxgwwf8v-95fa9c`), workspace boundary clean (`0` extra files).
