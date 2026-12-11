@@ -55,6 +55,35 @@ Before any assembly run, all five intact vessels (`Ceramic_objects.zip`, nominal
 
 *Form × band note (`axial+appendage`, `5` breakages per cell, within `30°`):* `class_1` `6–10` `37/42` (`88.1%`) vs `11–20` `57/66` (`86.4%`); `class_2` `6–10` `39/44` (`88.6%`) vs `11–20` `63/66` (`95.5%`); `class_3` `6–10` `29/35` (`82.9%`) vs `11–20` `64/81` (`79.0%`); `class_4` `6–10` `31/41` (`75.6%`) vs `11–20` `52/70` (`74.3%`). Higher sherd counts (`11–20`) match or beat `6–10` on every axial form.
 
+### 2.3 Breakage-Level Assembly Completion Distribution & Worst Cases (`stage2_scores.tsv`)
+
+Measured per breakage on **all sherds** (`oriented_30 / n_sherds`, right-way-round within `30°` and `7.07% L = 17.68 nominal mm`):
+
+| Threshold / Bin (`oriented_30 / n_sherds`) | In-scope `axial+appendage` (`n=40`) | Exact breakages (`axial+appendage`) | Out-of-scope `class_5` (`n=10`) |
+| --- | ---: | --- | ---: |
+| **`100%` complete** *(also `100%` strict `5°/10 mm` edges)* | **`12/40` (`30.0%`)** | `class_1_34`, `_50`, `_13`, `_49`; `class_2_24`, `_52`, `_01`, `_20`, `_60`; `class_3_53`, `_25`; `class_4_56` | `0/10` (`0.0%`) |
+| **`90–99%`** (`>=90%` cumulative: **`18/40 = 45.0%`**) | `6/40` (`15.0%`) | `class_1_03`, `_20`; `class_2_25`, `_44`, `_39`; `class_4_11` | `0/10` (`0.0%`) |
+| **`80–89%`** (`>=80%` cumulative: **`25/40 = 62.5%`**) | `7/40` (`17.5%`) | `class_2_42`; `class_3_26`, `_54`, `_14`, `_45`; `class_4_19`, `_59` | `0/10` (`0.0%`) |
+| **`70–79%`** (`>=70%` cumulative: **`35/40 = 87.5%`**) | `10/40` (`25.0%`) | `class_1_01`, `_21`, `_36`, `_54`; `class_2_02`; `class_3_02`, `_44`; `class_4_06`, `_26`, `_43` | `0/10` (`0.0%`) |
+| **`60–69%`** (`>=60%` cumulative: **`39/40 = 97.5%`**) | `4/40` (`10.0%`) | `class_3_04`, `class_3_22`, `class_4_12`, `class_4_20` | `0/10` (`0.0%`) |
+| **`50–59%`** (`>=50%` cumulative: **`40/40 = 100.0%`**) | `1/40` (`2.5%`) | `class_4_23` (`6/12` = `50.0%`) | `0/10` (`0.0%`) |
+| **`<50%`** | **`0/40` (`0.0%`)** | *None* | **`10/10` (`100.0%`)** |
+
+- **Additional cumulative views (`axial+appendage`, `n=40`):**
+  - *Admitted sherds only (`oriented_30 / n_admitted_50`):* `100%` = **`15/40` (`37.5%`)**, `>=90%` = `21/40` (`52.5%`), `>=80%` = `27/40` (`67.5%`), `>=70%` = `36/40` (`90.0%`), `>=50%` = `40/40` (`100%`).
+  - *By `own_place` (ignoring orientation flips):* `100%` = `12/40` (`30.0%`), `>=80%` = `26/40` (`65.0%`), `>=60%` = **`40/40` (`100.0%`)**.
+  - *By `paper_edges`:* `100%` = `12/40` (`30.0%`), `>=80%` = `20/40` (`50.0%`), `>=70%` = `26/40` (`65.0%`), `>=50%` = `38/40` (`95.0%`).
+  - *By fragment-count band:* `6–10` (`n=20`): `100%` = `6/20` (`30%`), `>=80%` = `12/20` (`60%`), `>=70%` = `19/20` (`95%`); `11–20` (`n=20`): `100%` = `6/20` (`30%`), `>=80%` = `13/20` (`65%`), `>=70%` = `16/20` (`80%`).
+- **Per-form cumulative summary (`10` breakages each):**
+  - `class_1` (amphora): `100%` = `4/10`, `>=90%` = `6/10`, `>=80%` = `6/10`, `>=70%` = `10/10` (worst: `class_1_36` `13/18` = `72.2%`, `29/45` edges; wall swap).
+  - `class_2` (handled cup): `100%` = `5/10`, `>=90%` = `8/10`, `>=80%` = `9/10`, `>=70%` = `10/10` (worst: `class_2_02` `7/10` = `70.0%`, `12/23` edges; rim/wall).
+  - `class_3` (globular jar): `100%` = `2/10`, `>=90%` = `2/10`, `>=80%` = `6/10`, `>=70%` = `8/10`, `>=60%` = `10/10` (worst: `class_3_04` `12/19` = `63.2%`, `24/47` edges; wall swap + rim).
+  - `class_4` (tripod bowl): `100%` = `1/10`, `>=90%` = `2/10`, `>=80%` = `4/10`, `>=70%` = `7/10`, `>=60%` = `9/10`, `>=50%` = `10/10` (worst: **`class_4_23` `6/12` = `50.0%`**).
+- **What the worst assemblies actually look like:**
+  - **Worst in-scope (`class_4_23`, `11–20` tripod bowl):** `6/12` (`50.0%`) within `30°`, `8/12` (`66.7%`) in `own_place`, `11/23` (`47.8%`) paper / `9/23` strict edges (`11/12` sherds admitted; largest cluster `11/12`). Physically ([render](../../../artifacts/barone-sfs-stage2/renders_rep/class_4_worst_class_4_23.png)), half the bowl rim/wall and two tripod feet seat in a single rigid cluster, while a flat bowl-floor sherd (`s11`, `27 nominal mm` axis offset) skews an upper rim/wall sector (~`17.7°–18.7°` turn on `s09`/`s10` just outside `7.07% L`, plus misaligned `s04`/`s07` and `1` small rim fragment unclustered).
+  - **Next lowest in-scope:** `class_4_12` (`6/10` = `60.0%` within `30°`, `8/19` = `42.1%` edges; two tripod feet with `64°` local axis error + one wall-swapped body sherd), `class_4_20` (`9/15` = `60.0%`, `17/34` edges; floor/foot axis drift), `class_3_04` (`12/19` = `63.2%`, `24/47` edges; crooked neck/rim cluster + wall swaps), `class_3_22` (`11/16` = `68.8%`, `21/38` edges).
+  - **Out-of-scope negative control (`class_5` *askos*):** `0/10` reach `>=50%`. Best is `class_5_50` (`2/6` = `33.3%`, `2/11` paper edges — just a 2-sherd handle+neck pair); worst overall is **`class_5_24`** (`1/17` = `5.9%` within `30°`, **`0/40` = `0.0%` edges**; [render](../../../artifacts/barone-sfs-stage2/renders_rep/class_5_worst_class_5_24.png) shows only the anchor sherd correct inside an arbitrary off-axis 5-sherd cluster).
+
 ---
 
 ## 3. Per-Stage Attrition Funnel & Root-Cause Audit of All 73 Missed Axial Sherds
