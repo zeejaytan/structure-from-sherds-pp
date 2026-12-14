@@ -3,6 +3,7 @@ group rigidly and has no say in membership or relative placement.
 """
 
 import numpy as np
+from scipy.spatial import cKDTree
 from .geometry import dot, move, rigid, unit
 
 
@@ -32,16 +33,39 @@ def _axis(p, n):
     return vectors[:, 0 if values[1] - values[0] > values[2] - values[1] else 2], np.zeros(3)
 
 
+def _support_plane(p, n, axis):
+    # A nearly spherical belly is compatible with many rotation axes. Look
+    # for a concentrated plane (typically the base) before using a handle
+    # or a spout as an accidental axis. Reject isolated flat fracture faces.
+    normals = np.vstack((n, -n))
+    tree = cKDTree(normals)
+    sample = n[::max(1, len(n)//1800)]
+    counts = tree.query_ball_point(sample, .095, return_length=True)
+    peak = np.argmax(counts)
+    if counts[peak] < .022*len(n):
+        return axis
+    plane = unit(normals[tree.query_ball_point(sample[peak], .095)].mean(axis=0))
+    if abs(plane @ axis) > .99:
+        return axis
+    h = p @ plane
+    hits = np.abs(n @ plane) > .991
+    hist = np.histogram(h[hits], bins=np.linspace(h.min(), h.max(), 101))[0]
+    if hist.max() >= .012*len(n) and (hist.argmax() < 18 or hist.argmax() >= 82):
+        return plane
+    return axis
+
+
 def upright(group, indices):
     points, normals = [], []
     for i, pose in group.poses.items():
         s = indices[i].scan
-        n = min(len(s.surface), max(250, int(s.area*.2)))
+        n = min(len(s.surface), max(500, int(s.area*.25)))
         points.append(move(pose, s.surface[:n]))
         normals.append(s.normals[:n] @ pose[:3, :3].T)
     p, n = np.concatenate(points), np.concatenate(normals)
     centre = p.mean(axis=0)
     z, origin = _axis(p-centre, n)
+    z = _support_plane(p-centre, n, z)
     q = p - centre - origin
     h = q @ z
     planar = q - h[:, None]*z
@@ -49,11 +73,16 @@ def upright(group, indices):
     # A broad flat patch facing along the axis suggests a base. An open
     # edge usually occupies a narrow ring instead. Both tests are heuristic.
     lo, hi = np.percentile(h, [.2, 99.8])
-    horizontal = np.abs(n @ z) > .94
+    horizontal = np.abs(n @ z) > .96
+    spread = np.percentile(radius, 94)
 
     def base(mask):
+        # For shallow dishes a rim is usually much wider than the foot.
+        # On tall vessels a neck can be narrower than the base.
+        if hi-lo < .70*spread:
+            return -np.median(radius[mask])
         return (np.sum(mask & horizontal)
-                + 2*np.sum(mask & (radius < np.percentile(radius, 15))))
+                + .8*np.sum(mask & (radius < .24*spread)))
 
     if base(h > hi - .15*(hi-lo)) > base(h < lo + .15*(hi-lo)):
         z = -z
