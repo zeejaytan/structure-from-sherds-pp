@@ -48,6 +48,17 @@ class Contact:
     roughness: float = 99
     disagreement: float = 99
     coverage: float = 0
+    wall_step: float = 99
+    wall_angle: float = 99
+    wall_coverage: float = 0
+    variation: float = 0
+    agreement: float = 0
+    relief_score: float = 0
+    wall_score: float = 0
+
+    @property
+    def score(self):
+        return max(self.relief_score, self.wall_score)
 
 
 def correspond(left, right, pose, distance, limit):
@@ -184,6 +195,39 @@ def inspect(left, right, fit):
     fit.gap = float(np.median(gap))
     fit.roughness = _rms(gap - fit.gap)
     fit.disagreement = _rms(np.linalg.norm((nx + ny)[ok], axis=1))
+
+    x, y, nx, ny, ok = lips.compare(left, right, fit.a, fit.b, fit.pose)
+    if ok.any():
+        fit.wall_step = float(np.median(np.abs(dot(x-y, unit(nx+ny))[ok])))
+        fit.wall_angle = float(np.median(np.linalg.norm(nx-ny, axis=2)[ok]))
+        fit.wall_coverage = float(ok.mean())
+
+    # Correlate local changes in the exposed surface normal. Subtracting
+    # the local trend prevents two smooth circular rims scoring as a match.
+    w = np.exp(-np.square(mid[:, None] - mid[None, :]).sum(axis=2) / 50)
+    w /= w.sum(axis=1, keepdims=True)
+    m = -b.normal @ r.T
+    v1, v2 = a.normal - w @ a.normal, m - w @ m
+    power = np.mean(dot(v1, v1) + dot(v2, v2)) / 2
+    fit.variation = float(np.sqrt(power))
+    fit.agreement = float(np.mean(dot(v1, v2)) / (power + .001))
+    evidence(fit)
+
+
+def evidence(fit):
+    """Ranking weights, not probabilities. Reward distinctive irregular
+    breaks. On very smooth cuts require exceptional continuity of both walls.
+    The two kinds of evidence are alternatives, not independent trials.
+    """
+    if fit.clash > 8 or fit.coverage < .65:
+        return
+    extent = fit.length * min(1., fit.coverage/.94)**4 / (1 + fit.clash/3)
+    mismatch = ((fit.roughness/.16)**2 + (fit.tilt/.17)**2 + (fit.bend/.16)**2
+                + (fit.taper/.83)**2 + (fit.position/.22)**2)
+    fit.relief_score = (extent * max(fit.agreement, 0.)**.9 * min(1., fit.variation/.07)
+                        / (.6 + mismatch**1.5) / (1 + (fit.wall_step/.18)**2))
+    fit.wall_score = (extent * min(1., fit.wall_coverage/.85)**2
+                      / (1 + (fit.wall_step/.047)**2 + (fit.wall_angle/.023)**2))
 
 
 def measure(pair, indices):
