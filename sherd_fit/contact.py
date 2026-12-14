@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from .geometry import dot, inverse, move, rigid, unit
-from . import lips
+from . import lips, relief
 from .walls import Scan
 
 
@@ -55,10 +55,14 @@ class Contact:
     agreement: float = 0
     relief_score: float = 0
     wall_score: float = 0
+    texture_score: float = 0
+    fine_corr: float = 0
+    normal_corr: float = 0
+    scatter: float | None = None
 
     @property
     def score(self):
-        return max(self.relief_score, self.wall_score)
+        return max(self.texture_score, self.relief_score, self.wall_score)
 
 
 def correspond(left, right, pose, distance, limit):
@@ -171,21 +175,12 @@ def inspect(left, right, fit):
     a = left.edge.take(fit.a)
     b = right.edge.take(fit.b)
     r = fit.pose[:3, :3]
-    mid = .5 * (a.p + move(fit.pose, b.p))
-    wall = b.wall @ r.T
-    z = unit(a.wall + np.sign(dot(a.wall, wall))[:, None] * wall)
-    n = unit(a.normal - b.normal @ r.T)
-    slope = dot(n, z)
-    through = z - n * slope[:, None]
-    through /= np.maximum(1 - slope**2, .33)[:, None]
-    through *= np.minimum(a.width, b.width)[:, None]
-    grid = np.linspace(-.35, .35, 5)
-    probe = (mid[:, None] + grid[None, :, None] * through[:, None]).reshape(-1, 3)
+    grid = relief.ribbon(a, b, fit.pose, across=.35)
+    mid, probe, normal = grid.centre, grid.probes, grid.normal
     x, nx, dx = _sample(left, probe)
     y, ny, dy = _sample(right, move(inverse(fit.pose), probe))
     y = move(fit.pose, y)
     ny = ny @ r.T
-    normal = np.repeat(n, len(grid), axis=0)
     ok = ((dot(nx, normal) > .45) & (dot(ny, normal) < -.45)
           & (dx < 1.4) & (dy < 1.4))
     if ok.sum() < 5:
@@ -230,15 +225,40 @@ def evidence(fit):
                       / (1 + (fit.wall_step/.047)**2 + (fit.wall_angle/.023)**2))
 
 
+def at_pose(i, j, pose, indices, detail=True):
+    left, right = indices[i], indices[j]
+    fit = describe(left, right, i, j, pose)
+    if fit is None:
+        return None
+    fit.clash = clashes(left, right, pose)
+    if fit.clash <= 8:
+        inspect(left, right, fit)
+        if detail and fit.coverage >= .62:
+            relief.compare(left, right, fit)
+    return fit
+
+
 def measure(pair, indices):
     left = indices[pair.i]
     right = indices[pair.j]
     pose = align(left, right, pair.pose)
     if pose is None:
         return None
-    fit = describe(left, right, pair.i, pair.j, pose)
-    if fit is None:
+    fit = at_pose(pair.i, pair.j, pose, indices, detail=False)
+    if fit is None or fit.coverage < .65:
         return None
-    fit.clash = clashes(left, right, pose)
-    inspect(left, right, fit)
+    if fit.agreement > .26 or fit.relief_score > .85:
+        gap = np.clip(fit.gap, .02, .25)
+        for k in range(10):
+            if k in (0, 4):
+                u, v = correspond(left, right, pose, 1.24, .88)[:2]
+            update = relief.step(left, right, pose, u, v, gap)
+            if update is None:
+                break
+            pose, gap, change = update
+            if change < .001:
+                break
+        fine = at_pose(pair.i, pair.j, pose, indices)
+        if fine is not None and fine.score > fit.score:
+            return fine
     return fit

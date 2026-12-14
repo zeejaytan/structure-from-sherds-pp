@@ -130,7 +130,7 @@ def _thin(edge, step=.58):
 
 def trace(mesh: Mesh, seed=0):
     points, normals, area = mesh.sample(
-        lambda a: np.clip(round(a / .32**2), 3500, 260000), seed)
+        lambda a: np.clip(round(a / .32**2), 6000, 260000), seed)
     pitch = np.sqrt(area / len(points))
     tree = cKDTree(points)
     core, wall, width = _walls(points, normals, tree, pitch)

@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from itertools import combinations
 
 import numpy as np
 
@@ -103,7 +102,7 @@ def assemble(indices, fits):
         if a is b:
             continue
         witness = evidence[id(f)]
-        if (f.relief_score < 6. and f.wall_score < 35.
+        if (f.relief_score < 6. and f.texture_score < 5.5 and f.wall_score < 35.
                 and not (witness >= 2. and priority(f) >= 8.)):
             continue
         # Keep the larger group's frame and map the smaller one into it.
