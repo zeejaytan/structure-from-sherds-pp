@@ -76,7 +76,12 @@ def support(fits, indices):
     return witnesses
 
 
-def _compatible(group_a, group_b, motion, indices):
+def permitted(group_a, group_b, apart):
+    return not any((i in group_a.poses and j in group_b.poses)
+                   or (j in group_a.poses and i in group_b.poses) for i, j in apart)
+
+
+def compatible(group_a, group_b, motion, indices):
     for i, a in group_a.poses.items():
         for j, b in group_b.poses.items():
             trans = inverse(a) @ motion @ b
@@ -85,7 +90,7 @@ def _compatible(group_a, group_b, motion, indices):
     return True
 
 
-def assemble(indices, fits):
+def assemble(indices, fits, apart=()):
     """Build the strongest compatible groups. A weak fit cannot bridge two
     vessels on its own. Pieces that do not clear the threshold stay loose.
     """
@@ -110,7 +115,7 @@ def assemble(indices, fits):
         if len(a.poses) < len(b.poses):
             a, b = b, a
             motion = inverse(motion)
-        if not _compatible(a, b, motion, indices):
+        if not permitted(a, b, apart) or not compatible(a, b, motion, indices):
             continue
         a.joins.extend([f, *b.joins])
         for j, pose in b.poses.items():
