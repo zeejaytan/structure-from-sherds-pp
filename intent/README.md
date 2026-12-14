@@ -5,16 +5,17 @@ symmetric pots by matching fracture surfaces and profiles, with no trained prior
 makes it the most interesting baseline here and also the one most likely to be ruled out
 on scope grounds.
 
-Two questions, deliberately. This is a comparison partner, not a project we are
-developing, and a thin project honestly gets two questions rather than a forced seven.
+S1–S4 cover the comparison and its original experiments. S5 takes up the
+conservator's request for a practical tool for mixed trays.
 
 This folder is **state, not a log**. The research-phase writeups at the repo root
 (`docs/notes/ROOT_CAUSE_DIAGNOSIS.md`, `docs/notes/NURBS_FIX_RESULTS.md`, and the rest) are the log.
 
-Prefix **`S`**, permanent. Numbers are never reused. **S5 is next.**
+Prefix **`S`**, permanent. Numbers are never reused. **S6 is next.**
 
 | # | Question | Status | Blocked by |
 |---|---|---|---|
+| [S5](S5-mixed-tray.md) | Can we make separate, reviewable pots from an unsorted tray of 40–100 sherds? | open | none |
 | [S1](S1-does-it-connect-anything-real.md) | After the unit-conversion fixes, does it find any real joins? | open — the zero result predates the fixes | none |
 | [S2](S2-axial-symmetry-and-our-material.md) | Is the axial-symmetry assumption compatible with Rabati material? | open | none |
 | [S3](S3-does-the-untouched-program-connect-the-juglet.md) | Does the authors' untouched program find any joins on the Juglet? | resolved 2026-10-15 (0/10 honest; render witness pending) | none |
