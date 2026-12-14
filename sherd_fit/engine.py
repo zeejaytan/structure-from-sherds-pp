@@ -16,6 +16,7 @@ from .intake import Piece, UNITS, prepare
 from .openings import complete
 from .orient import upright
 from .proposals import propose
+from .repeats import Repeat, detect
 from .validation import settle, validate_partition
 
 
@@ -23,6 +24,10 @@ from .validation import settle, validate_partition
 class Decisions:
     aside: set[str] = field(default_factory=set)
     apart: set[tuple[str, str]] = field(default_factory=set)
+    distinct: set[tuple[str, str]] = field(default_factory=set)
+    tray: str | None = None
+    notes: dict[str, str] = field(default_factory=dict)
+    checked: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -34,6 +39,7 @@ class Result:
     decisions: Decisions
     counts: dict
     timings: dict
+    repeats: list[Repeat] = field(default_factory=list)
 
     @property
     def factor(self):
@@ -99,14 +105,16 @@ def _evaluate(offers, indices, workers, progress):
 
 def _decisions(pieces, choices):
     ids = {piece.name: i for i, piece in enumerate(pieces)}
-    missing = (set(choices.aside) | {p for pair in choices.apart for p in pair}) - ids.keys()
+    pairs = choices.apart | choices.distinct
+    missing = (set(choices.aside) | {p for pair in pairs for p in pair}) - ids.keys()
     if missing:
         raise ValueError("review mentions missing files: " + ", ".join(sorted(missing)))
     active = [i for i, p in enumerate(pieces) if p.name not in choices.aside]
     apart = {tuple(sorted((ids[a], ids[b]))) for a, b in choices.apart}
-    if any(i == j for i, j in apart):
-        raise ValueError("select two different sherds to keep apart")
-    return active, apart
+    distinct = {tuple(sorted((ids[a], ids[b]))) for a, b in choices.distinct}
+    if any(i == j for i, j in apart | distinct):
+        raise ValueError("a decision must name two different sherds")
+    return active, apart, distinct
 
 
 def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message: None):
@@ -115,7 +123,10 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     start = time.perf_counter()
     choices = decisions or Decisions()
     pieces, indices = prepare(list(paths), UNITS[units], workers, progress)
-    active, apart = _decisions(pieces, choices)
+    active, apart, distinct = _decisions(pieces, choices)
+    active, repeats = detect(pieces, indices, active, distinct)
+    if repeats:
+        progress(f"Held {len(repeats)} possible repeat scans for review")
     loaded = time.perf_counter()
     progress(f"Comparing break profiles across {len(active)} sherds")
     offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]
@@ -135,12 +146,13 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     if not used.issubset(active):
         raise RuntimeError("a sherd set aside was placed")
     loose = [i for i in range(len(pieces)) if i not in used]
-    progress(f"Placed {len(used)}/{len(pieces)} sherds in {len(groups)} groups. "
+    progress(f"Placed {len(used)}/{len(pieces)} sherds in {len(groups)} "
+             f"{'group' if len(groups) == 1 else 'groups'}. "
              f"{len(loose)} unplaced")
     finished = time.perf_counter()
     counts = dict(tray=len(pieces), proposals=len(offers), placed=len(used),
                   groups=len(groups), joins=sum(len(g.joins) for g in groups),
-                  loose=len(loose), set_aside=len(choices.aside))
+                  loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,
                    measure=compared-offered, assemble=finished-compared, solve=finished-start)
-    return Result(pieces, units, groups, loose, choices, counts, timings)
+    return Result(pieces, units, groups, loose, choices, counts, timings, repeats)

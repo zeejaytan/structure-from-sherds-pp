@@ -78,15 +78,10 @@ def prepare(paths, factor, workers, progress):
         raise ValueError("input filenames must be unique")
     tasks = min(workers, len(jobs))
     pool = ProcessPoolExecutor(tasks) if tasks > 1 else None
-    rows, seen = [], {}
+    rows = []
     try:
         results = pool.map(_process, jobs) if pool else map(_process, jobs)
         for n, (piece, scan, lips) in enumerate(results, 1):
-            duplicate = seen.get(piece.digest)
-            if duplicate is not None:
-                raise ValueError(f"identical files: {duplicate} and {piece.name}. "
-                                 "Keep one scan per sherd")
-            seen[piece.digest] = piece.name
             rows.append((piece, scan, lips))
             if n % 5 == 0 or n == len(jobs):
                 progress(f"Read {n}/{len(jobs)} sherds")
