@@ -4,8 +4,10 @@
 
 **Answers:** S5
 **Blocked by:** none
-**Status:** ready-for-agent
-**Worker:** unassigned
+**Status:** in-progress
+**Working in:** Codex mixed tray (2026-12-15)
+**Branch:** 01-assemble-tray, in /c/Users/hermi/.codex/worktrees/sfs-tray/structure-from-sherds-pp
+**Worker:** lead - user requested Codex without delegation 2026-12-15
 **Budget:** 8
 **Hand-over:** lead — user instructed Codex to implement directly without delegation on 2026-12-15.
 
