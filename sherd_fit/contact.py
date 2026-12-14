@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from .geometry import dot, inverse, move, rigid, unit
+from . import lips
 from .walls import Scan
 
 
@@ -23,6 +24,10 @@ class Index:
     @cached_property
     def surface(self):
         return cKDTree(self.scan.surface)
+
+    @cached_property
+    def lips(self):
+        return lips.estimate(self)
 
 
 @dataclass
