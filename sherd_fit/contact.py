@@ -59,6 +59,7 @@ class Contact:
     fine_corr: float = 0
     normal_corr: float = 0
     scatter: float | None = None
+    centre: np.ndarray | None = None
 
     @property
     def score(self):
@@ -177,6 +178,7 @@ def inspect(left, right, fit):
     r = fit.pose[:3, :3]
     grid = relief.ribbon(a, b, fit.pose, across=.35)
     mid, probe, normal = grid.centre, grid.probes, grid.normal
+    fit.centre = mid[np.argmin(np.linalg.norm(mid - np.median(mid, axis=0), axis=1))]
     x, nx, dx = _sample(left, probe)
     y, ny, dy = _sample(right, move(inverse(fit.pose), probe))
     y = move(fit.pose, y)

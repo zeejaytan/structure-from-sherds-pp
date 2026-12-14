@@ -19,4 +19,11 @@
 
 ## Comments
 
+Active 2026-12-15. Core on 01-assemble-tray at 8922de9. Next, anonymous fresh scans through the engine, export verification, inspection, score and close. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
+
+- 36896307, 20261215-0112_2846db5_s5-edges, COMPLETED|0:0. Extraction probe at reference positions, no assembly claim.
+- 36896386, 20261215-0114_2846db5_s5-develop, COMPLETED|0:0. CPU development holder. Candidate generation, contact, validation and render tests on 79 pieces. One 9-sherd Juglet group after the opening test, including the difficult third piece. Development evidence only. Two synthetic forms included, one fragmented. D, E, F, G and I kept out.
+- verified: sacct -j 36896307,36896386 and the poll logs -> COMPLETED|0:0 both. Verified grouping against keep/fill/step.log and inspected keep/juglet-full/keep/juglet-fit.png. No new placement evidence comes from viewing orientation.
+- 36919862, 20261215-1048_8922de9_s5-fit-check, second CPU holder for independent and end-to-end tests.
+
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.
