@@ -16,15 +16,33 @@ import trimesh
 from sherd_fit.geometry import Mesh, dot, move, unit
 
 
+def _clearance(tri, p):
+    """Shortest distance even with collapsed triangles in the release."""
+    a, b, c = tri.transpose(1, 0, 2)
+    normal = np.cross(b-a, c-a)
+    nn = dot(normal, normal)
+    inside = nn > 1.e-25
+    best = np.inf
+    for left, right in ((a, b), (b, c), (c, a)):
+        edge = right-left
+        inside &= dot(np.cross(edge, p-left), normal) >= 0.
+        fraction = np.clip(dot(p-left, edge) / np.maximum(dot(edge, edge), 1.e-30), 0., 1.)
+        q = left + fraction[:, None]*edge - p
+        best = min(best, np.min(dot(q, q)))
+    if inside.any():
+        height = dot((p-a)[inside], normal[inside])
+        best = min(best, np.min(height**2 / nn[inside]))
+    return float(np.sqrt(best))
+
+
 def _depth(m, p):
     # Signed solid angle, summed in double precision. Also check the exact
     # closest triangle for this point, independently of the coarse screen.
     tri = m.v[m.f]
     a, b, c = unit(tri-p).transpose(1, 0, 2)
     w = np.arctan2(dot(a, np.cross(b, c)), 1+dot(a, b)+dot(b, c)+dot(c, a))
-    q = trimesh.triangles.closest_point(tri, np.broadcast_to(p, (len(tri), 3)))
     return dict(winding=float(w.sum()/(2*np.pi)),
-                distance=float(np.min(np.linalg.norm(q-p, axis=1))))
+                distance=_clearance(tri, p))
 
 
 def _coarse(mesh):
@@ -143,7 +161,7 @@ def inspect_references(snapshot, entries, out, sources=("F", "G", "H", "I")):
             records.append(best[0])
             pictures.append(best)
         raw.cache_clear()
-    (out/"reference-sections.json").write_text(json.dumps(records, indent=2)+"\n")
+    (out/"reference-sections.json").write_text(json.dumps(records, indent=2, allow_nan=False)+"\n")
     if not records:
         return
     fig, axes = plt.subplots(len(records), 2, squeeze=False, figsize=(12, 3.35*len(records)+1.1))
