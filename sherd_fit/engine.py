@@ -3,6 +3,8 @@
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
+from hashlib import sha256
+import json
 from multiprocessing import get_context
 import sys
 import threading
@@ -44,6 +46,16 @@ class Result:
     @property
     def factor(self):
         return UNITS[self.units]
+
+    @property
+    def tray_id(self):
+        return fingerprint(self.pieces, self.units)
+
+
+def fingerprint(pieces, units):
+    # Decisions belong to the same file contents, names and measurement units.
+    files = sorted((p.name, p.digest) for p in pieces)
+    return sha256(json.dumps([units, files], separators=(",", ":")).encode()).hexdigest()
 
 
 def _proposals(indices, active, workers):
@@ -123,10 +135,12 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     start = time.perf_counter()
     choices = decisions or Decisions()
     pieces, indices = prepare(list(paths), UNITS[units], workers, progress)
+    if choices.tray is not None and choices.tray != fingerprint(pieces, units):
+        raise ValueError("review belongs to different scans, filenames or units")
     active, apart, distinct = _decisions(pieces, choices)
     active, repeats = detect(pieces, indices, active, distinct)
     if repeats:
-        progress(f"Held {len(repeats)} possible repeat scans for review")
+        progress(f"Possible repeat scans held for review: {len(repeats)}")
     loaded = time.perf_counter()
     progress(f"Comparing break profiles across {len(active)} sherds")
     offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]

@@ -1,0 +1,160 @@
+"""Portable inventory, rigid poses, contact evidence and review decisions."""
+
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import ImageColor
+
+from . import __version__
+from .engine import Decisions
+from .geometry import move
+from .render import CLAY, colour
+from .validation import components
+
+
+def dump(path, data):
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                          encoding="utf-8")
+
+
+def decision_record(choices, tray):
+    return dict(schema="sherd-fit/review-1", tray=tray, aside=sorted(choices.aside),
+                apart=sorted(choices.apart), distinct=sorted(choices.distinct),
+                checked=sorted(choices.checked), notes=choices.notes)
+
+
+def read_decisions(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if (not isinstance(data, dict) or data.get("schema") != "sherd-fit/review-1"
+            or not isinstance(data.get("tray"), str) or len(data["tray"]) != 64):
+        raise ValueError("expected a Sherd Fit review JSON from this tray")
+
+    def strings(key):
+        values = data.get(key, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            raise ValueError(f"invalid list in review: {key}")
+        return set(values)
+
+    def pairs(key):
+        values = data.get(key, [])
+        if not isinstance(values, list) or not all(
+                isinstance(v, list) and len(v) == 2 and all(isinstance(n, str) for n in v)
+                for v in values):
+            raise ValueError(f"invalid pairs in review: {key}")
+        return {tuple(sorted(v)) for v in values}
+
+    notes = data.get("notes", {})
+    if not isinstance(notes, dict) or not all(isinstance(v, str) for v in notes.values()):
+        raise ValueError("invalid notes in review")
+    return Decisions(aside=strings("aside"), apart=pairs("apart"), distinct=pairs("distinct"),
+                     tray=data["tray"], notes=notes, checked=strings("checked"))
+
+
+def _palette(group):
+    # Prefer hues far apart on sherds that touch, even on a large pot.
+    rgb = np.array([ImageColor.getrgb("#" + c) for c in CLAY], dtype=float)
+    distance = np.linalg.norm(rgb[:, None] - rgb[None, :], axis=2)
+    adjacent = {i: set() for i in group.poses}
+    for f in group.joins:
+        adjacent[f.i].add(f.j)
+        adjacent[f.j].add(f.i)
+    assigned = {}
+    used = np.zeros(len(CLAY))
+    while len(assigned) < len(adjacent):
+        options = [i for i in adjacent if i not in assigned]
+        i = max(options, key=lambda k: (len(adjacent[k] & assigned.keys()), len(adjacent[k]), -k))
+        near = [assigned[j] for j in adjacent[i] if j in assigned]
+        merit = distance[:, near].min(axis=1) if near else np.zeros(len(CLAY))
+        pick = int(np.argmax(merit - 26*used))
+        assigned[i] = pick
+        used[pick] += 1
+    return {i: colour(k) for i, k in assigned.items()}
+
+
+def _contact(group, f, ids):
+    alternate = len(list(components(group.poses, [g for g in group.joins if g is not f]))) == 1
+    kind = max((("relief", f.texture_score), ("profile", f.relief_score),
+                ("walls", f.wall_score)), key=lambda x: x[1])[0]
+    one = f.texture_score >= 5.5 or f.relief_score >= 6. or f.wall_score >= 35.
+    reasons = []
+    if not alternate:
+        reasons.append("Only link")
+    if not one:
+        reasons.append("Check neighbours")
+    if abs(f.gap) > .35 or f.roughness > .24 or f.coverage < .83:
+        reasons.append("Uneven contact")
+    a, b = sorted((ids[f.i], ids[f.j]))
+    return dict(id=a + "-" + b, a=a, b=b, centre_mm=move(group.poses[f.i], f.centre).tolist(),
+                alternate=alternate, inspect=reasons, evidence=kind,
+                length_mm=round(f.length, 2), signed_gap_mm=round(f.gap, 4),
+                gap_spread_mm=round(f.roughness, 4), wall_step_mm=(
+                    None if f.wall_coverage == 0 else round(f.wall_step, 4)),
+                coverage=round(f.coverage, 4), core_hits=int(f.clash),
+                shape_agreement=round(f.agreement, 4),
+                relief_agreement=round(f.fine_corr, 4) if f.scatter is not None else None)
+
+
+def manifest(result, title):
+    order = sorted(range(len(result.pieces)), key=lambda i: (result.pieces[i].name.casefold(),
+                                                             result.pieces[i].name))
+    ids = {i: f"S{k:03}" for k, i in enumerate(order, 1)}
+    pieces, groups = {}, []
+    for i in order:
+        p = result.pieces[i]
+        state = "set aside" if p.name in result.decisions.aside else "loose"
+        if state == "loose" and p.section_count < 8:
+            state = "insufficient edge"
+        pieces[i] = dict(id=ids[i], file=p.name, sha256=p.digest, vertices=p.vertices,
+                         triangles=p.faces, area_mm2=p.area, thickness_mm=p.thickness,
+                         edge_samples=p.section_count, status=state, group=None,
+                         pose=None, colour=colour(i))
+    for repeat in result.repeats:
+        pieces[repeat.withheld].update(status="possible repeat", repeat_of=ids[repeat.retained],
+                                       identical=repeat.identical,
+                                       repeat_p95_mm=repeat.distance_p95,
+                                       repeat_normal_p95_mm=repeat.normal_p95)
+    for k, g in enumerate(result.groups, 1):
+        name = f"A{k:02}"
+        palette = _palette(g)
+        for i, t in g.poses.items():
+            pieces[i].update(status="placed", group=name, pose=t.tolist(), colour=palette[i])
+        contacts = [_contact(g, f, ids) for f in g.joins]
+        contacts.sort(key=lambda c: (c["alternate"], -len(c["inspect"]), c["id"]))
+        groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
+                           models=[]))
+    return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,
+                input_units=result.units, mm_per_unit=result.factor,
+                convention="Column vectors. Multiply input xyz by mm_per_unit before applying "
+                           "pose. Each assembly has its own Z-up display frame in mm. "
+                           "Loose pieces have no pose. No missing surface is filled.",
+                counts=result.counts, seconds={k: round(v, 3) for k, v in result.timings.items()},
+                pieces=list(pieces.values()), groups=groups,
+                review=decision_record(result.decisions, result.tray_id))
+
+
+def _csv(path, keys, rows):
+    def cell(v):
+        if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + v
+        return v
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(keys)
+        for row in rows:
+            writer.writerow([cell(row.get(k)) for k in keys])
+
+
+def save_records(directory, data):
+    dump(directory/"placements.json", data)
+    dump(directory/"review.json", data["review"])
+    _csv(directory/"inventory.csv",
+         ["id", "file", "status", "group", "repeat_of", "triangles", "area_mm2",
+          "thickness_mm", "edge_samples", "colour", "sha256"], data["pieces"])
+    _csv(directory/"joins.csv",
+         ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
+          "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
+          "relief_agreement"],
+         (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
+          for g in data["groups"] for c in g["contacts"]))
