@@ -6,7 +6,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from sherd_fit.record import dump
-from sherd_fit.workbench import assemble, rebuild
+from sherd_fit.workbench import assemble, instructions, rebuild
 
 
 def run_job(run, params, workers):
@@ -37,12 +37,14 @@ def run_job(run, params, workers):
             record = assemble(source, product, units=config["units"], title=config["title"],
                               quality=config["quality"], review=decision,
                               workers=workers, progress=update)
-        for name in ("START-HERE.txt", "review.html", "placements.json", "inventory.csv",
+        for name in ("review.html", "placements.json", "inventory.csv",
                      "joins.csv", "review.json"):
             file = product/name
             if file.is_file():
                 (keep/name).write_bytes(file.read_bytes())
         models = None if preview or not record["groups"] else str(product/"models")
+        if not config.get("rebuild"):
+            (keep/"START-HERE.txt").write_text(instructions(record, models=models), encoding="utf8")
         info = dict(title=record["title"], run=run.name, input=str(source),
                     units=record["input_units"], models=models, preview=preview,
                     counts=record["counts"], tray=record["tray"],

@@ -42,13 +42,14 @@ def _staging(out, progress):
         raise
 
 
-def _instructions(data):
+def instructions(data, *, models="models/"):
     c = data["counts"]
+    noun = "assembly" if c["groups"] == 1 else "assemblies"
     text = f"""SHERD FIT    /    {data["title"]}
 
 Open review.html in a recent browser. Everything in that file works offline.
 The proposed groups contain {c["placed"]} of {c["tray"]} scans. {c["loose"]} are unplaced.
-There are {c["groups"]} assemblies. Missing material stays missing.
+The tray has {c["groups"]} proposed {noun}. Missing material stays missing.
 A group can be part of a vessel. A connection can be wrong.
 Review the priority joins first, especially a join holding two sections together.
 Colours distinguish neighbouring pieces. They are not the colour of the clay.
@@ -59,9 +60,15 @@ joins.csv lists measured contacts in the proposed assemblies.
 placements.json records the original file digests and poses in millimetres.
 review.json contains the decisions already applied in this run.
 """
-    if c["groups"]:
+    if c["groups"] and not models:
         text += """
-On the processing machine, open an assembly in models/ to inspect its full mesh.
+This is a preview. To recreate the models from these placements, use
+Make models under Recent trays in Sherd Fit.
+"""
+    elif c["groups"]:
+        text += f"""
+Open the 3D models on the processing machine in
+{models}
 OBJ and its adjacent MTL use millimetres with Z up. GLB, if written, uses metres
 with Y up. Each object is a scan ID from the inventory. The cameras in the
 report are separate from the poses. Every assembly has its own coordinate frame.
@@ -117,7 +124,7 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         data["views"] = quality
         save_records(work, data)
         (work/"review.html").write_text(page(data, gallery), encoding="utf-8")
-        (work/"START-HERE.txt").write_text(_instructions(data), encoding="utf-8")
+        (work/"START-HERE.txt").write_text(instructions(data), encoding="utf-8")
     progress(f"Open {out/'review.html'}")
     return data
 

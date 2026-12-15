@@ -64,7 +64,35 @@ def scan_list(directory):
 
 
 def _write(path, record):
-    path.write_text(json.dumps(record, indent=2, ensure_ascii=False)+"\n", encoding="utf8")
+    pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
+    pending.write_text(json.dumps(record, indent=2, ensure_ascii=False)+"\n", encoding="utf8")
+    pending.replace(path)
+
+
+def history():
+    """Only show folders with a matching submission receipt."""
+    def updated(path):
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0
+    for path in sorted(ARTIFACTS.glob("*/job.json"), key=updated, reverse=True):
+        try:
+            record = json.loads(path.read_text(encoding="utf8"))
+            if not (RUN.fullmatch(path.parent.name) and record["run"] == path.parent.name
+                    and str(record["job"]).isdigit() and isinstance(record["title"], str)
+                    and isinstance(record["source"], str)
+                    and isinstance(record["status"], str) and isinstance(record["rebuild"], bool)
+                    and record["units"] in ("mm", "cm", "m", "in")):
+                continue
+            time.strptime(path.parent.name[:13], "%Y%m%d-%H%M")
+            if record.get("complete") and (not isinstance(record["tray"], str)
+                    or not all(isinstance(record["counts"][k], int)
+                               for k in ("tray", "placed", "loose", "repeats", "groups"))):
+                continue
+        except (OSError, KeyError, ValueError, TypeError):
+            continue
+        yield path.parent, record
 
 
 def _poll_command(job):
@@ -156,7 +184,8 @@ bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ti
     dest = ARTIFACTS/name
     dest.mkdir(parents=True, exist_ok=False)
     record = dict(job=job, run=name, ticket=owner, title=title, status="submitted",
-                  source=source, units=units, rebuild=bool(placements))
+                  source=source, units=units, rebuild=bool(placements), preview=preview,
+                  quality=quality)
     _write(dest/"job.json", record)
     progress(f"Job {job} submitted. You can resume it from Recent trays.")
     return dest

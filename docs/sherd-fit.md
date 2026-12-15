@@ -24,6 +24,26 @@ vessel. A tray may yield no safe joins.
 
 ## Run from the Windows workspace
 
+Double-click [Sherd Fit.cmd](../scripts/remote/Sherd%20Fit.cmd).
+The window uses the existing Windows Python and Tk installation.
+
+1. Choose **On Spartan** for an existing scan directory or **This computer**
+   to browse a local folder. The latter asks you to check the file count
+   and amount of data before copying the meshes to Spartan.
+2. Check **Scan units**. Name the tray if useful. The level of detail changes
+   the views but leaves the fitted positions alone. Leave **Preview only**
+   unchecked to keep full 3D files.
+3. Choose **Assemble tray**. The job number is saved in **Recent trays**.
+   After submission you can close the window and use **Resume job** later.
+4. Use **Open review** to inspect the fit. **Folder** opens the local report
+   and the tables. **3D files** gives the Spartan model location. After a
+   preview, **Make models** will build them from the saved positions.
+5. To change the fit, save your review in the browser, select that tray in
+   the window and choose **Revise**. Choose the JSON you saved. Check the
+   settings and start a new job. The earlier result stays available.
+
+## Use the Windows command line
+
 With Spartan connected, start from the `structure-from-sherds-pp` checkout.
 For an existing scan folder on Spartan, enter its full path. For a folder
 on this computer, `--local` explicitly transfers just the top-level meshes
