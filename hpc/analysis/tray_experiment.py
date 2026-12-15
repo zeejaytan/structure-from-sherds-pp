@@ -4,6 +4,7 @@ Use mode=trial cases=full100,gap40 with hpc/sbatch/tray.sbatch. Each job
 includes a separate eight-piece control. All geometry is node-local.
 """
 
+import csv
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,29 @@ CASES = {
                     239077, None, "Five digitally broken vessels"),
     "unrelated": ("singles", 48216, None, "One piece from each breakage"),
     "independent": ("singles", 82014, None, "Different pieces from the same breakages"),
+    # One breakage per form, excluding the five from irregular70. The
+    # objects recur, the breakages do not. Keep each tray separate.
+    "forms1": ("class_1_01,class_2_01,class_3_02,class_4_06,class_5_03",
+               145038, None, "Digital breakages · set 1"),
+    "forms2": ("class_1_03,class_2_02,class_3_53,class_4_11,class_5_12",
+               145739, None, "Digital breakages · set 2"),
+    "forms3": ("class_1_13,class_2_20,class_3_14,class_4_12,class_5_18",
+               146440, None, "Digital breakages · set 3"),
+    "forms4": ("class_1_21,class_2_24,class_3_25,class_4_19,class_5_19",
+               147141, None, "Digital breakages · set 4"),
+    "forms5": ("class_1_34,class_2_25,class_3_26,class_4_20,class_5_24",
+               147842, None, "Digital breakages · set 5"),
+    "forms6": ("class_1_36,class_2_42,class_3_44,class_4_23,class_5_29",
+               148543, None, "Digital breakages · set 6"),
+    "forms7": ("class_1_49,class_2_44,class_3_45,class_4_26,class_5_43",
+               149244, None, "Digital breakages · set 7"),
+    "forms8": ("class_1_50,class_2_52,class_3_04,class_4_56,class_5_50",
+               149945, None, "Digital breakages · set 8"),
+    "forms9": ("class_1_54,class_2_60,class_3_54,class_4_59,class_5_54",
+               150646, None, "Digital breakages · set 9"),
+    "extra": ("A,B,C,E,G,H,I,Juglet", 875414, 86, "Mixed tray · fourteen unrelated sherds"),
+    "similar": ("forms1", 989574, None, "Five groups with similar loose pieces"),
+    "copies": ("forms1,forms2", 167617, None, "Two breakages of each of five forms"),
 }
 
 
@@ -49,7 +73,26 @@ def _build(folder, name, workers, seed):
         loss = dict(erosion=.21, noise=.03) if name == "worn80" else {}
         return make_tray(folder, tags, seed, workers, limit, **loss)
     skip = []
-    if tags == "singles":
+    if name in ("extra", "similar"):
+        # Add a single sherd from each of several unrelated breakages.
+        # For similar, the distractors have the very same underlying forms.
+        names = (CASES[tags][0] if name == "similar" else tags).split(",")
+        rng = np.random.default_rng(20674)
+        others = [p.name for p in sorted(BARONE.glob("class_*"))
+                  if p.is_dir() and p.name not in names]
+        chosen = [others[i] for i in rng.permutation(len(others))[:14]]
+        for tag in chosen:
+            pieces = load_pot(tag)[0]
+            pick = rng.integers(len(pieces))
+            skip.extend(f"{tag}/{i}" for k, (i, _, _) in enumerate(pieces) if k != pick)
+        if limit is not None:
+            available = [f"{t}/{i}" for t in names for i, _, _ in load_pot(t)[0]]
+            skip.extend(available[i] for i in rng.permutation(len(available))[limit:])
+            limit = None
+        names.extend(chosen)
+    elif name == "copies":
+        names = [s for case in tags.split(",") for s in CASES[case][0].split(",")]
+    elif tags == "singles":
         names = list("ABCDEFGHIJ") + ["Juglet"]
         names += [p.name for p in sorted(BARONE.glob("class_*")) if p.is_dir()]
         rng = np.random.default_rng(157983)
@@ -97,6 +140,11 @@ def trial(name, keep, workers, seed=None, quality="standard"):
         evidence(result, entries, here/"tray", workers)
         outcome = audit(snapshot, entries, graphs)
         dump(here/"score.json", outcome)
+        with (here/"key.csv").open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["id", "file", "source", "piece"])
+            for k, file in enumerate(sorted(entries), 1):
+                writer.writerow([f"S{k:03}", file, *outcome["answer"][file]])
         if name == "full100":
             from hpc.analysis.tray_sections import inspect_references
             inspect_references(snapshot, entries, here)
