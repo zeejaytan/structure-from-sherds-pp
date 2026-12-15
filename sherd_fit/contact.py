@@ -260,14 +260,18 @@ def at_pose(i, j, pose, indices, detail=True):
     return fit
 
 
-def polish(fit, indices, iterations=10):
+def polish(fit, indices, iterations=10, worn=False):
     left, right = indices[fit.i], indices[fit.j]
     pose = fit.pose
     gap = np.clip(fit.gap, .02, .25)
+    if worn:
+        pose = fit.pose.copy()
+        gap = .39
+        pose[:3, 3] += unit(left.edge.normal[fit.a].mean(axis=0)) * (gap-fit.gap)
     for k in range(iterations):
         if k % 4 == 0:
-            u, v = correspond(left, right, pose, 1.24, .88)[:2]
-        update = relief.step(left, right, pose, u, v, gap)
+            u, v = correspond(left, right, pose, 1.34 if worn else 1.24, .88)[:2]
+        update = relief.step(left, right, pose, u, v, gap, worn)
         if update is None:
             break
         pose, gap, change = update

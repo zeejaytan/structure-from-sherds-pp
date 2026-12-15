@@ -7,7 +7,9 @@ a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
 It reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed
 group for incompatible placements, refines rigid poses and measures the final
-contacts. A display axis is chosen only after fitting. No axes, manually
+contacts. A second search checks shorter exposed breaks, looks for new
+links across drifting sections and fits their separation jointly. A display
+axis is chosen only after fitting. No axes, manually
 selected bases, correct answers, or pot count are inputs to this route.
 
 Every placed scan appears in exactly one assembly. Unplaced scans have no

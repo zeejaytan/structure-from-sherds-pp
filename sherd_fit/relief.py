@@ -60,7 +60,7 @@ def _pairs(left, right, pose, u, v):
     return grid, ok, x, nx, y, ny
 
 
-def step(left, right, pose, u, v, gap):
+def step(left, right, pose, u, v, gap, worn=False):
     """Linearised symmetric point-to-plane fit. A seventh unknown lets the
     clay loss vary between joins. Neither sherd changes size or shape.
     """
@@ -76,14 +76,27 @@ def step(left, right, pose, u, v, gap):
     h = (mat.T*w) @ mat
     rhs = -(mat.T*w) @ err
     h += np.diag([.7, .7, .7, .003, .003, .003, .01]) * w.sum()
-    rhs[6] += (.09-gap) * w.sum() * .01
+    prior = .39 if worn else .09
+    rhs[6] += (prior-gap) * w.sum() * .01
     h[:3, :3] += (np.eye(3)*w.sum() - (ny.T*w) @ ny) * .58**2
     rhs[:3] += w @ np.cross(ny, nx) * .58**2
+    if worn:
+        # Loss can leave a wider gap. Constrain the same movement by
+        # continuations of the finished walls on both sides of the break.
+        from . import lips
+        lx, ly, lnx, lny, good = lips.compare(left, right, u, v, pose)
+        ln = unit(lnx+lny)[good]
+        ld = dot((ly-lx)[good], ln)
+        weight = .32 / (1 + (ld/.115)**2)
+        mat = np.column_stack((np.cross(((lx+ly)*.5)[good] - origin, ln), ln))
+        h[:6, :6] += (mat.T*weight) @ mat
+        rhs[:6] -= (mat.T*weight) @ ld
     delta = np.linalg.solve(h, rhs)
     delta /= max(1., np.linalg.norm(delta[:3])/.08, np.linalg.norm(delta[3:6])/.55)
     rot = Rotation.from_rotvec(delta[:3]).as_matrix()
     updated = rigid(rot, delta[3:6] + origin - rot @ origin) @ pose
-    return updated, np.clip(gap+delta[-1], -.02, .36), np.linalg.norm(delta)
+    limits = (.04, .62) if worn else (-.02, .36)
+    return updated, np.clip(gap+delta[-1], *limits), np.linalg.norm(delta)
 
 
 def _detrend(grid, ok, data):

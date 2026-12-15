@@ -11,7 +11,7 @@ def _rows(x, n):
     return np.column_stack((np.cross(x, n), n))
 
 
-def _constraints(indices, fit, left, right):
+def _constraints(indices, fit, left, right, common=None):
     """Relative linear system about the group's common origin.
 
     A rotation dR acts on point x as dR cross x. Its displacement along
@@ -31,6 +31,8 @@ def _constraints(indices, fit, left, right):
     # break is unknown. Never scale, trim or fill sherds to close a gap.
     flat = fit.face_score >= 3
     separation = np.clip(fit.gap, .06, .72 if flat else .22)
+    if common is not None:
+        separation = common
     err = y - x
     # Evaluate the two lip continuations at the *current* relative pose.
     from .geometry import inverse
@@ -45,22 +47,29 @@ def _constraints(indices, fit, left, right):
     diff = np.concatenate((dot(err, n) - separation, dot(err, t), dot(err, w),
                            dot(ld, ln)))
     weights = [.24, .028, .02, 3.2] if flat else [1., .08, .11, .59]
+    if common is not None:
+        weights = [1., .035, .06, 1.1]
     weight = np.repeat(weights, [len(x), len(x), len(x), len(lp)])
     weight *= np.minimum(1., .26 / np.maximum(abs(diff), .01))
     hess = (mat.T * weight) @ mat
     rhs = (mat.T * weight) @ diff
     # Normal alignment contributes only to the rotational block.
-    for first, second, strength in ((nx, ny, 2.),
+    face, wall = (2., .75) if common is None else (1.2, 1.8)
+    for first, second, strength in ((nx, ny, face),
                                     (lnx[usable] @ left[:3, :3].T,
-                                     lny[usable] @ left[:3, :3].T, .75)):
+                                     lny[usable] @ left[:3, :3].T, wall)):
         direct = unit(first + second)
         robust = strength / (1 + dot(first-second, first-second)*25.)
         hess[:3, :3] += np.eye(3)*robust.sum() - (direct.T*robust) @ direct
         rhs[:3] += robust @ np.cross(first, second)
-    return hess, rhs
+    # Only the first block measures separation across the actual break.
+    # A joint estimate uses the other sherds to constrain rotation about
+    # a narrow contact, where losing clay can mimic a turn of the fragment.
+    c = weight[:len(x)]
+    return hess, rhs, mat[:len(x)].T @ c, c.sum(), c @ diff[:len(x)]
 
 
-def refine(group, indices, iterations=12):
+def refine(group, indices, iterations=12, estimate_gap=False):
     # Hold one sherd fixed to remove the six unconstrained motions of the
     # pot. Estimate increments about the group, never the scanner origin.
     anchor = max(group.poses, key=lambda i: indices[i].scan.area)
@@ -69,21 +78,36 @@ def refine(group, indices, iterations=12):
     poses = {i: shift @ pose for i, pose in group.poses.items()}
     free = sorted(i for i in poses if i != anchor)
     blocks = {i: slice(6*k, 6*k+6) for k, i in enumerate(free)}
+    common = .12 if estimate_gap else None
     for _ in range(iterations):
-        h = np.eye(6*len(free)) * .001
+        h = np.eye(6*len(free)+int(estimate_gap)) * .001
         v = np.zeros(len(h))
         for f in group.joins:
-            b, c = _constraints(indices, f, poses[f.i], poses[f.j])
+            b, c, cross, mass, residual = _constraints(indices, f, poses[f.i], poses[f.j], common)
             weight = np.clip(f.score/10, .3, 1)
+            if estimate_gap:
+                # Weak prior for almost parallel faces. Never infer loss
+                # as a material property or change the actual mesh.
+                h[-1, -1] += mass * weight * 1.002
+                v[-1] += (residual + mass*.002*(.12-common))*weight
             for i, sign in ((f.i, 1), (f.j, -1)):
                 if i == anchor:
                     continue
                 h[blocks[i], blocks[i]] += b * weight
                 v[blocks[i]] += sign * c * weight
+                if estimate_gap:
+                    h[blocks[i], -1] += sign * cross * weight
+                    h[-1, blocks[i]] += sign * cross * weight
                 other = f.j if i == f.i else f.i
                 if other != anchor:
                     h[blocks[i], blocks[other]] -= b * weight
         step = np.linalg.solve(h, v)
+        if estimate_gap:
+            adj = np.clip(common + step[-1], .05, .60) - common
+            if abs(step[-1] - adj) > 1.e-6:
+                step[:-1] = np.linalg.solve(h[:-1, :-1], v[:-1]-h[:-1, -1]*adj)
+                step[-1] = adj
+            common += adj
         for i in free:
             r = step[blocks[i]]
             inc = Rotation.from_rotvec(r[:3]).as_matrix()

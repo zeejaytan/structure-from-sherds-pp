@@ -12,9 +12,9 @@ import time
 
 import numpy as np
 
-from .assembly import Group, assemble
+from .assembly import Group, assemble, shortlist
 from .contact import measure
-from . import facets
+from . import facets, loops
 from .intake import Piece, UNITS, prepare
 from .openings import complete
 from .orient import upright
@@ -167,6 +167,18 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
         if additional:
             fits.extend(additional)
             safe = [g for parent in assemble(indices, fits, apart) for g in settle(parent, indices)]
+    short = loops.search(safe, indices, active, apart, workers)
+    worn = []
+    if short:
+        progress("Looking for shorter contacts between exposed breaks")
+        extra = _evaluate(short, indices, workers, progress)
+        worn = shortlist(loops.wear_seeds(safe, fits+extra), indices)
+        if worn:
+            progress("Checking whether worn faces still line up along both walls")
+            extra.extend(_evaluate(worn, indices, workers, progress, loops.allow_loss))
+        progress("Checking alignment around the vessel")
+        safe = loops.tighten(safe, extra, indices, apart)
+        fits.extend(extra)
     groups = complete(safe, fits, indices, apart)
     for g in groups:
         upright(g, indices)
@@ -180,7 +192,7 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
              f"{len(loose)} unplaced")
     finished = time.perf_counter()
     counts = dict(tray=len(pieces), proposals=len(offers), flat=len(flat),
-                  rechecked=len(seeds), placed=len(used),
+                  rechecked=len(seeds), short=len(short), worn=len(worn), placed=len(used),
                   groups=len(groups), joins=sum(len(g.joins) for g in groups),
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,

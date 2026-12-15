@@ -15,15 +15,21 @@ from .geometry import rigid
 from .proposals import closest_rotation
 
 
-def unresolved(groups, indices, fits, apart):
-    assigned = {i: k for k, g in enumerate(groups) for i in g.poses}
+def exposed(groups, indices, margin=1.65):
+    """Mask the occupied break sections and their immediate neighbours."""
     available = [np.ones(len(ix.edge), bool) for ix in indices]
     for f in chain.from_iterable(g.joins for g in groups):
         available[f.i][f.a] = False
         available[f.j][f.b] = False
     for ix, ok in zip(indices, available):
         if not ok.all():
-            ok[:] = cKDTree(ix.edge.p[~ok]).query(ix.edge.p)[0] > 1.65
+            ok[:] = cKDTree(ix.edge.p[~ok]).query(ix.edge.p)[0] > margin
+    return available
+
+
+def unresolved(groups, indices, fits, apart):
+    assigned = {i: k for k, g in enumerate(groups) for i in g.poses}
+    available = exposed(groups, indices)
     seeds = {}
     for f in fits:
         i, j = f.i, f.j
