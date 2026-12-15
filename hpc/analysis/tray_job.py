@@ -37,7 +37,7 @@ def run_job(run, params, workers):
             record = assemble(source, product, units=config["units"], title=config["title"],
                               quality=config["quality"], review=decision,
                               workers=workers, progress=update)
-        for name in ("review.html", "placements.json", "inventory.csv",
+        for name in ("review.html", "preview.png", "placements.json", "inventory.csv",
                      "joins.csv", "review.json"):
             file = product/name
             if file.is_file():
@@ -47,7 +47,7 @@ def run_job(run, params, workers):
             (keep/"START-HERE.txt").write_text(instructions(record, models=models), encoding="utf8")
         info = dict(title=record["title"], run=run.name, input=str(source),
                     units=record["input_units"], models=models, preview=preview,
-                    counts=record["counts"], tray=record["tray"],
+                    counts=record["counts"], tray=record["tray"], thumbnail=not config.get("rebuild"),
                     commit=json.loads((run/"run.json").read_text())["commit"])
         dump(keep/"spartan.json", info)
         update(f"Finished. {info['counts']['placed']} of {info['counts']['tray']} scans placed")

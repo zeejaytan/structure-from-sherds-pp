@@ -1,0 +1,123 @@
+"use strict";
+// Sections are computed from the original triangles, after final placement.
+// A change of view never changes a sherd's position or the section coordinates.
+const pairbox=$("pairbox");
+let pairSide=0, pairCut=0, pairZoom=1;
+function openSection(){
+    if(!join||!gallery.pairs[join.id])return;
+    pairSide=0;pairZoom=1;
+    pairCut=gallery.pairs[join.id].sections.findIndex(s=>s.offset===0);
+    displaySection();
+    if(!pairbox.open)pairbox.showModal();
+}
+function displaySection(){
+    const c=join,d=gallery.pairs[c.id],cut=d.sections[pairCut];
+    const pos=group.contacts.indexOf(c), n=group.contacts.length;
+    $("pair-index").textContent=`Assembly ${group.id}   ·   Join ${pos+1} of ${n}`;
+    $("pair-title").textContent=`${c.a} and ${c.b}`;
+    $("pair-prev").disabled=pos===0;
+    $("pair-next").disabled=pos===n-1;
+    const iy=50-(pairSide?-1:1)*150*cut.offset/d.width;
+    const control=(data,name,on)=>`<button ${data} ${pressed(on)}>${name}</button>`;
+    const chooser=d.sections.map((s,k)=>control(`data-cut="${k}"`,s.offset===0?"Centre":(s.offset>0?" +":"")+mm(s.offset),k===pairCut)).join("");
+    const names=[c.a,c.b].map(id=>`<div>${swatch(id)} <b>${id}</b> <span title="${esc(piece[id].file)}">${esc(piece[id].file)}</span></div>`).join("");
+    const size=[1,2,5,10].filter(v=>v<=d.width*.24).pop();
+    const label=(colour,id)=>`<span style="color:${colour}">━ ${id}</span>`;
+    const limits=[1,2,4].map(z=>control(`data-scale="${z}"`,z+"×",pairZoom===z)).join("");
+    $("pair-body").innerHTML=`
+        <div class="pair-names">${names}</div>
+        <div class="pair-grid">
+          <div>
+            <div class="row pair-row"><h3>Two sherds</h3>
+                <div class="pills">${control('data-face="0"',"Side 1",!pairSide)}${control('data-face="1"',"Side 2",pairSide)}</div></div>
+            <div class="pair-photo">
+              <img src="${d.images[pairSide]}" alt="${c.a} and ${c.b} in their assembled positions">
+              <span class="cutmark" style="top:${iy}%"></span>
+              <div class="minibar" style="width:${100*size/d.width}%"><span>${size} mm</span></div>
+            </div>
+            <p class="subtle">The dashed line marks the cut through both scans. Only this pair is shown.</p>
+          </div>
+          <div>
+            <div class="row pair-row"><h3>Cross-section</h3><div class="pills">${limits}</div></div>
+            <div class="chart">
+              <canvas id="section-lines" width="1080" height="640" role="img" aria-label="Cut through ${c.a} in teal and ${c.b} in terracotta, millimetres"></canvas>
+              <div class="legend">${label("#115851",c.a)}${label("#ad4d26",c.b)}<span>mm</span></div>
+            </div>
+            <p class="subtle">Check for gaps, crossing outlines and steps between the walls. The cut can include other edges of these sherds.</p>
+          </div>
+        </div>
+        <div class="cut-controls"><span>Along the join</span><div class="pills">${chooser}</div></div>
+        <div class="pair-values">${[["Contact length",c.length_mm],["Signed separation",c.signed_gap_mm],["Gap variation",c.gap_spread_mm],["Wall step",c.wall_step_mm]].map(([k,v])=>`<div>${k}<strong>${mm(v,2)}</strong></div>`).join("")}</div>
+        <div class="pair-bottom"><span class="subtle">Estimates across the measured contact. A negative separation indicates local overlap.</span>
+          <div class="buttons"><button class="secondary" id="pair-mark" ${pressed(checked(c))}>${svg("check")}${checked(c)?"Checked":"Mark checked"}</button>
+          <button class="caution" id="pair-apart" ${pressed(apart(c))}>${apart(c)?"Undo separation":"Keep apart"}</button></div></div>`;
+    drawSection(cut,d.width/pairZoom);
+    $("pair-mark").onclick=()=>{action("check");displaySection();$("pair-mark").focus()};
+    $("pair-apart").onclick=()=>{action("apart");displaySection();$("pair-apart").focus()};
+}
+function drawSection(cut,span){
+    const canvas=$("section-lines"),p=canvas.getContext("2d");
+    const w=canvas.width,h=canvas.height, scale=(w-90)/span;
+    const grids=[.1,.2,.5,1,2,5,10];
+    const tick=grids.find(v=>v*scale>=107)||10;
+    p.font='25px "Segoe UI",sans-serif';
+    p.textAlign="center";p.textBaseline="middle";
+    const grid=(x1,y1,x2,y2,k)=>{
+        p.lineWidth=k===0?2.6:1.5;p.strokeStyle=k===0?"#b1c3bb":"#e1e4dc";
+        p.beginPath();p.moveTo(x1,y1);p.lineTo(x2,y2);p.stroke();
+    };
+    const format=n=>Number(n.toFixed(2)).toString();
+    for(let k=-10;k<=10;k++){
+        const v=k*tick, u=w/2+v*scale,y=h/2-v*scale;
+        p.fillStyle="#63716b";
+        if(u>=53&&u<=w-31){
+            grid(u,12,u,h-53,k);p.fillText(format(v),u,h-23);
+        }
+        if(y>=23&&y<h-60){
+            grid(58,y,w-12,y,k);p.fillText(format(v),28,y);
+        }
+    }
+    p.beginPath();p.rect(58,12,w-70,h-65);p.clip();
+    const side=pairSide?-1:1;
+    for(let i=0;i<2;i++){
+        p.lineWidth=4.8;p.lineCap="round";p.strokeStyle=i?"#ad4d26":"#115851";
+        const seg=cut.lines[i];
+        p.beginPath();
+        for(let u=0;u<seg.length;u+=4){
+            p.moveTo(w/2+seg[u]*scale/1000,h/2-side*seg[u+1]*scale/1000);
+            p.lineTo(w/2+seg[u+2]*scale/1000,h/2-side*seg[u+3]*scale/1000);
+        }
+        p.stroke();
+    }
+}
+function stepSection(delta){
+    const list=group.contacts;
+    const next=list[list.indexOf(join)+delta];
+    if(!next)return;
+    const previous=lastSelection;
+    showJoin(next.id);
+    if(previous&&[join.a,join.b].includes(previous.id))lastSelection=previous;
+    inspect();
+    openSection();
+    pairbox.scrollTop=0;
+}
+$("pair-close").onclick=()=>pairbox.close();
+$("pair-prev").onclick=()=>stepSection(-1);
+$("pair-next").onclick=()=>stepSection(1);
+pairbox.addEventListener("click",e=>{
+    const b=e.target.closest("button");
+    if(!b)return;
+    if(b.dataset.face!=null)pairSide=Number(b.dataset.face);
+    else if(b.dataset.cut!=null)pairCut=Number(b.dataset.cut);
+    else if(b.dataset.scale!=null)pairZoom=Number(b.dataset.scale);
+    else return;
+    const [key,value]=Object.entries(b.dataset)[0];
+    displaySection();
+    pairbox.querySelector(`[data-${key}="${value}"]`).focus({preventScroll:true});
+});
+pairbox.addEventListener("keydown",e=>{
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();stepSection(e.key==="ArrowLeft"?-1:1);
+    }
+});
+pairbox.addEventListener("close",()=>document.querySelector(".inspect-section")?.focus({preventScroll:true}));

@@ -87,7 +87,17 @@ def _contact(group, f, ids):
     if abs(f.gap) > .35 or f.roughness > .24 or f.coverage < .83:
         reasons.append("Uneven contact")
     a, b = sorted((ids[f.i], ids[f.j]))
-    return dict(id=a + "-" + b, a=a, b=b, centre_mm=move(group.poses[f.i], f.centre).tolist(),
+    basis = f.frame @ group.poses[f.i][:3, :3].T
+    offsets = f.offsets
+    if ids[f.i] != a:
+        basis[:2] *= -1
+        offsets = -offsets[::-1]
+    centre = move(group.poses[f.i], f.centre)
+    if centre @ basis[2] < 0:
+        basis[1:] *= -1
+        offsets = -offsets[::-1]
+    section = dict(basis=basis.tolist(), width_mm=f.thickness, offsets_mm=offsets.tolist())
+    return dict(id=a + "-" + b, a=a, b=b, centre_mm=centre.tolist(), section=section,
                 alternate=alternate, inspect=reasons, evidence=kind,
                 length_mm=round(f.length, 2), signed_gap_mm=round(f.gap, 4),
                 gap_spread_mm=round(f.roughness, 4), wall_step_mm=(

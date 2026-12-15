@@ -228,6 +228,9 @@ def collect(dest, progress=print):
     downloads = ["spartan:"+run+"/keep/"+f for f in files]
     call(["scp", "-q", *SSH, *downloads, str(dest)], timeout=600, retry=True)
     summary = json.loads((dest/"spartan.json").read_text(encoding="utf8"))
+    if summary.get("thumbnail"):
+        call(["scp", "-q", *SSH, "spartan:"+run+"/keep/preview.png", str(dest)],
+             timeout=90, retry=True)
     recipe = _document(dest/"placements.json", "tray-1")
     if (summary["run"] != name or summary["tray"] != recipe["tray"]
             or len(recipe["pieces"]) != summary["counts"]["tray"]

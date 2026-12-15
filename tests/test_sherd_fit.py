@@ -18,6 +18,7 @@ from sherd_fit.geometry import Mesh, inverse, move, rigid
 from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
 from sherd_fit.record import read_decisions
+from sherd_fit.sections import plane
 from sherd_fit.validation import validate_partition
 from sherd_fit.workbench import assemble, rebuild
 
@@ -81,6 +82,21 @@ class TrayTests(unittest.TestCase):
         self.assertNotIn("/*PAYLOAD*/", html)
         self.assertIn("data:image/", html)
         self.assertIn("Save review", html)
+        self.assertNotIn("/*SECTION_SCRIPT*/", html)
+        payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
+        contact = data["groups"][0]["contacts"][0]
+        basis = np.asarray(contact["section"]["basis"])
+        np.testing.assert_allclose(basis @ basis.T, np.eye(3), atol=1.e-9)
+        self.assertAlmostEqual(np.linalg.det(basis), 1.)
+        pair = payload["gallery"]["pairs"][contact["id"]]
+        self.assertEqual(len(pair["images"]), 2)
+        self.assertEqual(len(pair["sections"]), 3)
+        self.assertEqual(pair["sections"][1]["offset"], 0.)
+        for a, b in (s["lines"] for s in pair["sections"]):
+            self.assertGreater(len(a), 8)
+            self.assertGreater(len(b), 8)
+            self.assertEqual(len(a) % 4 + len(b) % 4, 0)
+        self.assertTrue((self.dest/"preview.png").is_file())
         rebuilt = self.root/"new"
         recipe = self.dest/"placements.json"
         rebuild(self.src, rebuilt, placements=recipe, progress=silent)
@@ -112,6 +128,14 @@ class TrayTests(unittest.TestCase):
             s.write("\n# changed\n")
         with self.assertRaises(ValueError):
             rebuild(self.src, self.root/"new2", placements=recipe, progress=silent)
+
+    def test_triangle_section(self):
+        m = Mesh(np.array([[-1., -2., 1.], [3., 2., 1.], [-1., 2., 5.]]),
+                 np.array([[0, 1, 2]]))
+        self.assertEqual(plane(m, 0., 4.), [1000, 1000, -1000, 3000])
+        self.assertEqual(plane(m, 1., 4.), [2000, 1000, -1000, 4000])
+        self.assertEqual(plane(m, -3., 4.), [])
+        self.assertEqual(plane(m, 0., .5), [])
 
     def test_reviewer_apart_and_aside(self):
         self.tray()

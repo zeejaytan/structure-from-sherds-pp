@@ -16,6 +16,7 @@ from PIL import Image, features
 
 from .geometry import Mesh, move, rigid
 from .render import render
+from .sections import detail
 
 
 BACKGROUND = "#f6f5f0"
@@ -70,7 +71,7 @@ def _visibility(group, labels, projection, scale):
 
 
 def _frames(task):
-    source, group, pieces, factor, profile, frames = task
+    source, group, pieces, factor, profile, frames, contacts = task
     ring, size, samples = PRESETS[profile]
     scene = []
     for p in pieces:
@@ -102,7 +103,10 @@ def _frames(task):
         frame = dict(picture=_encode(pic), mask=_encode(mask, True),
                      projection=info["projection"].round(7).tolist(), scale=float(scale))
         results.append((group["id"], k, frame, _visibility(group, index, info["projection"], scale)))
-    return results
+    # Reuse the posed meshes that are already here for a turntable batch.
+    by_id = {p["id"]: item for p, item in zip(pieces, scene)}
+    details = {c["id"]: detail(c, by_id, profile, BACKGROUND, _encode) for c in contacts}
+    return results, details
 
 
 def pictures(source, data, workers, profile="standard", progress=print):
@@ -112,12 +116,16 @@ def pictures(source, data, workers, profile="standard", progress=print):
     views = {g["id"]: [None]*(ring+2) for g in data["groups"]}
     visible = {g["id"]: [None]*(ring+2) for g in data["groups"]}
     batches = []
+    closeups = {}
     for group in data["groups"]:
         members = [by_id[k] for k in group["members"]]
         # Spread even a single large pot over the available workers.
         step = max(1, min(4, (ring+1+workers)//workers))
-        for j in range(0, ring+2, step):
-            batches.append((source, group, members, factor, profile, range(j, min(j+step, ring+2))))
+        starts = range(0, ring+2, step)
+        for k, j in enumerate(starts):
+            contacts = group["contacts"][k::len(starts)]
+            batches.append((source, group, members, factor, profile,
+                            range(j, min(j+step, ring+2)), contacts))
     batches.sort(key=lambda t: -sum(p["triangles"] for p in t[2]))
     tasks = [(source, p, factor) for p in data["pieces"]]
     pool = ProcessPoolExecutor(workers) if workers > 1 else None
@@ -125,7 +133,8 @@ def pictures(source, data, workers, profile="standard", progress=print):
         run = pool.map if pool else map
         progress("Rendering the scan inventory")
         thumbs = dict(run(_thumbnail, tasks))
-        for ix, batch in enumerate(run(_frames, batches), 1):
+        for ix, (batch, details) in enumerate(run(_frames, batches), 1):
+            closeups.update(details)
             for group, k, frame, scores in batch:
                 views[group][k] = frame
                 visible[group][k] = scores
@@ -139,7 +148,18 @@ def pictures(source, data, workers, profile="standard", progress=print):
         best[group] = {kind: {key: max(range(len(scores)), key=lambda k: scores[k][j][key])
                               for key in scores[0][j]}
                        for j, kind in enumerate(("members", "joins"))}
-    return dict(size=size, ring=ring, thumbs=thumbs, views=views, best=best)
+    return dict(size=size, ring=ring, thumbs=thumbs, views=views, best=best, pairs=closeups)
+
+
+def thumbnail(gallery, dest):
+    """Small lossless PNG for the native Windows result list."""
+    if gallery["views"]:
+        src = next(iter(gallery["views"].values()))[0]["picture"]
+    else:
+        src = next(iter(gallery["thumbs"].values()))
+    im = Image.open(BytesIO(base64.b64decode(src.split(",", 1)[1])))
+    im.thumbnail((118, 96), Image.Resampling.LANCZOS)
+    im.save(dest)
 
 
 def page(data, gallery):
@@ -150,4 +170,5 @@ def page(data, gallery):
                          allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     return (template.replace("/*STYLES*/", (assets/"style.css").read_text(encoding="utf-8"))
             .replace("/*SCRIPT*/", (assets/"app.js").read_text(encoding="utf-8"))
+            .replace("/*SECTION_SCRIPT*/", (assets/"section.js").read_text(encoding="utf-8"))
             .replace("/*PAYLOAD*/", payload))

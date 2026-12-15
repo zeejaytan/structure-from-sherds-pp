@@ -230,11 +230,14 @@ class Window:
         self.table.bind("<Double-1>", self.open_selected)
         self.table.bind("<Return>", self.open_selected)
         frame(card, LINE, height=1).pack(fill="x")
-        self.card["title"] = label(card, "", 12, bold=True)
+        details = frame(card)
+        details.pack(fill="x")
+        self.preview_image = label(details)
+        self.card["title"] = label(details, "", 12, bold=True)
         self.card["title"].pack(fill="x", pady=(12, 3))
-        self.card["time"] = label(card, "", 9, MUTED)
+        self.card["time"] = label(details, "", 9, MUTED)
         self.card["time"].pack(fill="x")
-        self.card["summary"] = label(card, "", 10, MUTED, wraplength=316, height=3)
+        self.card["summary"] = label(details, "", 10, MUTED, wraplength=316, height=3)
         self.card["summary"].pack(fill="x", pady=(4, 9))
         self.primary = button(card, "Open review", self.open_selected, main=True)
         self.primary.pack(fill="x")
@@ -333,6 +336,8 @@ class Window:
 
     def _details(self, event=None):
         selected = self._selected()
+        self.preview_image.pack_forget()
+        self.card["summary"].configure(wraplength=316)
         for b in (self.files, self.primary, self.revise, self.models):
             b.configure(state="disabled")
         if not selected:
@@ -341,6 +346,15 @@ class Window:
             self.card["summary"].configure(text="Choose a scan folder to start. Your original files stay unchanged.")
             return
         dest, info = selected
+        preview = dest/"preview.png"
+        if preview.is_file():
+            try:
+                self.photo = tk.PhotoImage(file=str(preview))
+                self.preview_image.configure(image=self.photo)
+                self.card["summary"].configure(wraplength=212)
+                self.preview_image.pack(side="right", before=self.card["title"])
+            except tk.TclError:
+                pass
         self.card["title"].configure(text=info["title"][:37])
         stamp = datetime.strptime(dest.name[:13], "%Y%m%d-%H%M").strftime("%d %b %Y   %H:%M")
         self.card["time"].configure(text=f"{stamp}     ·     Job {info['job']}     ·     {info['units']}")

@@ -109,6 +109,8 @@ function rail(){
         <img alt="" src="${gallery.views[g.id][0].picture}">
         <span><strong>${g.id} · ${units(g.members.length,"sherd")}</strong><small>${units(g.contacts.length,"join")}</small></span></button>`).join("");
     $("groups").scrollTop=scroll;$("groups").scrollLeft=left;
+    const current=$("groups").querySelector('[aria-current="true"]');
+    if(current)current.scrollIntoView({block:"nearest",inline:"nearest"});
     $("loose").innerHTML=`<button data-action="loose"><span>${svg("tray")}Unplaced</span><b class="num">${loose.length}</b></button>`;
     $("which").textContent=`Assembly ${group.id}`;
     $("dimensions").textContent=group.extents_mm?group.extents_mm.map(Math.round).join(" × ")+" mm":units(group.members.length,"sherd");
@@ -274,6 +276,7 @@ function inspect(){
         box.innerHTML=`<div class="detail">${back(lastSelection?lastSelection.id:"All joins")}
           <h2>${c.a} &nbsp;·&nbsp; ${c.b}</h2>
           <div>${c.inspect.map(label=>badge(label,true)).join(" ")} ${marked?badge("Checked"):""}</div>
+          <div class="buttons"><button data-action="section" class="primary inspect-section">${svg("photo")}Inspect section</button></div>
           <p class="subtle" style="margin-top:10px">${description}</p>
           ${details([["Estimated contact",mm(c.length_mm)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
           <p class="subtle">A negative separation indicates local overlap. Measurements are estimates from sampled surfaces.</p>
@@ -463,6 +466,7 @@ function redrawInspector(){
     status(true);
 }
 function action(name){
+    if(name==="section")return openSection();
     if(name==="help")return $("helpbox").showModal();
     if(name==="save")return save();
     if(name==="import")return $("import").click();
@@ -570,7 +574,7 @@ stage.addEventListener("wheel",e=>{
     moveZoom(zoom*Math.exp(-Math.sign(e.deltaY)*.17),[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]);
 },{passive:false});
 document.addEventListener("keydown",e=>{
-    if($("helpbox").open||page!=="assemblies"||e.altKey||e.metaKey||e.ctrlKey||e.target.closest("input,textarea,select"))return;
+    if($("helpbox").open||$("pairbox").open||page!=="assemblies"||e.altKey||e.metaKey||e.ctrlKey||e.target.closest("input,textarea,select"))return;
     if(e.key==="ArrowLeft")turn(side-1);
     else if(e.key==="ArrowRight")turn(side+1);
     else if(e.key==="+"||e.key==="=")moveZoom(zoom*1.35);

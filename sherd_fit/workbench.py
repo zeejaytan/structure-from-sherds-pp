@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 from .engine import solve
-from .gallery import PRESETS, page, pictures
+from .gallery import PRESETS, page, pictures, thumbnail
 from .intake import UNITS, digest, paths_in
 from .models import write_models
 from .record import dump, manifest, read_decisions, save_records
@@ -118,6 +118,7 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         write_models(source, work, data, workers, glb, progress)
         exported = time.perf_counter()
         gallery = pictures(source, data, workers, quality, progress)
+        thumbnail(gallery, work/"preview.png")
         _check_source(source, data)
         finish = time.perf_counter()
         data["seconds"].update(models=round(exported-start, 3), views=round(finish-exported, 3))

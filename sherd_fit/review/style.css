@@ -159,6 +159,41 @@ dialog{border:1px solid var(--line);border-radius:16px;max-width:min(540px,92vw)
 dialog::backdrop{background:#112b2650}
 dialog p{margin:12px 0 19px;line-height:1.65;color:var(--ink2)}
 dialog h2{font:25px Georgia,serif}
+.inspect-section{flex:1}
+#pairbox{width:min(1120px,95vw);max-width:95vw;max-height:94dvh;padding:22px 26px}
+#pair-title{margin-top:2px}
+.pair-names{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin:10px 0 16px;border-bottom:1px solid var(--line);padding-bottom:15px}
+.pair-names div{display:flex;align-items:center;gap:6px;min-width:0}
+.pair-names div span{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.pair-grid>div{min-width:0}
+.pair-row{margin-bottom:10px;flex-wrap:wrap}
+.pair-row .pills,.cut-controls .pills{margin:0}
+.pair-photo,.chart{position:relative;aspect-ratio:3/2;overflow:hidden;border-radius:11px}
+.pair-photo img{width:100%;height:100%}
+.cutmark{position:absolute;left:0;right:0;border-top:2px dashed #fff;filter:drop-shadow(0 1px 1px #142820) drop-shadow(0 0 1px #142820)}
+.minibar{position:absolute;bottom:14px;left:18px;height:7px;border:solid #122e27;border-width:0 2px 2px;filter:drop-shadow(0 0 2px #fffe)}
+.minibar span{position:absolute;bottom:4px;font-size:12px;font-weight:650;white-space:nowrap;color:var(--ink);background:#fffdf1e8;padding:1px 4px;border-radius:4px}
+.chart{border:1px solid var(--line);background:white;display:flex;flex-direction:column}
+#section-lines{width:100%;min-height:0;object-fit:contain;flex:1}
+.legend{display:flex;align-items:center;justify-content:center;gap:18px;font-size:12px;color:var(--muted);font-weight:600;height:28px}
+#pairbox .subtle{line-height:1.42;margin:8px 0;font-size:13px;color:var(--muted)}
+.cut-controls,.pair-bottom{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
+.cut-controls{font-weight:600;margin:8px 0 18px}
+.pair-values{padding:13px 17px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--paper);gap:10px;font-size:13px;color:var(--muted);border-radius:10px}
+.pair-values strong{display:block;font-size:16px;font-weight:600;color:var(--ink)}
+.pair-bottom{justify-content:space-between;margin-top:13px}
+.pair-bottom .buttons{margin:0}
+.pair-bottom .subtle{flex:1 1 250px}
+@media(max-width:730px){
+ #pairbox{padding:15px}
+ #pair-title{font-size:21px}
+ .pair-grid{grid-template-columns:1fr;gap:6px}
+ .pair-names{gap:6px 15px}
+ .pair-values{grid-template-columns:1fr 1fr}
+ .cut-controls .pills{flex-wrap:wrap}
+ .pair-bottom .buttons{flex-wrap:wrap}
+}
 .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);max-width:min(540px,92vw);background:#163d34;color:white;border-radius:10px;padding:13px 19px;box-shadow:0 6px 30px #19302620;z-index:4;font-size:14px}
 @media(max-width:1100px){
  .workspace{grid-template-columns:180px minmax(0,1fr) 285px}

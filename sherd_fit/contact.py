@@ -67,6 +67,9 @@ class Contact:
     centre: np.ndarray | None = None
     face_score: float = 0.
     overlap: float = 0.
+    frame: np.ndarray | None = None
+    thickness: float = 0.
+    offsets: np.ndarray | None = None
 
     @property
     def score(self):
@@ -196,7 +199,16 @@ def inspect(left, right, fit):
     r = fit.pose[:3, :3]
     grid = relief.ribbon(a, b, fit.pose, across=.35)
     mid, probe, normal = grid.centre, grid.probes, grid.normal
-    fit.centre = mid[np.argmin(np.linalg.norm(mid - np.median(mid, axis=0), axis=1))]
+    k = np.argmin(np.linalg.norm(mid - np.median(mid, axis=0), axis=1))
+    fit.centre = mid[k]
+    # Right, up and viewing direction for physical sections through the
+    # join. Anchor on an actual station, even for a curved or split seam.
+    z = grid.wall[k]
+    y = unit(np.cross(z, normal[5*k]))
+    x = np.cross(y, z)
+    fit.frame = np.vstack((x, y, z))
+    fit.thickness = float(np.median(.5*(a.width+b.width)))
+    fit.offsets = np.percentile((mid-fit.centre) @ y, [23, 77])
     x, nx, dx = _sample(left, probe)
     y, ny, dy = _sample(right, move(inverse(fit.pose), probe))
     y = move(fit.pose, y)

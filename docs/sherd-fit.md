@@ -97,6 +97,11 @@ connection, installation or account is required for review.
 2. Inspect **Priority** joins first. Select a row to focus the two sherds.
    A single link may hold a whole section to the rest. A second route through
    the neighbours provides additional evidence. Both routes can still be wrong.
+   Choose **Inspect section** to see that pair alone from both sides. Move
+   the dashed line along the join with the cut buttons. The coloured outlines
+   show where the actual scan triangles intersect the chosen plane, in mm.
+   Zoom the plot to examine the gap. The arrows step through the assembly's
+   joins. A missing outline may mean the plane has run off the sherd.
 3. Compare the contour, wall thickness, alignment, surface detail and any
    decoration on the actual scans. The contact length is estimated from
    samples. A negative signed separation indicates local overlap. Variation
@@ -139,6 +144,7 @@ stay open. No geometry is exported for unplaced pieces.
   have a null pose.
 - `review.json` captures the decisions supplied when the result was made.
   New edits in the browser go in a separate downloaded file.
+- `preview.png` shows the first group or a loose sherd in the Windows tray list.
 
 Retain the original scans and placement record to rebuild the models later
 without repeating the search.

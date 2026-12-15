@@ -14,7 +14,9 @@ selected bases, correct answers, or pot count are inputs to this route.
 
 Every placed scan appears in exactly one assembly. Unplaced scans have no
 pose. The exporter checks all referenced vertices and triangle indices after
-reading each OBJ and GLB back. Review the fitted pieces in `review.html`,
+reading each OBJ and GLB back. The close-ups and cross-sections in
+`review.html` use the original triangles in those same final positions.
+Review the fitted pieces there,
 save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
 From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a
