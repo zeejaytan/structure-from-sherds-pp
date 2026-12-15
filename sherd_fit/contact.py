@@ -240,27 +240,31 @@ def at_pose(i, j, pose, indices, detail=True):
     return fit
 
 
+def polish(fit, indices, iterations=10):
+    left, right = indices[fit.i], indices[fit.j]
+    pose = fit.pose
+    gap = np.clip(fit.gap, .02, .25)
+    for k in range(iterations):
+        if k % 4 == 0:
+            u, v = correspond(left, right, pose, 1.24, .88)[:2]
+        update = relief.step(left, right, pose, u, v, gap)
+        if update is None:
+            break
+        pose, gap, change = update
+        if change < .001:
+            break
+    return at_pose(fit.i, fit.j, pose, indices)
+
+
 def measure(pair, indices):
-    left = indices[pair.i]
-    right = indices[pair.j]
-    pose = align(left, right, pair.pose)
+    pose = align(indices[pair.i], indices[pair.j], pair.pose)
     if pose is None:
         return None
     fit = at_pose(pair.i, pair.j, pose, indices, detail=False)
     if fit is None or fit.coverage < .65:
         return None
     if fit.agreement > .26 or fit.relief_score > .85:
-        gap = np.clip(fit.gap, .02, .25)
-        for k in range(10):
-            if k in (0, 4):
-                u, v = correspond(left, right, pose, 1.24, .88)[:2]
-            update = relief.step(left, right, pose, u, v, gap)
-            if update is None:
-                break
-            pose, gap, change = update
-            if change < .001:
-                break
-        fine = at_pose(pair.i, pair.j, pose, indices)
+        fine = polish(fit, indices)
         if fine is not None and fine.score > fit.score:
             return fine
     return fit

@@ -74,6 +74,7 @@ def upright(group, indices):
     # edge usually occupies a narrow ring instead. Both tests are heuristic.
     lo, hi = np.percentile(h, [.2, 99.8])
     horizontal = np.abs(n @ z) > .96
+    flat = np.abs(n @ z) > .992
     spread = np.percentile(radius, 94)
 
     def base(mask):
@@ -81,7 +82,7 @@ def upright(group, indices):
         # On tall vessels a neck can be narrower than the base.
         if hi-lo < .70*spread:
             return -np.median(radius[mask])
-        return (np.sum(mask & horizontal)
+        return (np.sum(mask & horizontal) + 4*np.sum(mask & flat)
                 + .8*np.sum(mask & (radius < .24*spread)))
 
     if base(h > hi - .15*(hi-lo)) > base(h < lo + .15*(hi-lo)):

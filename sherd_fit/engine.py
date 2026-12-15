@@ -19,6 +19,7 @@ from .openings import complete
 from .orient import upright
 from .proposals import propose
 from .repeats import Repeat, detect
+from .slide import slide, unresolved
 from .validation import settle, validate_partition
 
 
@@ -76,16 +77,17 @@ def _proposals(indices, active, workers):
     return result
 
 
-def _initialise(indices):
-    global _index
+def _initialise(indices, function):
+    global _index, _function
     _index = indices
+    _function = function
 
 
 def _measure(proposal):
-    return measure(proposal, _index)
+    return _function(proposal, _index)
 
 
-def _evaluate(offers, indices, workers, progress):
+def _evaluate(offers, indices, workers, progress, function=measure):
     fits = []
     if not offers:
         return fits
@@ -94,16 +96,17 @@ def _evaluate(offers, indices, workers, progress):
     # memory threads instead of replicating the tray in every process.
     tasks = min(workers, len(offers))
     parallel = None
-    worker = partial(measure, indices=indices)
+    worker = partial(function, indices=indices)
     if tasks > 1:
         if sys.platform.startswith("linux") and threading.active_count() == 1:
             parallel = ProcessPoolExecutor(tasks, mp_context=get_context("fork"),
-                                           initializer=_initialise, initargs=(indices,))
+                                           initializer=_initialise, initargs=(indices, function))
             worker = _measure
         else:
             parallel = ThreadPoolExecutor(tasks)
     try:
-        results = parallel.map(worker, offers, chunksize=8) if parallel else map(worker, offers)
+        chunk = 1 if function is slide else 8
+        results = parallel.map(worker, offers, chunksize=chunk) if parallel else map(worker, offers)
         for i, f in enumerate(results, 1):
             if f is not None and f.score >= .42:
                 fits.append(f)
@@ -152,6 +155,13 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     progress("Checking neighbouring sherds and shared openings")
     initial = assemble(indices, fits, apart)
     safe = [g for parent in initial for g in settle(parent, indices)]
+    seeds = unresolved(safe, indices, fits, apart)
+    if seeds:
+        progress(f"Rechecking {len(seeds)} exposed sections along the breaks")
+        additional = _evaluate(seeds, indices, workers, progress, function=slide)
+        if additional:
+            fits.extend(additional)
+            safe = [g for parent in assemble(indices, fits, apart) for g in settle(parent, indices)]
     groups = complete(safe, fits, indices, apart)
     for g in groups:
         upright(g, indices)
@@ -164,7 +174,7 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
              f"{'group' if len(groups) == 1 else 'groups'}. "
              f"{len(loose)} unplaced")
     finished = time.perf_counter()
-    counts = dict(tray=len(pieces), proposals=len(offers), placed=len(used),
+    counts = dict(tray=len(pieces), proposals=len(offers), rechecked=len(seeds), placed=len(used),
                   groups=len(groups), joins=sum(len(g.joins) for g in groups),
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,
