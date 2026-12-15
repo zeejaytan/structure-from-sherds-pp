@@ -8,8 +8,9 @@
 #SBATCH --time=00:45:00
 #SBATCH --job-name=tray
 
-# Run from a pushed commit via new_run.sh. All temporary geometry stays on node.
+# Run from a pushed commit via new_run.sh. Trial geometry stays on node.
 set -euo pipefail
+umask 077
 root=/data/gpfs/projects/punim2657
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export PYTHONDONTWRITEBYTECODE=1

@@ -22,6 +22,32 @@ vessel. A tray may yield no safe joins.
   An inventory number such as S028 belongs to this tray and can change
   if files are added or renamed.
 
+## Run from the Windows workspace
+
+With Spartan connected, start from the `structure-from-sherds-pp` checkout.
+For an existing scan folder on Spartan, enter its full path. For a folder
+on this computer, `--local` explicitly transfers just the top-level meshes
+to a new private input folder on Spartan. Other files and subfolders stay
+on the laptop. The command reports the input path and the job number.
+
+```powershell
+python scripts/remote/tray_client.py /path/to/scans --units mm --title "Tray 14"
+python scripts/remote/tray_client.py "D:\Tray 14" --local --units mm --title "Tray 14"
+```
+
+Use the displayed Spartan input path for a revised fit. Add `--review`
+and the path of the saved JSON on the laptop. To recover full-size models
+without fitting, supply `--placements` with the placement record instead.
+For a review without retaining models use `--preview`. The small results
+land in `artifacts/sherd-fit/<run>/`. The model and input paths are in
+`spartan.json`. Reconnect to a job after a network interruption by running
+`python scripts/remote/tray_client.py --resume "artifacts/sherd-fit/<run>"`.
+
+This launcher uses the existing `ssh spartan` profile, Git and the workspace
+PowerShell monitor. It submits the checked-out, pushed revision, using an
+eight-CPU job. When working on a ticket, supply its `--ticket` path. Normal
+operator runs get unique named entries in the Spartan run registry.
+
 ## Run on a compute machine
 
 Use Python 3.10 or later. The tested dependencies in `requirements-fit.txt`

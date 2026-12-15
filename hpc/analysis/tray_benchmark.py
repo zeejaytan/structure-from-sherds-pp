@@ -124,6 +124,9 @@ def main(run):
     elif params["mode"] == "trial":
         from hpc.analysis.tray_experiment import batch
         batch(params, out, workers)
+    elif params["mode"] == "fit":
+        from hpc.analysis.tray_job import run_job
+        run_job(run, params, workers)
     else:
         raise ValueError("unknown mode")
 

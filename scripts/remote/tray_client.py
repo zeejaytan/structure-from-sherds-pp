@@ -1,0 +1,250 @@
+"""Laptop side of Sherd Fit. Transfer selected inputs, submit, watch and collect.
+
+This module has no numeric or 3D dependencies. It never processes meshes.
+The same functions serve the Windows window and a command-line client.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+REPO = Path(__file__).resolve().parents[2]
+ARTIFACTS = REPO/"artifacts"/"sherd-fit"
+PROJECT = "/data/gpfs/projects/punim2657"
+AREA = PROJECT + "/SfSpp"
+CANONICAL = PROJECT + "/sfs_main/sfspreproc-docker"
+WORKSPACE = PROJECT + "/agent/pr-workspace"
+SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=18"]
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+SCAN_FORMATS = {".obj", ".ply", ".stl"}
+TICKET = re.compile(r"(?:[A-Za-z0-9_-]+/)?\.scratch/[A-Za-z0-9_-]+/issues/[A-Za-z0-9_-]+\.md")
+RUN = re.compile(r"\d{8}-\d{4}_[a-f0-9]{7}_fit-[a-f0-9]{10}")
+FILES = ("spartan.json", "START-HERE.txt", "review.html", "placements.json",
+         "inventory.csv", "joins.csv", "review.json")
+
+
+def call(args, content=None, timeout=90, retry=False):
+    for attempt in range(3 if retry else 1):
+        result = subprocess.run(args, input=content, capture_output=True, timeout=timeout,
+                                creationflags=HIDDEN)
+        if not result.returncode:
+            return result.stdout.decode("utf8", errors="replace").strip()
+        error = result.stderr.decode("utf8", errors="replace").strip()
+        if attempt < 2 and retry and ("resolve hostname" in error or "timed out" in error):
+            time.sleep(2)
+            continue
+        if "resolve hostname" in error:
+            raise RuntimeError("Cannot reach Spartan. Check the network and try again.")
+        raise RuntimeError(error[-800:] or f"{args[0]} failed, code {result.returncode}")
+
+
+def remote(command, content=None, retry=False):
+    return call(["ssh", *SSH, "-T", "spartan", command], content, retry=retry)
+
+
+def scan_list(directory):
+    folder = Path(directory)
+    if not directory or not folder.is_dir():
+        raise ValueError("Choose a scan folder.")
+    scans = sorted(path for path in folder.iterdir()
+                   if not path.name.startswith(".") and path.is_file()
+                   and path.suffix.lower() in SCAN_FORMATS)
+    if not scans:
+        raise ValueError("Choose a folder containing OBJ, PLY or STL files at its top level.")
+    if any(f.is_symlink() or "\n" in f.name or "\r" in f.name for f in scans):
+        raise ValueError("Use ordinary scan files with single-line filenames.")
+    return scans
+
+
+def _write(path, record):
+    path.write_text(json.dumps(record, indent=2, ensure_ascii=False)+"\n", encoding="utf8")
+
+
+def _poll_command(job):
+    script = REPO.parent/"scripts"/"slurm_poll.ps1"
+    if not script.is_file():
+        script = Path("C:/PR/scripts/slurm_poll.ps1")
+    if not script.is_file():
+        raise RuntimeError("This launcher requires the workspace scripts/slurm_poll.ps1.")
+    ps = shutil.which("pwsh") or shutil.which("powershell")
+    if not ps:
+        raise RuntimeError("PowerShell is needed to watch a Spartan job.")
+    return [ps, "-NoProfile", "-File", str(script), str(job), "35"]
+
+
+def _upload(path, destination):
+    call(["scp", "-q", *SSH, "--", str(path.resolve()), "spartan:"+destination],
+         timeout=3600, retry=True)
+
+
+def _document(file, schema):
+    data = json.loads(Path(file).read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or data.get("schema") != "sherd-fit/"+schema:
+        raise ValueError(f"Choose a Sherd Fit {schema.split('-')[0]} file.")
+    return data
+
+
+def submit(source, *, units="mm", title="", quality="standard", local=False,
+           review=None, placements=None, preview=False, ticket="", progress=print):
+    """No raw paths, review text or scan names enter an SSH command."""
+    _poll_command("0")
+    token = uuid.uuid4().hex
+    if ticket and not TICKET.fullmatch(ticket):
+        raise ValueError("Use a workspace ticket path such as .scratch/tray/issues/01-fit.md.")
+    # A conservator running the tool outside a code ticket gets a separate,
+    # named operator run in the same registry. Tests always supply their ticket.
+    owner = ticket or "maintenance/sherd-fit-"+token[:10]
+    if units not in ("mm", "cm", "m", "in") or quality not in ("quick", "standard", "fine"):
+        raise ValueError("Check the scan units and report quality.")
+    if placements and (review or preview):
+        raise ValueError("Use either a review for a new fit or placements to recover models.")
+    if review:
+        _document(review, "review-1")
+    if placements:
+        _document(placements, "tray-1")
+    scans = scan_list(source) if local else []
+    inbox = AREA+"/inputs/sherd-fit/"+token
+    if local:
+        title = title.strip() or Path(source).name
+        source = inbox+"/scans"
+    elif not PurePosixPath(source).is_absolute() or any(c in source for c in "\n\r\0"):
+        raise ValueError("Enter an absolute Spartan folder, starting with /.")
+    title = title.strip() or PurePosixPath(source).name or "Tray"
+    cfg = dict(source=str(source), title=title, units=units, quality=quality,
+               preview=bool(preview), review=bool(review), rebuild=bool(placements))
+    rev = call(["git", "-C", str(REPO), "rev-parse", "HEAD"])
+    if not re.fullmatch("[a-f0-9]{40}", rev):
+        raise RuntimeError("Cannot identify the installed source revision.")
+    progress("Checking Spartan and preparing the input record")
+    setup = ("set -e; umask 077; mkdir -p "+AREA+"/inputs/sherd-fit; mkdir "+inbox+"; "
+             +("mkdir "+source+"; " if local else "")+"cat > "+inbox+"/request.json")
+    remote(setup, json.dumps(cfg).encode("utf8"))
+    if review:
+        _upload(Path(review), inbox+"/review.json")
+    if placements:
+        _upload(Path(placements), inbox+"/placements.json")
+    for k in range(0, len(scans), 8):
+        chunk = scans[k:k+8]
+        progress(f"Transferring files {k+1} to {k+len(chunk)} of {len(scans)}")
+        call(["scp", "-q", *SSH, "--", *(str(p.resolve()) for p in chunk),
+              "spartan:"+source+"/"], timeout=7200, retry=True)
+    progress("Submitting the assembly to Spartan")
+    # Use the exact script from the pushed laptop revision, never a mutable
+    # branch tip after queuing. No edits are made in the Spartan checkout.
+    command = f"""set -eu
+umask 077
+cd {PROJECT}
+c={CANONICAL}
+git -C "$c" fetch --quiet origin
+job=$(mktemp /tmp/sherd-fit-XXXXXXXX)
+git -C "$c" show {rev}:hpc/sbatch/tray.sbatch > "$job"
+bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ticket={owner} mode=fit request={token}
+"""
+    # An uncertain submit must never be repeated behind the user's back.
+    reply = remote(command)
+    match = re.search(r"new_run: (\S+) submitted as job (\d+)", reply)
+    if not match or not RUN.fullmatch(match[1]):
+        raise RuntimeError(f"No job receipt for fit-{token[:10]}. Check the run index before retrying.")
+    name, job = match.groups()
+    dest = ARTIFACTS/name
+    dest.mkdir(parents=True, exist_ok=False)
+    record = dict(job=job, run=name, ticket=owner, title=title, status="submitted",
+                  source=source, units=units, rebuild=bool(placements))
+    _write(dest/"job.json", record)
+    progress(f"Job {job} submitted. You can resume it from Recent trays.")
+    return dest
+
+
+def collect(dest, progress=print):
+    """Watch a submitted run or reconnect from its small, persistent receipt."""
+    dest = Path(dest)
+    record = json.loads((dest/"job.json").read_text(encoding="utf8"))
+    name, job = record["run"], str(record["job"])
+    if not RUN.fullmatch(name) or not job.isdigit() or name != dest.name:
+        raise ValueError("Choose a Sherd Fit job receipt from Recent trays.")
+    run = AREA+"/runs/"+name
+    progress(f"Watching job {job}")
+    with (dest/"monitor.log").open("a", encoding="utf8") as log:
+        process = subprocess.Popen(_poll_command(job), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   creationflags=HIDDEN, text=True, errors="replace")
+        for line in process.stdout:
+            log.write(line)
+            log.flush()
+            if "RUNNING" in line:
+                try:
+                    stage = remote(f"tail -1 {run}/logs/progress.txt 2>/dev/null || true")
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    stage = ""
+                progress(stage or f"Processing on Spartan · job {job}")
+            elif "PENDING" in line:
+                progress(f"Queued on Spartan · job {job}")
+            elif "still watching" in line:
+                progress("Waiting for Spartan to reconnect")
+        process.wait()
+    state = remote(f"sacct -X -j {job} -n -P -o State,ExitCode", retry=True)
+    record["status"] = state.splitlines()[0] if state else "unknown"
+    _write(dest/"job.json", record)
+    if record["status"] != "COMPLETED|0:0":
+        last = remote(f"tail -3 {run}/logs/*-{job}.out 2>/dev/null || true", retry=True)
+        raise RuntimeError(f"Job {job} · {record['status']}\n{last[-440:]}")
+    progress("Collecting the result and checking its inventory")
+    files = ("spartan.json", "placements.json") if record["rebuild"] else FILES
+    downloads = ["spartan:"+run+"/keep/"+f for f in files]
+    call(["scp", "-q", *SSH, *downloads, str(dest)], timeout=600, retry=True)
+    summary = json.loads((dest/"spartan.json").read_text(encoding="utf8"))
+    recipe = _document(dest/"placements.json", "tray-1")
+    if (summary["run"] != name or summary["tray"] != recipe["tray"]
+            or len(recipe["pieces"]) != summary["counts"]["tray"]
+            or sum(len(g["members"]) for g in recipe["groups"]) != summary["counts"]["placed"]):
+        raise RuntimeError("The returned records do not agree. Reconnect to fetch them again.")
+    if not record["rebuild"] and (dest/"review.html").stat().st_size < 1024:
+        raise RuntimeError("The report was incomplete. Reconnect to fetch it again.")
+    record.update(summary, complete=True)
+    _write(dest/"job.json", record)
+    progress(f"Ready in {dest}")
+    return record
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Submit a tray to Spartan and collect the review.")
+    parser.add_argument("source", nargs="?", help="absolute directory on Spartan")
+    parser.add_argument("--local", action="store_true", help="copy selected local scans to Spartan")
+    parser.add_argument("--units", choices=("mm", "cm", "m", "in"))
+    parser.add_argument("--title", default="")
+    parser.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard")
+    parser.add_argument("--review", type=Path, help="saved review on this computer")
+    parser.add_argument("--placements", type=Path, help="rebuild from placements.json")
+    parser.add_argument("--ticket", default="", help="active code ticket, if applicable")
+    parser.add_argument("--preview", action="store_true", help="keep records only, discard temporary models")
+    parser.add_argument("--resume", type=Path, help="resume watching or retrieving an existing job folder")
+    args = vars(parser.parse_args(argv))
+    dest = args.pop("resume")
+    if dest is None and not (args["source"] and args["units"]):
+        parser.error("supply the input folder and --units, or use --resume")
+    try:
+        def say(message):
+            print(message, flush=True)
+        if dest is None:
+            dest = submit(**args, progress=say)
+        record = collect(dest, say)
+        if not record["rebuild"]:
+            say(f"Open {dest/'review.html'}")
+        if record.get("models"):
+            say("Models on Spartan in "+record["models"])
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
+        print(str(exc), file=sys.stderr)
+        if dest is not None:
+            print(f'Reconnect with --resume "{dest}"', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

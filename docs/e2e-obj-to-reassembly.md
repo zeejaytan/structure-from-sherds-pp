@@ -15,6 +15,12 @@ pose. The exporter checks all referenced vertices and triangle indices after
 reading each OBJ and GLB back. Review the fitted pieces in `review.html`,
 save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
+From the Windows workspace, `scripts/remote/tray_client.py` submits this
+route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request
+and optional new source scans live under `SfSpp/inputs/sherd-fit/`.
+The small records in `SfSpp/runs/<run>/keep/` return to
+`artifacts/sherd-fit/<run>/`. Full-resolution models stay in
+`SfSpp/runs/<run>/out/fit/models/` unless the operator chose a preview.
 The following sections document the original benchmark path.
 
 One page naming every step from a scanned piece to a seated pot: the tool that performs it, where its
