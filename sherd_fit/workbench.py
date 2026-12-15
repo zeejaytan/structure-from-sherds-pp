@@ -60,7 +60,12 @@ joins.csv lists measured contacts in the proposed assemblies.
 placements.json records the original file digests and poses in millimetres.
 review.json contains the decisions already applied in this run.
 """
-    if c["groups"] and not models:
+    if data.get("delivery") == "example":
+        text += """
+This is an example tray. Its full 3D files were checked and discarded.
+key.csv lists the hidden sources, revealed only after the fit was recorded.
+"""
+    elif c["groups"] and not models:
         text += """
 This is a preview. To recreate the models from these placements, use
 Make models under Recent trays in Sherd Fit.
@@ -107,12 +112,15 @@ def _check_source(source, data):
 
 
 def publish(result, source, out, *, title=None, workers=1, quality="standard", glb=True,
-            progress=print):
+            progress=print, delivery="models"):
     source = Path(source)
     out = _destination(source, out)
     if quality not in PRESETS or workers < 1:
         raise ValueError("invalid report quality or number of workers")
     data = manifest(result, (title or "").strip() or source.resolve().name or "Tray")
+    if delivery not in ("models", "preview", "example"):
+        raise ValueError("unknown delivery option")
+    data["delivery"] = delivery
     start = time.perf_counter()
     with _staging(out, progress) as work:
         write_models(source, work, data, workers, glb, progress)
@@ -123,15 +131,19 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         finish = time.perf_counter()
         data["seconds"].update(models=round(exported-start, 3), views=round(finish-exported, 3))
         data["views"] = quality
+        if delivery != "models":
+            for group in data["groups"]:
+                group["models"] = []
         save_records(work, data)
         (work/"review.html").write_text(page(data, gallery), encoding="utf-8")
-        (work/"START-HERE.txt").write_text(instructions(data), encoding="utf-8")
+        models = "models/" if delivery == "models" else None
+        (work/"START-HERE.txt").write_text(instructions(data, models=models), encoding="utf-8")
     progress(f"Open {out/'review.html'}")
     return data
 
 
 def assemble(source, out, *, units, review=None, workers=1, title=None, quality="standard",
-             glb=True, progress=print):
+             glb=True, progress=print, delivery="models"):
     """Take only the scan directory, scale and optional review into fitting."""
     _destination(source, out)
     if quality not in PRESETS:
@@ -139,7 +151,7 @@ def assemble(source, out, *, units, review=None, workers=1, title=None, quality=
     decisions = read_decisions(review) if review else None
     result = solve(paths_in(source), units, workers, decisions, progress)
     return publish(result, source, out, title=title, workers=workers, quality=quality,
-                   glb=glb, progress=progress)
+                   glb=glb, progress=progress, delivery=delivery)
 
 
 def _check_placements(source, data):
@@ -187,6 +199,7 @@ def rebuild(source, out, *, placements, workers=1, glb=True, progress=print):
         raise ValueError("there are no assemblies to rebuild in this tray")
     with _staging(out, progress) as work:
         write_models(Path(source), work, data, workers, glb, progress)
+        data["delivery"] = "models"
         dump(work/"placements.json", data)
     progress(f"Rebuilt models in {out/'models'}")
     return data

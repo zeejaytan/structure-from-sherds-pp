@@ -32,6 +32,7 @@ class Decisions:
     tray: str | None = None
     notes: dict[str, str] = field(default_factory=dict)
     checked: set[str] = field(default_factory=set)
+    positions: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

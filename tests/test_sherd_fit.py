@@ -17,7 +17,7 @@ from sherd_fit.engine import Decisions, solve
 from sherd_fit.geometry import Mesh, inverse, move, rigid
 from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
-from sherd_fit.record import read_decisions
+from sherd_fit.record import manifest, read_decisions
 from sherd_fit.sections import plane
 from sherd_fit.validation import validate_partition
 from sherd_fit.workbench import assemble, rebuild
@@ -136,6 +136,24 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(plane(m, 1., 4.), [2000, 1000, -1000, 4000])
         self.assertEqual(plane(m, -3., 4.), [])
         self.assertEqual(plane(m, 0., .5), [])
+
+    def test_review_follows_relative_position(self):
+        self.tray()
+        result = solve(paths_in(self.src))
+        data = manifest(result, "A")
+        c = data["groups"][0]["contacts"][0]
+        result.decisions.checked.add(c["id"])
+        result.decisions.positions[c["id"]] = c["pose_id"]
+        result.decisions.notes[c["id"]] = "Compare both sides"
+        g = result.groups[0]
+        common = rigid(Rotation.from_rotvec([1., .3, 2.]).as_matrix(), np.array([40., 30., 10.]))
+        g.poses = {i: common @ t for i, t in g.poses.items()}
+        self.assertEqual(manifest(result, "B")["review"]["checked"], [c["id"]])
+        g.poses[0][0, 3] += .01
+        revised = manifest(result, "C")
+        self.assertEqual(revised["review"]["checked"], [])
+        self.assertEqual(revised["checks_reset"], 1)
+        self.assertEqual(revised["review"]["notes"], result.decisions.notes)
 
     def test_reviewer_apart_and_aside(self):
         self.tray()

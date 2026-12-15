@@ -36,6 +36,7 @@ def run_job(run, params, workers):
             update("Preparing the scan inventory")
             record = assemble(source, product, units=config["units"], title=config["title"],
                               quality=config["quality"], review=decision,
+                              delivery="preview" if preview else "models",
                               workers=workers, progress=update)
         for name in ("review.html", "preview.png", "placements.json", "inventory.csv",
                      "joins.csv", "review.json"):

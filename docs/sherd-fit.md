@@ -123,8 +123,9 @@ sherd-fit assemble /path/to/scans --units mm --review saved-review.json --out re
 ```
 
 Keep the same files, names and units. The review is tied to their fingerprint.
-Review revised joins again. A check mark records an earlier examination of
-the pair and does not validate an updated placement.
+Check marks follow a pair only while its relative position stays the same.
+A revised placement clears the check. **My review** keeps the notes, even
+when the join has gone. Select an ID there to return to a current join or sherd.
 
 ## Take the result into a 3D viewer
 

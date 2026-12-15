@@ -50,6 +50,7 @@ const details=rows=>`<dl>${rows.map(([term,val])=>`<div><dt>${esc(term)}</dt><dd
 const note=id=>`<label class="note">Review note<textarea data-note="${id}" placeholder="What should be checked?">${esc(Object.hasOwn(review.notes,id)?review.notes[id]:"")}</textarea></label>`;
 const checked=c=>review.checked.includes(c.id);
 const apart=c=>hasPair("apart",piece[c.a].file,piece[c.b].file);
+let resetChecks=tray.checks_reset;
 const attention=c=>c.inspect.length||apart(c)||[c.a,c.b].some(id=>review.aside.includes(piece[id].file));
 const back=label=>`<button data-action="back" class="back">${svg("back")}${label}</button>`;
 function hasPair(key,a,b){
@@ -403,9 +404,13 @@ function summary(){
         const label=key==="aside"?`Set aside ${names.get(v)}`:`${key==="apart"?"Keep apart":"Distinct sherds"} · ${v.map(f=>names.get(f)).join(" and ")}`;
         return `<div class="checkrow"><span class="fill">${esc(label)}</span><button class="textbutton" data-undo="${key}:${i}">${svg("reset")}Undo</button></div>`;
     }));
-    const notes=Object.entries(review.notes).map(([k,v])=>`<div class="checkrow"><span class="fill"><strong>${esc(k)}</strong><br>${esc(v)}</span></div>`);
-    const done=review.checked.map(id=>`<div class="checkrow"><span class="fill">${esc(id)}</span><button class="textbutton" data-uncheck="${esc(id)}">Undo check</button></div>`);
-    const modelList=groups.map(g=>`${g.id} &nbsp; ${g.models.map(f=>esc(f.split("/").pop())).join("  ")}`).join("<br>");
+    const link=id=>{
+        const attr=Object.hasOwn(contacts,id)?"join":Object.hasOwn(piece,id)?"piece":null;
+        return attr?`<button class="textbutton" data-${attr}="${esc(id)}">${esc(id)} ${svg("right")}</button>`:`<strong>${esc(id)}</strong> · Earlier fit`;
+    };
+    const notes=Object.entries(review.notes).map(([k,v])=>`<div class="checkrow"><span class="fill">${link(k)}<br>${esc(v)}</span></div>`);
+    const done=review.checked.map(id=>`<div class="checkrow"><span class="fill">${link(id)}</span><button class="textbutton" data-uncheck="${esc(id)}">Undo check</button></div>`);
+    const modelList=groups.filter(g=>g.models.length).map(g=>`${g.id} &nbsp; ${g.models.map(f=>esc(f.split("/").pop())).join("  ")}`).join("<br>");
     $("review").innerHTML=`<div class="row"><h2 class="hero">My review</h2>
       ${button("import",svg("upload")+"Open review","secondary")}</div>
       <div class="review-body">
@@ -413,6 +418,7 @@ function summary(){
         <h3>For the next fit</h3>${corrections.join("")||'<p class="subtle">No pieces set aside or kept apart.</p>'}
         ${notes.length?`<h3 style="margin-top:21px">Notes</h3>${notes.join("")}`:""}
         <h3 style="margin-top:21px">Checked joins · ${done.length}</h3>
+        ${resetChecks?`<p class="subtle">${units(resetChecks,"check")} cleared. Recheck joins whose placement changed or could not be verified.</p>`:""}
         ${done.join("")||'<p class="subtle">Open a join and mark it checked to record your inspection.</p>'}
       </div>
       <div class="panel">
@@ -420,9 +426,11 @@ function summary(){
         <p>Save the JSON file before closing. Open it here to resume reviewing this tray.</p>
         <div class="buttons">${button("save",svg("download")+"Save review","primary")}</div>
         <h3>Apply corrections</h3>
+        ${tray.delivery==="example"?'<p>This example uses anonymous scans. You can practise reviewing and save your decisions. Its trial models were checked and discarded.</p>':`
         <p>The current models stay unchanged. Run the same input with the saved file and a new output folder.</p>
         <code>sherd-fit assemble SCANS --units ${esc(tray.input_units)} --review review-${tray.tray.slice(0,8)}.json --out revised</code>
-        <p class="subtle">Replace SCANS with your scan folder. On Spartan, use the run instructions beside the report.</p>
+        <p class="subtle">Replace SCANS with your scan folder. On Spartan, use the run instructions beside the report.</p>`}
+        ${tray.delivery==="preview"&&groups.length?'<h3>Preview only</h3><p>Use <strong>Make models</strong> in Recent trays to create the full 3D files on Spartan.</p>':""}
         ${modelList?`<h3 style="margin-top:20px">Models on the processing machine</h3><p class="subtle">The models folder holds each assembly. Each sherd is a separate object. OBJ coordinates are in millimetres. GLB uses metres.</p><code>${modelList}</code>`:""}
         <p class="subtle">Tray ${tray.tray.slice(0,12)} · Sherd Fit ${tray.version}</p>
       </div></div>`;
@@ -430,6 +438,7 @@ function summary(){
 
 
 function save(){
+    review.positions=Object.fromEntries(review.checked.map(id=>[id,contacts[id].pose_id]));
     const url=URL.createObjectURL(new Blob([JSON.stringify(review,null,2)+"\n"],{type:"application/json"}));
     const a=document.createElement("a");
     a.href=url;a.download=`review-${tray.tray.slice(0,8)}.json`;
@@ -453,7 +462,11 @@ $("import").onchange=async e=>{
         const imported=JSON.parse(await f.text());
         if(!validReview(imported))throw new Error("This review does not match this tray and its units.");
         if(dirty&&!window.confirm("Replace the unsaved review in this window?"))return;
-        review=imported;dirty=false;status();summary();toast("Review loaded. Models are unchanged.");
+        const verified=[...new Set(imported.checked)].filter(id=>
+            Object.hasOwn(contacts,id)&&contacts[id].pose_id===imported.positions?.[id]);
+        resetChecks=imported.checked.length-verified.length;
+        review={...imported,checked:verified};dirty=false;status();summary();
+        toast(resetChecks?"Review loaded. Recheck joins with changed or unverified positions.":"Review loaded. Models are unchanged.");
     }catch(error){toast(error instanceof SyntaxError?"Choose a review JSON file.":error.message)}
 };
 function redrawInspector(){
@@ -499,7 +512,7 @@ document.addEventListener("click",e=>{
         changePage(d.page);
     }else if(d.group)pickGroup(d.group);
     else if(d.piece)showPiece(d.piece);
-    else if(d.join)showJoin(d.join);
+    else if(d.join){showJoin(d.join);focusInspector()}
     else if(d.filter){filter=d.filter;inspect()}
     else if(d.angle){angle=d.angle;reset();paint()}
     else if(d.action)action(d.action);

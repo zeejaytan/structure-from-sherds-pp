@@ -1,6 +1,7 @@
 """Portable inventory, rigid poses, contact evidence and review decisions."""
 
 import csv
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from PIL import ImageColor
 
 from . import __version__
 from .engine import Decisions
-from .geometry import move
+from .geometry import inverse, move
 from .render import CLAY, colour
 from .validation import components
 
@@ -19,10 +20,13 @@ def dump(path, data):
                           encoding="utf-8")
 
 
-def decision_record(choices, tray):
+def decision_record(choices, tray, groups):
+    positions = {c["id"]: c["pose_id"] for g in groups for c in g["contacts"]}
+    kept = {k: positions[k] for k in sorted(choices.checked)
+            if k in positions and choices.positions.get(k) == positions[k]}
     return dict(schema="sherd-fit/review-1", tray=tray, aside=sorted(choices.aside),
                 apart=sorted(choices.apart), distinct=sorted(choices.distinct),
-                checked=sorted(choices.checked), notes=choices.notes)
+                checked=list(kept), positions=kept, notes=choices.notes)
 
 
 def read_decisions(path):
@@ -48,8 +52,12 @@ def read_decisions(path):
     notes = data.get("notes", {})
     if not isinstance(notes, dict) or not all(isinstance(v, str) for v in notes.values()):
         raise ValueError("invalid notes in review")
+    positions = data.get("positions", {})
+    if not isinstance(positions, dict) or not all(isinstance(v, str) for v in positions.values()):
+        raise ValueError("invalid checked positions in review")
     return Decisions(aside=strings("aside"), apart=pairs("apart"), distinct=pairs("distinct"),
-                     tray=data["tray"], notes=notes, checked=strings("checked"))
+                     tray=data["tray"], notes=notes, checked=strings("checked"),
+                     positions=positions)
 
 
 def _palette(group):
@@ -97,7 +105,13 @@ def _contact(group, f, ids):
         basis[1:] *= -1
         offsets = -offsets[::-1]
     section = dict(basis=basis.tolist(), width_mm=f.thickness, offsets_mm=offsets.tolist())
+    # Check marks are bound to one physical placement. A new display axis,
+    # group ordering or rigid movement of both scans changes nothing.
+    i, j = (f.i, f.j) if ids[f.i] == a else (f.j, f.i)
+    relative = inverse(group.poses[i]) @ group.poses[j]
+    signature = np.rint(relative[:3]*1.e7).astype("<i8").tobytes()
     return dict(id=a + "-" + b, a=a, b=b, centre_mm=centre.tolist(), section=section,
+                pose_id=sha256(signature).hexdigest(),
                 alternate=alternate, inspect=reasons, evidence=kind,
                 length_mm=round(f.length, 2), signed_gap_mm=round(f.gap, 4),
                 gap_spread_mm=round(f.roughness, 4), wall_step_mm=(
@@ -136,6 +150,7 @@ def manifest(result, title):
         contacts.sort(key=lambda c: (c["alternate"], -len(c["inspect"]), c["id"]))
         groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
                            models=[]))
+    review = decision_record(result.decisions, result.tray_id, groups)
     return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,
                 input_units=result.units, mm_per_unit=result.factor,
                 convention="Column vectors. Multiply input xyz by mm_per_unit before applying "
@@ -143,7 +158,7 @@ def manifest(result, title):
                            "Loose pieces have no pose. No missing surface is filled.",
                 counts=result.counts, seconds={k: round(v, 3) for k, v in result.timings.items()},
                 pieces=list(pieces.values()), groups=groups,
-                review=decision_record(result.decisions, result.tray_id))
+                review=review, checks_reset=len(result.decisions.checked)-len(review["checked"]))
 
 
 def _csv(path, keys, rows):

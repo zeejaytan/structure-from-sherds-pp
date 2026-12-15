@@ -123,7 +123,7 @@ def trial(name, keep, workers, seed=None, quality="standard"):
         title = CASES[name][-1]
         if quality != "none":
             data = publish(result, folder, base/"result", title=title, workers=workers,
-                           quality=quality)
+                           quality=quality, delivery="example")
             for path in (base/"result").iterdir():
                 if path.is_file():
                     (here/path.name).write_bytes(path.read_bytes())

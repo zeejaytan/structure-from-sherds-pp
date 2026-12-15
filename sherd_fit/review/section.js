@@ -3,6 +3,12 @@
 // A change of view never changes a sherd's position or the section coordinates.
 const pairbox=$("pairbox");
 let pairSide=0, pairCut=0, pairZoom=1;
+// Keep the same hues as the sherds. Darken light colours against the paper.
+function sectionColour(id){
+    const rgb=piece[id].colour.slice(1).match(/../g).map(x=>parseInt(x,16));
+    const factor=Math.min(1,103/(rgb[0]*.21+rgb[1]*.72+rgb[2]*.07));
+    return "rgb("+rgb.map(v=>Math.round(v*factor)).join(",")+")";
+}
 function openSection(){
     if(!join||!gallery.pairs[join.id])return;
     pairSide=0;pairZoom=1;
@@ -40,8 +46,8 @@ function displaySection(){
           <div>
             <div class="row pair-row"><h3>Cross-section</h3><div class="pills">${limits}</div></div>
             <div class="chart">
-              <canvas id="section-lines" width="1080" height="640" role="img" aria-label="Cut through ${c.a} in teal and ${c.b} in terracotta, millimetres"></canvas>
-              <div class="legend">${label("#115851",c.a)}${label("#ad4d26",c.b)}<span>mm</span></div>
+              <canvas id="section-lines" width="1080" height="640" role="img" aria-label="Cut through ${c.a} and ${c.b} in matching colours, millimetres"></canvas>
+              <div class="legend">${label(sectionColour(c.a),c.a)}${label(sectionColour(c.b),c.b)}<span>mm</span></div>
             </div>
             <p class="subtle">Check for gaps, crossing outlines and steps between the walls. The cut can include other edges of these sherds.</p>
           </div>
@@ -80,7 +86,7 @@ function drawSection(cut,span){
     p.beginPath();p.rect(58,12,w-70,h-65);p.clip();
     const side=pairSide?-1:1;
     for(let i=0;i<2;i++){
-        p.lineWidth=4.8;p.lineCap="round";p.strokeStyle=i?"#ad4d26":"#115851";
+        p.lineWidth=4.8;p.lineCap="round";p.strokeStyle=sectionColour(i?join.b:join.a);
         const seg=cut.lines[i];
         p.beginPath();
         for(let u=0;u<seg.length;u+=4){

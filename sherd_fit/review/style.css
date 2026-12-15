@@ -75,7 +75,7 @@ nav button:hover{background:transparent}
 .tools button[aria-pressed=true],.angles button[aria-pressed=true]{background:var(--tint);color:var(--dark)}
 #stage{overflow:hidden;position:relative;min-height:0;cursor:grab;touch-action:none;outline-offset:-4px;user-select:none}
 #stage:active{cursor:grabbing}
-canvas{position:absolute;display:block;transform-origin:center;pointer-events:none}
+#stage canvas{position:absolute;display:block;transform-origin:center;pointer-events:none}
 .hoverlabel{position:absolute;color:white;background:#213d36ef;font-size:12px;line-height:1.2;border-radius:6px;padding:6px 9px;pointer-events:none;white-space:nowrap}
 .caliper{font-size:11px;line-height:1.6;color:var(--ink2);font-weight:600;text-align:center}
 #bar{height:6px;border:1.5px solid var(--ink2);border-top:0}
@@ -175,7 +175,7 @@ dialog h2{font:25px Georgia,serif}
 .minibar{position:absolute;bottom:14px;left:18px;height:7px;border:solid #122e27;border-width:0 2px 2px;filter:drop-shadow(0 0 2px #fffe)}
 .minibar span{position:absolute;bottom:4px;font-size:12px;font-weight:650;white-space:nowrap;color:var(--ink);background:#fffdf1e8;padding:1px 4px;border-radius:4px}
 .chart{border:1px solid var(--line);background:white;display:flex;flex-direction:column}
-#section-lines{width:100%;min-height:0;object-fit:contain;flex:1}
+#section-lines{width:100%;min-height:0;object-fit:contain;flex:1;display:block}
 .legend{display:flex;align-items:center;justify-content:center;gap:18px;font-size:12px;color:var(--muted);font-weight:600;height:28px}
 #pairbox .subtle{line-height:1.42;margin:8px 0;font-size:13px;color:var(--muted)}
 .cut-controls,.pair-bottom{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
@@ -185,6 +185,16 @@ dialog h2{font:25px Georgia,serif}
 .pair-bottom{justify-content:space-between;margin-top:13px}
 .pair-bottom .buttons{margin:0}
 .pair-bottom .subtle{flex:1 1 250px}
+@media(min-width:731px) and (max-height:870px){
+ #pairbox{width:min(95vw,max(824px,calc(280dvh - 998px)));padding:14px 20px}
+ .pair-names{margin:6px 0 9px;padding-bottom:8px;gap:3px 16px}
+ .pair-grid{gap:14px}
+ .pair-row{margin-bottom:6px}
+ .cut-controls{margin:4px 0 9px}
+ .pair-bottom{margin-top:8px}
+ .pair-values{padding:7px 11px}
+ #pairbox .subtle{font-size:12px;line-height:1.35;margin:5px 0}
+}
 @media(max-width:730px){
  #pairbox{padding:15px}
  #pair-title{font-size:21px}
