@@ -48,7 +48,7 @@ def components(ids, joins):
 def check(group, indices):
     """Remeasure each accepted pair and search for corroborating seams."""
     poses = group.poses
-    expected = {keyed(f) for f in group.joins}
+    expected = {keyed(f): f for f in group.joins}
     valid, added = [], []
     for i, j in combinations(sorted(poses), 2):
         pose = inverse(poses[i]) @ poses[j]
@@ -61,10 +61,19 @@ def check(group, indices):
             valid.append(f)
         elif f.length >= 6 and f.score >= 1.2:
             added.append(f)
+    # An initially corroborated connection can lose its witness when a
+    # different join fails. It may not survive as a single unsupported link.
+    supported = []
+    for f in valid:
+        if not (f.independent or expected[keyed(f)].independent):
+            other = [g for g in valid if g is not f]
+            if not any(f.i in part and f.j in part for part in components(poses, other)):
+                continue
+        supported.append(f)
     result = []
-    for ids in components(poses, valid):
+    for ids in components(poses, supported):
         if len(ids) > 1:
-            joins = [f for f in valid + added if f.i in ids and f.j in ids]
+            joins = [f for f in supported + added if f.i in ids and f.j in ids]
             result.append(Group({i: poses[i] for i in sorted(ids)}, joins))
     return result
 

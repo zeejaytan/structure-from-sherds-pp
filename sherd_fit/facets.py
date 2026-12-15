@@ -183,12 +183,38 @@ def overlap(a, b, pose):
     return min(_fraction(xy, uv), _fraction(uv, xy))
 
 
+def inspect(left, right, f):
+    """The finite imprint and two-wall continuity must agree at the same pose."""
+    if (f.wall_step > .065 or f.wall_angle > .095 or f.wall_coverage < .75
+            or not left.facets or not right.facets):
+        return
+    for a in left.facets:
+        if a.edge[f.a].mean() < .58:
+            continue
+        for b in right.facets:
+            if b.edge[f.b].mean() < .58:
+                continue
+            size = abs(a.span-b.span)
+            if size > 4 + .12*min(a.span, b.span):
+                continue
+            common = overlap(a, b, f.pose)
+            if common < .78:
+                continue
+            score = (min(f.length, 105.) * common**4 *
+                     min(1., f.wall_coverage/.9) /
+                     (1 + (f.wall_step/.018)**2 + (f.wall_angle/.047)**2
+                      + (size/(2+.022*min(a.span, b.span)))**2))
+            if score > f.face_score:
+                f.face_score = float(score)
+                f.overlap = common
+
+
 def measure(pair, indices):
     from .contact import at_pose
     pose = align(pair, indices)
     if pose is None:
         return None
     f = at_pose(pair.i, pair.j, pose, indices)
-    if f is None or f.clash > 8 or f.coverage < .7:
+    if f is None or f.clash > 8 or f.coverage < .7 or f.face_score <= 0:
         return None
     return f

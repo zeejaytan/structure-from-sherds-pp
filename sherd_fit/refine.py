@@ -29,7 +29,8 @@ def _constraints(indices, fit, left, right):
     t = unit(np.cross(n, w))
     # Allow a little air between the scans. The actual amount lost in the
     # break is unknown. Never scale, trim or fill sherds to close a gap.
-    separation = np.clip(fit.gap, .06, .22)
+    flat = fit.face_score >= 3
+    separation = np.clip(fit.gap, .06, .72 if flat else .22)
     err = y - x
     # Evaluate the two lip continuations at the *current* relative pose.
     from .geometry import inverse
@@ -43,7 +44,8 @@ def _constraints(indices, fit, left, right):
                      _rows(lp, ln)))
     diff = np.concatenate((dot(err, n) - separation, dot(err, t), dot(err, w),
                            dot(ld, ln)))
-    weight = np.repeat([1., .08, .11, .59], [len(x), len(x), len(x), len(lp)])
+    weights = [.24, .028, .02, 3.2] if flat else [1., .08, .11, .59]
+    weight = np.repeat(weights, [len(x), len(x), len(x), len(lp)])
     weight *= np.minimum(1., .26 / np.maximum(abs(diff), .01))
     hess = (mat.T * weight) @ mat
     rhs = (mat.T * weight) @ diff

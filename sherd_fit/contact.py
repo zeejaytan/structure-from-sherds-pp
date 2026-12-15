@@ -65,10 +65,23 @@ class Contact:
     normal_corr: float = 0
     scatter: float | None = None
     centre: np.ndarray | None = None
+    face_score: float = 0.
+    overlap: float = 0.
 
     @property
     def score(self):
-        return max(self.texture_score, self.relief_score, self.wall_score)
+        # Long smooth arcs recur on different pots. They can corroborate
+        # several neighbours, but cannot alone outrank a distinctive break.
+        return max(self.texture_score, self.relief_score, self.face_score*2.2,
+                   min(self.wall_score, 12.))
+
+    @property
+    def independent(self):
+        return bool((self.texture_score >= 5.5 and self.fine_corr > .14)
+                    or (self.relief_score >= 6. and self.agreement > .40
+                        and (self.scatter is None or self.fine_corr > -.20))
+                    or (self.face_score >= 6 and self.overlap >= .90
+                        and self.wall_step <= .019 and self.wall_angle <= .050))
 
 
 def correspond(left, right, pose, distance, limit):
@@ -242,6 +255,8 @@ def at_pose(i, j, pose, indices, detail=True):
         inspect(left, right, fit)
         if detail and fit.coverage >= .62:
             relief.compare(left, right, fit)
+            from .facets import inspect as inspect_outline
+            inspect_outline(left, right, fit)
     return fit
 
 

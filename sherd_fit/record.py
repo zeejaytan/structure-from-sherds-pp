@@ -76,8 +76,9 @@ def _palette(group):
 def _contact(group, f, ids):
     alternate = len(list(components(group.poses, [g for g in group.joins if g is not f]))) == 1
     kind = max((("relief", f.texture_score), ("profile", f.relief_score),
-                ("walls", f.wall_score)), key=lambda x: x[1])[0]
-    one = f.texture_score >= 5.5 or f.relief_score >= 6. or f.wall_score >= 35.
+                ("outline", f.face_score*2.2), ("walls", min(f.wall_score, 12.))),
+               key=lambda x: x[1])[0]
+    one = f.independent
     reasons = []
     if not alternate:
         reasons.append("Only link")
@@ -93,6 +94,7 @@ def _contact(group, f, ids):
                     None if f.wall_coverage == 0 else round(f.wall_step, 4)),
                 coverage=round(f.coverage, 4), core_hits=int(f.clash),
                 shape_agreement=round(f.agreement, 4),
+                outline_overlap=round(f.overlap, 4) if f.overlap else None,
                 relief_agreement=round(f.fine_corr, 4) if f.scatter is not None else None)
 
 
@@ -155,6 +157,6 @@ def save_records(directory, data):
     _csv(directory/"joins.csv",
          ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
           "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
-          "relief_agreement"],
+          "relief_agreement", "outline_overlap"],
          (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
           for g in data["groups"] for c in g["contacts"]))

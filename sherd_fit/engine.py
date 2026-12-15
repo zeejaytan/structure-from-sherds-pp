@@ -14,6 +14,7 @@ import numpy as np
 
 from .assembly import Group, assemble
 from .contact import measure
+from . import facets
 from .intake import Piece, UNITS, prepare
 from .openings import complete
 from .orient import upright
@@ -147,10 +148,14 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     loaded = time.perf_counter()
     progress(f"Comparing break profiles across {len(active)} sherds")
     offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]
+    flat = facets.candidates(indices, active, apart)
     offered = time.perf_counter()
     for i in active:
         _ = indices[i].surface
     fits = _evaluate(offers, indices, workers, progress)
+    if flat:
+        progress("Checking complete outlines of flat breaks")
+        fits.extend(_evaluate(flat, indices, workers, progress, facets.measure))
     compared = time.perf_counter()
     progress("Checking neighbouring sherds and shared openings")
     initial = assemble(indices, fits, apart)
@@ -174,7 +179,8 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
              f"{'group' if len(groups) == 1 else 'groups'}. "
              f"{len(loose)} unplaced")
     finished = time.perf_counter()
-    counts = dict(tray=len(pieces), proposals=len(offers), rechecked=len(seeds), placed=len(used),
+    counts = dict(tray=len(pieces), proposals=len(offers), flat=len(flat),
+                  rechecked=len(seeds), placed=len(used),
                   groups=len(groups), joins=sum(len(g.joins) for g in groups),
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,

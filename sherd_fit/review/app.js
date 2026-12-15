@@ -270,12 +270,12 @@ function inspect(){
     if(join){
         const c=join, excluded=apart(c), marked=checked(c);
         const description=c.alternate?"A second path through the assembly connects these pieces.":"This is the only link between two parts of the assembly.";
-        const reason={relief:"Surface relief",profile:"Break profile",walls:"Wall continuity"}[c.evidence];
+        const reason={relief:"Surface relief",profile:"Break profile",outline:"Face outline",walls:"Wall continuity"}[c.evidence];
         box.innerHTML=`<div class="detail">${back(lastSelection?lastSelection.id:"All joins")}
           <h2>${c.a} &nbsp;·&nbsp; ${c.b}</h2>
           <div>${c.inspect.map(label=>badge(label,true)).join(" ")} ${marked?badge("Checked"):""}</div>
           <p class="subtle" style="margin-top:10px">${description}</p>
-          ${details([["Measured contact",mm(c.length_mm)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
+          ${details([["Estimated contact",mm(c.length_mm)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
           <p class="subtle">A negative separation indicates local overlap. Measurements are estimates from sampled surfaces.</p>
           <div class="buttons">${button("check",svg("check")+(marked?"Checked":"Mark checked"),"secondary",marked)}
           ${button("apart",excluded?"Undo separation":"Keep apart","caution",excluded)}</div>

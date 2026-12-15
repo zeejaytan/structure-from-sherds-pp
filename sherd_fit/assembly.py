@@ -107,8 +107,7 @@ def assemble(indices, fits, apart=()):
         if a is b:
             continue
         witness = evidence[id(f)]
-        if (f.relief_score < 6. and f.texture_score < 5.5 and f.wall_score < 35.
-                and not (witness >= 2. and priority(f) >= 8.)):
+        if not f.independent and not (witness >= 2. and priority(f) >= 8.):
             continue
         # Keep the larger group's frame and map the smaller one into it.
         motion = a.poses[f.i] @ f.pose @ inverse(b.poses[f.j])
