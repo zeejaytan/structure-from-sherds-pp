@@ -97,6 +97,9 @@ def trial(name, keep, workers, seed=None, quality="standard"):
         evidence(result, entries, here/"tray", workers)
         outcome = audit(snapshot, entries, graphs)
         dump(here/"score.json", outcome)
+        if name == "full100":
+            from hpc.analysis.tray_sections import inspect_references
+            inspect_references(snapshot, entries, here)
         status = dict(name=name, seed=CASES[name][1] if seed is None else seed,
                       counts=result.counts, totals=outcome["totals"],
                       seconds_including_audit=round(time.monotonic()-start, 2))
