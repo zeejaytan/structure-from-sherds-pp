@@ -29,6 +29,11 @@ class Index:
     def lips(self):
         return lips.estimate(self)
 
+    @cached_property
+    def facets(self):
+        from .facets import extract
+        return extract(self)
+
 
 @dataclass
 class Contact:
