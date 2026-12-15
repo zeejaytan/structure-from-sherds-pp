@@ -85,7 +85,7 @@ def _paint(v, faces, size, depth, light, label, part):
 
 
 def render(scene, size, azimuth=20., elevation=22., background="#f5f3ed",
-           scale=None, focus=None, samples=2):
+           scale=None, focus=None, samples=2, capture=None):
     """Scene contains (Mesh, local-to-world matrix, colour) entries.
     scale is in output pixels per mm. Returns the image and actual scale.
     """
@@ -107,6 +107,11 @@ def render(scene, size, azimuth=20., elevation=22., background="#f5f3ed",
         _paint(coords, f, (width, height), depth, light, label, i)
     depth = depth.reshape(height, width)
     label = label.reshape(height, width)
+    if capture is not None:
+        centre = samples//2
+        capture["labels"] = label[centre::samples, centre::samples].copy()
+        capture["projection"] = np.column_stack((
+            camera_frame[:2] * scale, np.asarray(size)/2 - origin[:2] * scale))
     light = light.reshape(height, width)
     mask = label > 0
     # A narrow seam and ambient shading make actual breaks legible. Do not

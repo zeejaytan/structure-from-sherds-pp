@@ -1,4 +1,4 @@
-"""Lossless triangle membership and per-shard model export.
+"""Lossless triangle membership and per-sherd model export.
 
 OBJ uses the millimetre display frame. GLB uses metres and the right-handed
 Y-up glTF convention. Colours show scan identity, not recorded pigmentation.
