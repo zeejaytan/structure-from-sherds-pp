@@ -21,7 +21,7 @@ from .render import render
 BACKGROUND = "#f6f5f0"
 PRESETS = {
     "quick": (8, (624, 520), 1),
-    "standard": (16, (912, 760), 1),
+    "standard": (16, (912, 760), 2),
     "fine": (24, (1200, 1000), 2),
 }
 
@@ -49,6 +49,24 @@ def _thumbnail(task):
     image, _ = render([(m, rigid(rotation, -rotation @ c), piece["colour"])],
                       (216, 162), 5, 72, background=BACKGROUND, samples=1)
     return piece["id"], _encode(image)
+
+
+def _visibility(group, labels, projection, scale):
+    # Prefer a view that sees both pieces close to the measured seam, not
+    # simply the largest silhouette. A pixel map contains only visible clay.
+    ids = {name: k for k, name in enumerate(group["members"], 1)}
+    size = np.bincount(labels.ravel(), minlength=len(ids)+1)
+    height, width = labels.shape
+    region = int(np.clip(scale*8, 14, 90))
+    visibility = {}
+    for c in group["contacts"]:
+        x, y = np.rint(projection @ np.r_[c["centre_mm"], 1.]).astype(int)
+        local = labels[max(y-region, 0):min(y+region, height),
+                       max(x-region, 0):min(x+region, width)]
+        q = np.bincount(local.ravel(), minlength=len(ids)+1)
+        a, b = ids[c["a"]], ids[c["b"]]
+        visibility[c["id"]] = float(min(q[a], q[b]) + .0005*min(size[a], size[b]))
+    return {name: int(size[k]) for name, k in ids.items()}, visibility
 
 
 def _frames(task):
@@ -83,7 +101,7 @@ def _frames(task):
                                    .astype(np.uint8))
         frame = dict(picture=_encode(pic), mask=_encode(mask, True),
                      projection=info["projection"].round(7).tolist(), scale=float(scale))
-        results.append((group["id"], k, frame))
+        results.append((group["id"], k, frame, _visibility(group, index, info["projection"], scale)))
     return results
 
 
@@ -92,6 +110,7 @@ def pictures(source, data, workers, profile="standard", progress=print):
     factor = data["mm_per_unit"]
     by_id = {p["id"]: p for p in data["pieces"]}
     views = {g["id"]: [None]*(ring+2) for g in data["groups"]}
+    visible = {g["id"]: [None]*(ring+2) for g in data["groups"]}
     batches = []
     for group in data["groups"]:
         members = [by_id[k] for k in group["members"]]
@@ -107,14 +126,20 @@ def pictures(source, data, workers, profile="standard", progress=print):
         progress("Rendering the scan inventory")
         thumbs = dict(run(_thumbnail, tasks))
         for ix, batch in enumerate(run(_frames, batches), 1):
-            for group, k, frame in batch:
+            for group, k, frame, scores in batch:
                 views[group][k] = frame
+                visible[group][k] = scores
             if ix % 4 == 0 or ix == len(batches):
                 progress(f"Rendered view sets {ix}/{len(batches)}")
     finally:
         if pool:
             pool.shutdown(cancel_futures=True)
-    return dict(size=size, ring=ring, thumbs=thumbs, views=views)
+    best = {}
+    for group, scores in visible.items():
+        best[group] = {kind: {key: max(range(len(scores)), key=lambda k: scores[k][j][key])
+                              for key in scores[0][j]}
+                       for j, kind in enumerate(("members", "joins"))}
+    return dict(size=size, ring=ring, thumbs=thumbs, views=views, best=best)
 
 
 def page(data, gallery):
