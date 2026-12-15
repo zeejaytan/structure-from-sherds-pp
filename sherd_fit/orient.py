@@ -86,10 +86,16 @@ def upright(group, indices):
                 + .8*np.sum(mask & (radius < .24*spread)))
 
     flip = base(h > hi - .15*(hi-lo)) > base(h < lo + .15*(hi-lo))
-    if hi-lo > 2.*spread:
+    ends = [radius[h < lo + .045*(hi-lo)], radius[h > hi - .045*(hi-lo)]]
+    if hi-lo < 1.6*spread and min(map(len, ends)) > 30:
+        # Sparse feet give less support than a broad flat rim. On a
+        # squat vessel, look for a terminal ring at the widest point.
+        widths = [np.median(end) for end in ends]
+        if max(widths) > .91*spread and max(widths) > 1.18*min(widths):
+            flip = widths[0] > widths[1]
+    elif hi-lo > 2.*spread:
         # A missing foot can leave the lip of a bottle as the only flat
         # surface. Prefer a small terminal ring as its neck in this case.
-        ends = [radius[h < lo + .045*(hi-lo)], radius[h > hi - .045*(hi-lo)]]
         if min(map(len, ends)) > 30:
             widths = [np.percentile(end, 85) for end in ends]
             if min(widths) < .36*spread and max(widths) > .48*spread:

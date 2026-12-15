@@ -36,6 +36,7 @@ CASES = {
     "irregular70": ("class_1_20,class_2_39,class_3_22,class_4_43,class_5_57",
                     239077, None, "Five digitally broken vessels"),
     "unrelated": ("singles", 48216, None, "One piece from each breakage"),
+    "independent": ("singles", 82014, None, "Different pieces from the same breakages"),
 }
 
 
@@ -52,9 +53,12 @@ def _build(folder, name, workers, seed):
         names = list("ABCDEFGHIJ") + ["Juglet"]
         names += [p.name for p in sorted(BARONE.glob("class_*")) if p.is_dir()]
         rng = np.random.default_rng(157983)
+        second = np.random.default_rng(734011)
         for tag in names:
             pieces = load_pot(tag)[0]
             pick = rng.integers(len(pieces))
+            if name == "independent":
+                pick = (pick + second.integers(1, len(pieces))) % len(pieces)
             skip.extend(f"{tag}/{i}" for k, (i, _, _) in enumerate(pieces) if k != pick)
     else:
         names = tags.split(",")

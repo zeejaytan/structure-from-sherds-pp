@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from sherd_fit.geometry import Mesh, inverse
-from sherd_fit.render import colour, font, render
+from sherd_fit.record import manifest
+from sherd_fit.render import font, render
 
 
 BG = "#f5f3ed"
@@ -16,9 +17,9 @@ TEXT = "#453f37"
 
 
 def _before(task):
-    i, piece = task
+    color, piece = task
     m = Mesh.read(piece.path)
-    return render([(m, np.eye(4), colour(i))], (139, 106), samples=1)[0]
+    return render([(m, np.eye(4), color)], (139, 106), samples=1)[0]
 
 
 def _row(task):
@@ -52,8 +53,9 @@ def _row(task):
 def evidence(result, entries, prefix, workers):
     prefix = Path(prefix)
     n = len(result.pieces)
-    order = sorted(range(n), key=lambda i: result.pieces[i].name)
-    colors = {i: colour(k) for k, i in enumerate(order)}
+    ids = {p.name: i for i, p in enumerate(result.pieces)}
+    colors = {ids[p["file"]]: p["colour"] for p in manifest(result, "")["pieces"]}
+    order = list(colors)
     w = 10 if n > 10 else n
     h = (n+w-1)//w
     im = Image.new("RGB", (max(w*150, 720), 108+135*h), BG)
@@ -62,14 +64,21 @@ def evidence(result, entries, prefix, workers):
     d.text((19, 57), "Each input scan shown to fit. Colours repeat on large trays.",
            font=font(16), fill=TEXT)
     with ProcessPoolExecutor(workers) as pool:
-        for k, view in enumerate(pool.map(_before, [(k, result.pieces[i]) for k, i in enumerate(order)])):
+        for k, view in enumerate(pool.map(_before, [(colors[i], result.pieces[i]) for i in order])):
             x, y = k % w * 150, 94 + k//w * 135
             im.paste(view, (x+5, y))
             d.text((x+75, y+110), f"{k+1:03}", font=font(14), fill=TEXT, anchor="mt")
         im.save(str(prefix)+"-before.png")
+        if not result.groups:
+            d.rectangle((0, 0, im.width, 90), fill=BG)
+            d.text((18, 14), f"No joins retained    /    {n} loose", font=font(28, True, True), fill=INK)
+            d.text((19, 57), "Every piece remains in the inventory without an assigned pose.",
+                   font=font(16), fill=TEXT)
+            im.save(str(prefix)+"-after-1.png")
+            return
         tasks = [(i, g, result.pieces, entries, colors) for i, g in enumerate(result.groups, 1)]
         rows = list(pool.map(_row, tasks))
-    for page in range(0, max(len(rows), 1), 5):
+    for page in range(0, len(rows), 5):
         selected = rows[page:page+5]
         sheet = Image.new("RGB", (1500, 137+365*len(selected)), BG)
         d = ImageDraw.Draw(sheet)
