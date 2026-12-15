@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sherd-fit"
+description = "Rigid reassembly and offline review of mixed pottery scans"
+dynamic = ["version"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0,<3",
+    "scipy>=1.14,<2",
+    "trimesh>=4.6.4,<5",
+    "Pillow>=10.1,<13",
+]
+
+[project.scripts]
+sherd-fit = "sherd_fit.cli:main"
+
+[tool.setuptools]
+packages = ["sherd_fit"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "sherd_fit.__version__"}
+
+[tool.setuptools.package-data]
+sherd_fit = ["review/*.html", "review/*.css", "review/*.js"]

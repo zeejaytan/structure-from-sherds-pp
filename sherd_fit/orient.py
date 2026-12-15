@@ -85,7 +85,16 @@ def upright(group, indices):
         return (np.sum(mask & horizontal) + 4*np.sum(mask & flat)
                 + .8*np.sum(mask & (radius < .24*spread)))
 
-    if base(h > hi - .15*(hi-lo)) > base(h < lo + .15*(hi-lo)):
+    flip = base(h > hi - .15*(hi-lo)) > base(h < lo + .15*(hi-lo))
+    if hi-lo > 2.*spread:
+        # A missing foot can leave the lip of a bottle as the only flat
+        # surface. Prefer a small terminal ring as its neck in this case.
+        ends = [radius[h < lo + .045*(hi-lo)], radius[h > hi - .045*(hi-lo)]]
+        if min(map(len, ends)) > 30:
+            widths = [np.percentile(end, 85) for end in ends]
+            if min(widths) < .36*spread and max(widths) > .48*spread:
+                flip = widths[0] < widths[1]
+    if flip:
         z = -z
     x = np.linalg.eigh(planar.T @ planar)[1][:, -1]
     y = unit(np.cross(z, x))

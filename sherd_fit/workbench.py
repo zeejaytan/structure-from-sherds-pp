@@ -1,0 +1,184 @@
+"""One folder in, one complete and reproducible review package out."""
+
+from contextlib import contextmanager
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from tempfile import mkdtemp
+import time
+
+import numpy as np
+
+from .engine import solve
+from .gallery import PRESETS, page, pictures
+from .intake import UNITS, digest, paths_in
+from .models import write_models
+from .record import dump, manifest, read_decisions, save_records
+
+
+def _destination(source, out):
+    destination = Path(out).absolute()
+    if os.path.lexists(destination):
+        raise FileExistsError(f"choose a new output folder, already exists: {destination}")
+    if destination.resolve().is_relative_to(Path(source).resolve()):
+        raise ValueError("put the output folder outside the scan directory")
+    return destination
+
+
+@contextmanager
+def _staging(out, progress):
+    """Publish a whole folder or leave a named, inspectable working directory."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    partial = Path(mkdtemp(prefix=f".{out.name}.incomplete-", dir=out.parent))
+    try:
+        yield partial
+        if os.path.lexists(out):
+            raise FileExistsError(f"output already exists: {out}")
+        partial.rename(out)
+    except BaseException:
+        progress(f"Stopped before publication. Unfinished files are in {partial}")
+        raise
+
+
+def _instructions(data):
+    c = data["counts"]
+    text = f"""SHERD FIT    /    {data["title"]}
+
+Open review.html in a recent browser. Everything in that file works offline.
+The proposed groups contain {c["placed"]} of {c["tray"]} scans. {c["loose"]} are unplaced.
+There are {c["groups"]} assemblies. Missing material stays missing.
+A group can be part of a vessel. A connection can be wrong.
+Review the priority joins first, especially a join holding two sections together.
+Colours distinguish neighbouring pieces. They are not the colour of the clay.
+
+IN THIS FOLDER
+inventory.csv lists every scan, its group or status and its identifier.
+joins.csv lists measured contacts in the proposed assemblies.
+placements.json records the original file digests and poses in millimetres.
+review.json contains the decisions already applied in this run.
+"""
+    if c["groups"]:
+        text += """
+On the processing machine, open an assembly in models/ to inspect its full mesh.
+OBJ and its adjacent MTL use millimetres with Z up. GLB, if written, uses metres
+with Y up. Each object is a scan ID from the inventory. The cameras in the
+report are separate from the poses. Every assembly has its own coordinate frame.
+"""
+    else:
+        text += """
+No join survived the checks, so there is no models folder. Look for insufficient
+edges, possible repeats or excluded scans. Check that the scale is correct and
+that the scans include both walls and the break surfaces.
+"""
+    return text + f"""
+CORRECTIONS
+Save review in the browser to download your decisions. Run on the same scans
+and units with --review and a new output folder. Replace SCANS and SAVED.json.
+
+sherd-fit assemble SCANS --units {data["input_units"]} --review SAVED.json --out revised
+
+REBUILD
+Keep placements.json with the unchanged original scans to recreate the models.
+
+sherd-fit rebuild SCANS --placements placements.json --out rebuilt
+
+Use an allocated compute node for processing on Spartan. Exports and reviews
+are proposals for inspection. Do not use them alone to decide a physical join.
+"""
+
+
+def _check_source(source, data):
+    actual = [(p.name, digest(p)) for p in paths_in(source)]
+    expected = [(p["file"], p["sha256"]) for p in data["pieces"]]
+    if actual != expected:
+        raise ValueError("scan contents or filenames differ from the recorded tray")
+    raw = json.dumps([data["input_units"], sorted(actual)], separators=(",", ":"))
+    if sha256(raw.encode()).hexdigest() != data["tray"]:
+        raise ValueError("tray and units do not match the recorded fingerprint")
+
+
+def publish(result, source, out, *, title=None, workers=1, quality="standard", glb=True,
+            progress=print):
+    source = Path(source)
+    out = _destination(source, out)
+    if quality not in PRESETS or workers < 1:
+        raise ValueError("invalid report quality or number of workers")
+    data = manifest(result, (title or "").strip() or source.resolve().name or "Tray")
+    start = time.perf_counter()
+    with _staging(out, progress) as work:
+        write_models(source, work, data, workers, glb, progress)
+        exported = time.perf_counter()
+        gallery = pictures(source, data, workers, quality, progress)
+        _check_source(source, data)
+        finish = time.perf_counter()
+        data["seconds"].update(models=round(exported-start, 3), views=round(finish-exported, 3))
+        data["views"] = quality
+        save_records(work, data)
+        (work/"review.html").write_text(page(data, gallery), encoding="utf-8")
+        (work/"START-HERE.txt").write_text(_instructions(data), encoding="utf-8")
+    progress(f"Open {out/'review.html'}")
+    return data
+
+
+def assemble(source, out, *, units, review=None, workers=1, title=None, quality="standard",
+             glb=True, progress=print):
+    """Take only the scan directory, scale and optional review into fitting."""
+    _destination(source, out)
+    if quality not in PRESETS:
+        raise ValueError("invalid report quality")
+    decisions = read_decisions(review) if review else None
+    result = solve(paths_in(source), units, workers, decisions, progress)
+    return publish(result, source, out, title=title, workers=workers, quality=quality,
+                   glb=glb, progress=progress)
+
+
+def _check_placements(source, data):
+    # Never use arbitrary JSON values as paths, object names, colours or poses.
+    if data["schema"] != "sherd-fit/tray-1" or UNITS[data["input_units"]] != data["mm_per_unit"]:
+        raise ValueError("unrecognised placements or units")
+    _check_source(source, data)
+    groups = {}
+    for k, group in enumerate(data["groups"], 1):
+        name = f"A{k:02}"
+        if group["id"] != name:
+            raise ValueError("invalid assembly ID")
+        groups[name] = []
+    for k, p in enumerate(data["pieces"], 1):
+        if p["id"] != f"S{k:03}" or not re.fullmatch(r"#[0-9a-fA-F]{6}", p["colour"]):
+            raise ValueError("invalid scan identifier or colour")
+        if p["group"] is None:
+            if p["pose"] is not None:
+                raise ValueError("an unplaced sherd must not have a pose")
+            continue
+        groups[p["group"]].append(p["id"])
+        t = np.asarray(p["pose"], dtype=float)
+        if (t.shape != (4, 4) or not np.all(np.isfinite(t))
+                or not np.allclose(t[3], [0, 0, 0, 1], rtol=0, atol=1.e-8)
+                or not np.allclose(t[:3, :3].T @ t[:3, :3], np.eye(3), rtol=0, atol=1.e-7)
+                or np.linalg.det(t[:3, :3]) < 0):
+            raise ValueError(f"pose is not a rigid movement for {p['id']}")
+        p["pose"] = t.tolist()
+    for g in data["groups"]:
+        if groups[g["id"]] != g["members"] or len(g["members"]) < 2:
+            raise ValueError("assembly membership does not match the inventory")
+
+
+def rebuild(source, out, *, placements, workers=1, glb=True, progress=print):
+    """Recreate full geometry from recorded placements, without a new solve."""
+    out = _destination(source, out)
+    if workers < 1:
+        raise ValueError("use at least one worker")
+    data = json.loads(Path(placements).read_text(encoding="utf-8-sig"))
+    try:
+        _check_placements(source, data)
+    except (KeyError, IndexError, TypeError, OverflowError) as exc:
+        raise ValueError("invalid placements.json") from exc
+    if not data["groups"]:
+        raise ValueError("there are no assemblies to rebuild in this tray")
+    with _staging(out, progress) as work:
+        write_models(Path(source), work, data, workers, glb, progress)
+        dump(work/"placements.json", data)
+    progress(f"Rebuilt models in {out/'models'}")
+    return data

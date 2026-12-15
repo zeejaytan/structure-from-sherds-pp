@@ -96,3 +96,5 @@ graphify-out/
 
 # macOS folder metadata
 .DS_Store
+*.egg-info/
+dist/

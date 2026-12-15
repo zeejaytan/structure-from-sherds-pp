@@ -1,5 +1,22 @@
 # The SfS++ chain, end to end — OBJ to reassembly
 
+## Mixed trays, December 2026
+
+For a directory of individual scaled meshes, [Sherd Fit](sherd-fit.md) is
+a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
+It reads triangle faces, samples each piece independently, locates both wall
+edges and compares break surfaces across the tray. It checks each proposed
+group for incompatible placements, refines rigid poses and measures the final
+contacts. A display axis is chosen only after fitting. No axes, manually
+selected bases, correct answers, or pot count are inputs to this route.
+
+Every placed scan appears in exactly one assembly. Unplaced scans have no
+pose. The exporter checks all referenced vertices and triangle indices after
+reading each OBJ and GLB back. Review the fitted pieces in `review.html`,
+save any exclusions, then use `--review` in a new run. Keep `placements.json`
+and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
+The following sections document the original benchmark path.
+
 One page naming every step from a scanned piece to a seated pot: the tool that performs it, where its
 inputs and outputs live, and the gate that says the step worked. Two repos carry the chain —
 **SfSpp_preprocessing** (OBJ → clouds, surfaces, breaklines, axes) and **this repo** (assembly) — and

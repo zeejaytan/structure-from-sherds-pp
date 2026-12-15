@@ -59,7 +59,7 @@ def evidence(result, entries, prefix, workers):
     im = Image.new("RGB", (max(w*150, 720), 108+135*h), BG)
     d = ImageDraw.Draw(im)
     d.text((18, 14), f"Incoming tray   /   {n} scans", font=font(28, True, True), fill=INK)
-    d.text((19, 57), "Each original scan shown to fit. Colours identify pieces within the tray.",
+    d.text((19, 57), "Each input scan shown to fit. Colours repeat on large trays.",
            font=font(16), fill=TEXT)
     with ProcessPoolExecutor(workers) as pool:
         for k, view in enumerate(pool.map(_before, [(k, result.pieces[i]) for k, i in enumerate(order)])):
@@ -73,7 +73,8 @@ def evidence(result, entries, prefix, workers):
         selected = rows[page:page+5]
         sheet = Image.new("RGB", (1500, 137+365*len(selected)), BG)
         d = ImageDraw.Draw(sheet)
-        d.text((18, 12), f"{n} scans    /    {len(rows)} assemblies    /    {len(result.loose)} loose",
+        count = f"{len(rows)} assemblies" if len(rows) != 1 else "1 assembly"
+        d.text((18, 12), f"{n} scans    /    {count}    /    {len(result.loose)} loose",
                font=font(29, True, True), fill=INK)
         d.text((20, 56), "Reference uses the same pieces and the same largest sherd as anchor. Each view is scaled to fit.",
                font=font(17), fill=TEXT)
