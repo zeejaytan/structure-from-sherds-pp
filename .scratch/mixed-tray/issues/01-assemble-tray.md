@@ -19,11 +19,14 @@
 
 ## Comments
 
-Active 2026-12-15. Core on 01-assemble-tray at 8922de9. Next, anonymous fresh scans through the engine, export verification, inspection, score and close. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
+Active 2026-12-15. Installed fitter and offline review at 1503a52. Next, large single-vessel stress tests, review corrections, formal reruns and delivery. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
 
 - 36896307, 20261215-0112_2846db5_s5-edges, COMPLETED|0:0. Extraction probe at reference positions, no assembly claim.
 - 36896386, 20261215-0114_2846db5_s5-develop, COMPLETED|0:0. CPU development holder. Candidate generation, contact, validation and render tests on 79 pieces. One 9-sherd Juglet group after the opening test, including the difficult third piece. Development evidence only. Two synthetic forms included, one fragmented. D, E, F, G and I kept out.
 - verified: sacct -j 36896307,36896386 and the poll logs -> COMPLETED|0:0 both. Verified grouping against keep/fill/step.log and inspected keep/juglet-full/keep/juglet-fit.png. No new placement evidence comes from viewing orientation.
-- 36919862, 20261215-1048_8922de9_s5-fit-check, second CPU holder for independent and end-to-end tests.
+- 36919862, 20261215-1048_8922de9_s5-fit-check, TIMEOUT|0:0 at two hours. The last active step .18 finished COMPLETED|0:0 in 75 s. Step .17 was a malformed shell delimiter, rerun as .18. The holder reached its limit while idle.
+- On the first blind D,E,F,G,I tray, 96/99 in their own place within 30°. Inspection found two scans of one piece at D25/D26. See the corpus caveat in SfSpp_preprocessing 44357f76. After adding the repeat check the same tray gives 98/99, one repeat held. This second result is development evidence. Other development mixes include 100/100 from 8 vessels and 39/40 from two with missing pieces.
+- verified: sacct -j 36919862 and keep/wheel-test/step.log -> .18 completed, installed command reached 99 placed + S053 set aside. Selected S053 and S027 in the report, saved the JSON in the browser and used it as the input review. The note survived. Rebuilt models and compared the placement file and OBJs byte for byte. Inspected revised views and the browser at 1280, 820 and 390 pixels.
+- 36957299, 20261215-1718_0b47ccb_s5-fitting, CPU allocation for the independent-grid simulation, tests and development. Poll active.
 
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.

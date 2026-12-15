@@ -1,0 +1,199 @@
+"""Run on a compute node. No dataset, answer files or network access required."""
+
+import csv
+import json
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+import trimesh
+
+from sherd_fit.assembly import Group, permitted
+from sherd_fit.cli import main
+from sherd_fit.engine import Decisions, solve
+from sherd_fit.geometry import Mesh, inverse, move, rigid
+from sherd_fit.intake import UNITS, digest, paths_in
+from sherd_fit.models import _read_obj
+from sherd_fit.record import read_decisions
+from sherd_fit.validation import validate_partition
+from sherd_fit.workbench import assemble, rebuild
+
+
+def silent(message):
+    pass
+
+
+def panel(left, shift=0.):
+    """Independent waves through a 6 mm wall, two opposite sides of one break."""
+    y = np.linspace(-28., 28., 113)
+    sign = -1 if left else 1
+    u, z = np.meshgrid(y, np.linspace(-3., 3., 13))
+    x = (2.8*np.sin(.29*u) + .7*np.cos(.78*u+.3*z) - .2*np.cos(1.89*u+.54*z)
+         + np.sin(.68*z+.34*u) + sign*(.06+shift))
+    near = np.stack((x, u, z), axis=2)
+    far = near.copy()
+    far[:, :, 0] = sign*30
+    coords = np.array([near, far])
+    ix = np.arange(coords.size//3).reshape(coords.shape[:3])
+    faces = []
+    for grid in (ix[0], ix[1], ix[:, 0], ix[:, -1], ix[:, :, 0], ix[:, :, -1]):
+        for a, b in zip(grid, grid[1:]):
+            faces.extend(zip(a[:-1], a[1:], b[:-1]))
+            faces.extend(zip(a[1:], b[1:], b[:-1]))
+    mesh = trimesh.Trimesh(coords.reshape(-1, 3), faces, process=False)
+    mesh.fix_normals()
+    assert mesh.is_volume
+    return mesh
+
+
+class TrayTests(unittest.TestCase):
+    def setUp(self):
+        d = TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        self.src = self.root/"scans with spaces"
+        self.src.mkdir()
+        self.dest = self.root/"fit"
+
+    def tray(self, units="mm"):
+        for i, name in enumerate(("right.obj", "left.obj")):
+            m = panel(bool(i))
+            t = rigid(Rotation.from_rotvec([1.1-i, .4+i, -.2+i]).as_matrix(),
+                      np.array([39, 76, -24])*(1-2*i))
+            m.vertices = move(t, m.vertices)/UNITS[units]
+            m.export(self.src/name, include_normals=False, digits=12)
+
+    def fit(self, **kwargs):
+        return assemble(self.src, self.dest, units="mm", progress=silent, quality="quick", **kwargs)
+
+    def test_round_trip(self):
+        self.tray()
+        before = {f.name: digest(f) for f in paths_in(self.src)}
+        data = self.fit(title="Museum </script> <img src=x onerror=alert(1)>", workers=2)
+        self.assertEqual(data["counts"]["placed"], 2)
+        self.assertEqual(data["groups"][0]["members"], ["S001", "S002"])
+        self.assertLess(data["groups"][0]["max_export_error_mm"], .0002)
+        html = (self.dest/"review.html").read_text(encoding="utf8")
+        self.assertNotIn("<img src=x", html)
+        self.assertNotIn("/*PAYLOAD*/", html)
+        self.assertIn("data:image/", html)
+        self.assertIn("Save review", html)
+        rebuilt = self.root/"new"
+        recipe = self.dest/"placements.json"
+        rebuild(self.src, rebuilt, placements=recipe, progress=silent)
+        self.assertEqual((self.dest/"models/A01.obj").read_bytes(),
+                         (rebuilt/"models/A01.obj").read_bytes())
+        self.assertEqual(before, {f.name: digest(f) for f in paths_in(self.src)})
+        # Independent test of pose convention on all referenced vertices.
+        by_id = dict(_read_obj(rebuilt/"models/A01.obj"))
+        for p in data["pieces"]:
+            mesh = Mesh.read(self.src/p["file"])
+            np.testing.assert_allclose(move(inverse(np.array(p["pose"])), by_id[p["id"]].v),
+                                       mesh.v, atol=2.e-8)
+            np.testing.assert_array_equal(by_id[p["id"]].f, mesh.f)
+        # Reject path traversal, sherd reuse, reflections and edits to scans.
+        for change in ("path", "pose", "reuse"):
+            bad = json.loads(recipe.read_text())
+            if change == "path":
+                bad["groups"][0]["id"] = "../outside"
+            elif change == "pose":
+                bad["pieces"][0]["pose"][0] = [-v for v in bad["pieces"][0]["pose"][0]]
+            else:
+                bad["groups"][0]["members"] = ["S001", "S001"]
+            modified = self.root/"bad.json"
+            modified.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                rebuild(self.src, self.root/change, placements=modified, progress=silent)
+            self.assertFalse((self.root/change).exists())
+        with (self.src/"left.obj").open("a") as s:
+            s.write("\n# changed\n")
+        with self.assertRaises(ValueError):
+            rebuild(self.src, self.root/"new2", placements=recipe, progress=silent)
+
+    def test_reviewer_apart_and_aside(self):
+        self.tray()
+        choices = self.fit()["review"]
+        choices.update(apart=[["right.obj", "left.obj"]], notes={"S001": "check inside"})
+        review = self.root/"decisions.json"
+        review.write_text(json.dumps(choices))
+        revised = solve(paths_in(self.src), decisions=read_decisions(review))
+        self.assertEqual(revised.loose, [0, 1])
+        self.assertEqual(revised.decisions.notes, choices["notes"])
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), "cm", decisions=read_decisions(review))
+        all_aside = solve(paths_in(self.src), decisions=Decisions(aside={"left.obj", "right.obj"}))
+        self.assertEqual(all_aside.counts["placed"], 0)
+        self.assertEqual(all_aside.counts["set_aside"], 2)
+        self.assertFalse(permitted(Group({0: None, 2: None}, []), Group({1: None}, []), [(1, 2)]))
+        with self.assertRaisesRegex(RuntimeError, "separation"):
+            validate_partition([Group({0: None, 1: None}, [])], 2, [(0, 1)])
+
+    def test_duplicate_and_override(self):
+        a, b = self.src/"A.ply", self.src/"B.ply"
+        panel(True).export(a)
+        shutil.copyfile(a, b)
+        scans = paths_in(self.src)
+        r = solve(scans)
+        self.assertEqual(r.counts["repeats"], 1)
+        self.assertTrue(r.repeats[0].identical)
+        self.assertEqual(len(r.loose), 2)
+        r = solve(scans, decisions=Decisions(distinct={(a.name, b.name)}))
+        self.assertEqual(r.counts["repeats"], 0)
+        m = panel(True)
+        m.apply_transform(rigid(Rotation.from_rotvec([-1.1, .6, 2.4]).as_matrix(),
+                                np.array([-64., 37., 98.])))
+        m.export(b)
+        self.assertEqual(solve(scans).counts["repeats"], 1)
+
+    def test_unit_scale_and_order(self):
+        self.tray("in")
+        scans = paths_in(self.src)
+        first = solve(scans, "in")
+        second = solve(reversed(scans), "in", workers=2)
+        self.assertEqual(first.counts["placed"], 2)
+        self.assertEqual(first.tray_id, second.tray_id)
+        self.assertAlmostEqual(first.pieces[0].thickness, 6., delta=.3)
+        for i, pose in first.groups[0].poses.items():
+            np.testing.assert_allclose(second.groups[0].poses[i], pose, atol=1.e-8)
+
+    def test_open_sheet_and_csv(self):
+        scan = self.src/"=4+4.obj"
+        scan.write_text("v 0 0 0\nv 20 0 0\nv 0 25 0\nf 1 2 3\n")
+        (self.src/"notes.txt").write_text("ignored")
+        (self.src/".hidden.stl").write_text("ignored")
+        result = self.fit()
+        self.assertEqual(result["counts"]["tray"], 1)
+        self.assertEqual(result["pieces"][0]["status"], "insufficient edge")
+        self.assertFalse((self.dest/"models").exists())
+        with (self.dest/"inventory.csv").open(encoding="utf-8-sig") as stream:
+            self.assertEqual(next(csv.DictReader(stream))["file"], "'=4+4.obj")
+        with self.assertRaises(FileExistsError):
+            self.fit()
+        with self.assertRaises(ValueError):
+            assemble(self.src, self.src/"out", units="mm")
+
+    def test_unreadable_and_degenerate(self):
+        with self.assertRaisesRegex(ValueError, "no OBJ"):
+            self.fit()
+        (self.src/"x.obj").write_text("v 0 0 0\nv 10 0 0\nv 20 0 0\nf 1 2 3\n")
+        with self.assertRaisesRegex(ValueError, "no measurable"):
+            self.fit()
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(main(["assemble", str(self.src), "--out", str(self.dest), "--units", "mm"]), 1)
+
+    def test_formats(self):
+        m = panel(False)
+        for unit in UNITS:
+            for ext in (".ply", ".stl", ".obj"):
+                path = self.src/(unit+ext)
+                m.copy().apply_scale(1./UNITS[unit]).export(path)
+                mesh = Mesh.read(path, UNITS[unit])
+                self.assertEqual(len(mesh.f), len(m.faces))
+                np.testing.assert_allclose(np.ptp(mesh.v, axis=0), m.extents, atol=1.e-4)
+
+
+if __name__ == "__main__":
+    unittest.main()
