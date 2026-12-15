@@ -121,6 +121,9 @@ def main(run):
         for i, tag in enumerate(names, 1):
             inspect_pot(tag, out, workers)
             print(f"PROGRESS {i}/{len(names)} {tag}", flush=True)
+    elif params["mode"] == "trial":
+        from hpc.analysis.tray_experiment import batch
+        batch(params, out, workers)
     else:
         raise ValueError("unknown mode")
 

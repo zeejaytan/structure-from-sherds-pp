@@ -3,9 +3,9 @@
 #SBATCH --partition=sapphire
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=48G
-#SBATCH --time=03:00:00
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=28G
+#SBATCH --time=00:45:00
 #SBATCH --job-name=tray
 
 # Run from a pushed commit via new_run.sh. All temporary geometry stays on node.
@@ -23,4 +23,4 @@ finish() {
 trap finish EXIT
 cd "$SRC"
 export PYTHONPATH="$SRC"
-"$root/TORA/envs/tora/bin/python" -u hpc/analysis/tray_benchmark.py "$RUN_DIR"
+"$root/TORA/envs/tora/bin/python" -u -m hpc.analysis.tray_benchmark "$RUN_DIR"
