@@ -167,6 +167,10 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
         if additional:
             fits.extend(additional)
             safe = [g for parent in assemble(indices, fits, apart) for g in settle(parent, indices)]
+    # Try independently supported openings before adjusting the common
+    # separation. Even a fraction of a millimetre can change which walls are
+    # near an unplaced piece. Retest after finding additional short breaks.
+    safe = complete(safe, fits, indices, apart)
     short = loops.search(safe, indices, active, apart, workers)
     worn = []
     if short:
@@ -179,7 +183,7 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
         progress("Checking alignment around the vessel")
         safe = loops.tighten(safe, extra, indices, apart)
         fits.extend(extra)
-    groups = complete(safe, fits, indices, apart)
+    groups = complete(safe, fits, indices, apart) if short else safe
     for g in groups:
         upright(g, indices)
     validate_partition(groups, len(pieces), apart)
