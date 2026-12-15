@@ -83,6 +83,8 @@ class TrayTests(unittest.TestCase):
         self.assertIn("data:image/", html)
         self.assertIn("Save review", html)
         self.assertNotIn("/*SECTION_SCRIPT*/", html)
+        self.assertNotIn("/*SHEET_SCRIPT*/", html)
+        self.assertIn("Bench sheet", html)
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         contact = data["groups"][0]["contacts"][0]
         basis = np.asarray(contact["section"]["basis"])

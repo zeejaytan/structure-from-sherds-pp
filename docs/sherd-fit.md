@@ -117,6 +117,11 @@ connection, installation or account is required for review.
    undo decisions and **Save review** to download them before closing. Reopen
    that JSON in the same report to resume. A changed decision takes effect
    in the geometry only after a new run.
+6. For work with the physical pieces, open **Bench sheet** from the sheet
+   icon above the assembly or from **My review**. Choose one assembly,
+   unplaced scans or the whole tray. Select a filename or a neighbouring
+   ID to return to the view. **Print / Save PDF** includes the current notes
+   and marks. Keep the saved review JSON for further work.
 
 ```sh
 sherd-fit assemble /path/to/scans --units mm --review saved-review.json --out revised --workers 8

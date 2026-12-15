@@ -36,6 +36,7 @@
       <div class="tools">
         <button id="mono" title="Toggle a single material" aria-label="Single material" aria-pressed="false" data-icon="contrast"></button>
         <button id="flip" title="Turn upside down" aria-label="Turn upside down" aria-pressed="false" data-icon="flip"></button>
+        <button data-action="sheet" title="Bench sheet for this assembly" aria-label="Bench sheet" data-icon="sheet"></button>
         <button id="expand" title="Expand view" aria-label="Expand view" aria-pressed="false" data-icon="expand"></button>
       </div>
     </div>
@@ -67,6 +68,7 @@
 </main>
 <main class="listing" id="scans" hidden></main>
 <main class="listing" id="review" hidden></main>
+<main class="listing" id="sheet" hidden></main>
 <dialog id="helpbox">
   <div class="row"><h2>Reading this tray</h2><button class="square" id="dismiss" data-icon="close" aria-label="Close"></button></div>
   <p>The tool proposes groups of touching sherds. Two groups can still belong to one vessel. Missing areas are left open. Colour follows the scan and can repeat.</p>
@@ -96,5 +98,6 @@
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
 <script>/*SECTION_SCRIPT*/</script>
+<script>/*SHEET_SCRIPT*/</script>
 </body>
 </html>

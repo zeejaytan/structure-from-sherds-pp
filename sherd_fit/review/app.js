@@ -22,6 +22,7 @@ let side=0, angle="side", zoom=1, pan=[0,0], flip=false, mono=false, drag=null;
 let fitScale=1, task=0, hitMap=null, activeFrame=null, timer=0, dirty=false;
 const frames = new Map();
 const icons={
+    sheet:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     help:'<circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.75 2.75 0 1 1 4.45 2.15C12.3 12.1 12 12.3 12 14M12 17h.01"/>',
     download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
     upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
@@ -425,6 +426,9 @@ function summary(){
         <h3>Keep your decisions</h3>
         <p>Save the JSON file before closing. Open it here to resume reviewing this tray.</p>
         <div class="buttons">${button("save",svg("download")+"Save review","primary")}</div>
+        <h3>For the bench</h3>
+        <p>Take the views, filenames, neighbouring pieces and notes with you. Print one assembly or the whole tray.</p>
+        <div class="buttons">${button("sheet",svg("sheet")+"Bench sheet")}</div>
         <h3>Apply corrections</h3>
         ${tray.delivery==="example"?'<p>This example uses anonymous scans. You can practise reviewing and save your decisions. Its trial models were checked and discarded.</p>':`
         <p>The current models stay unchanged. Run the same input with the saved file and a new output folder.</p>
@@ -479,6 +483,10 @@ function redrawInspector(){
     status(true);
 }
 function action(name){
+    if(name==="sheet"){
+        const scope=page==="assemblies"?group.id:"all";
+        changePage("sheet");workSheet(scope);return;
+    }
     if(name==="section")return openSection();
     if(name==="help")return $("helpbox").showModal();
     if(name==="save")return save();
