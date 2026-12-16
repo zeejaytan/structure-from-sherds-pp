@@ -60,9 +60,14 @@ def read_review(path):
     positions = data.get("positions", {})
     if not isinstance(positions, dict) or not all(isinstance(v, str) for v in positions.values()):
         raise ValueError("invalid checked positions in review")
+    inventory = data.get("inventory", [])
+    additions = data.get("allow_additions", False)
+    if (not isinstance(inventory, list) or not all(isinstance(n, str) and n for n in inventory)
+            or not isinstance(additions, bool) or (additions and not inventory)):
+        raise ValueError("invalid earlier scan inventory in review")
     choices = Decisions(aside=strings("aside"), apart=pairs("apart"), distinct=pairs("distinct"),
                         tray=data["tray"], notes=notes, checked=strings("checked"),
-                        positions=positions)
+                        positions=positions, inventory=tuple(inventory), allow_additions=additions)
     return choices, data.get("baseline")
 
 
@@ -137,8 +142,7 @@ def _contact(group, f, ids):
 
 
 def manifest(result, title):
-    order = sorted(range(len(result.pieces)), key=lambda i: (result.pieces[i].name.casefold(),
-                                                             result.pieces[i].name))
+    order = result.accessions
     ids = {i: f"S{k:03}" for k, i in enumerate(order, 1)}
     pieces, groups = {}, []
     for i in order:
@@ -165,6 +169,11 @@ def manifest(result, title):
         groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
                            models=[]))
     review = decision_record(result.decisions, result.tray_id, groups)
+    review["inventory"] = [p["file"] for p in pieces.values()]
+    previous = len(result.decisions.inventory)
+    if 0 < previous < len(order):
+        for i in order[previous:]:
+            pieces[i]["added"] = True
     rejected = [dict(a=ids[row["i"]], b=ids[row["j"]], degrees=row["degrees"],
                      offset_mm=row["offset_mm"]) for row in result.separations]
     return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,

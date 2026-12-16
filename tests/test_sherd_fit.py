@@ -270,6 +270,68 @@ class TrayTests(unittest.TestCase):
         # The next comparison must start at this fit, never its predecessor.
         self.assertNotEqual(json.loads((dest/"review.json").read_text())["baseline"], base)
 
+    def test_extend_keeps_numbers_when_the_new_file_sorts_first(self):
+        self.tray()
+        # First delivery is just the right half. The next file sorts before it.
+        old = self.root/"earlier"
+        old.mkdir()
+        shutil.copyfile(self.src/"right.obj", old/"right.obj")
+        assemble(old, self.dest, units="mm", progress=silent, quality="quick")
+        earlier = json.loads((self.dest/"review.json").read_text())
+        self.assertEqual(earlier["inventory"], ["right.obj"])
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(self.dest/"review.json"))
+        earlier.update(allow_additions=True, notes={"S001": "Rim sample"})
+        review = self.root/"extend.json"
+        review.write_text(json.dumps(earlier))
+        current = self.root/"current"
+        data = assemble(self.src, current, units="mm", review=review, quality="quick", progress=silent)
+        self.assertEqual([(p["id"], p["file"], bool(p.get("added"))) for p in data["pieces"]],
+                         [("S001", "right.obj", False), ("S002", "left.obj", True)])
+        self.assertEqual(data["counts"]["placed"], 2)
+        self.assertEqual(data["review"]["notes"], {"S001": "Rim sample"})
+        self.assertNotEqual(data["tray"], solve(paths_in(self.src)).tray_id)
+        html = (current/"review.html").read_text(encoding="utf8")
+        payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
+        pair, = payload["gallery"]["comparison"]["changed"]
+        self.assertEqual(pair["after_only"], ["S001", "S002"])
+        # The option only applies to one handover. Renumbering must not
+        # reattach a note or a check mark to an unrelated scan.
+        strict = json.loads((current/"review.json").read_text())
+        self.assertFalse(strict.get("allow_additions"))
+        following = solve(paths_in(self.src), decisions=read_decisions(current/"review.json"))
+        self.assertEqual(following.tray_id, data["tray"])
+        self.assertEqual(manifest(following, "")["pieces"][0]["file"], "right.obj")
+        recovered = self.root/"recovered"
+        rebuild(self.src, recovered, placements=current/"placements.json", progress=silent)
+        for model in (current/"models").iterdir():
+            self.assertEqual(model.read_bytes(), (recovered/"models"/model.name).read_bytes())
+        strict["inventory"].reverse()
+        review.write_text(json.dumps(strict))
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(review))
+
+    def test_extension_refuses_changed_files_units_and_unseen_decisions(self):
+        self.tray()
+        old = self.fit()["review"]
+        extra = self.src/"another.obj"
+        shutil.copyfile(self.src/"right.obj", extra)
+        review = self.root/"extend.json"
+        for change in ({"inventory": []}, {"inventory": ["right.obj"]},
+                       {"inventory": ["right.obj", "right.obj"]},
+                       {"allow_additions": "yes"}, {"notes": {"S003": "unseen"}},
+                       {"aside": ["another.obj"]}):
+            review.write_text(json.dumps({**old, "allow_additions": True, **change}))
+            with self.assertRaises(ValueError):
+                solve(paths_in(self.src), decisions=read_decisions(review))
+        review.write_text(json.dumps(dict(old, allow_additions=True)))
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), units="cm", decisions=read_decisions(review))
+        with (self.src/"right.obj").open("a") as stream:
+            stream.write("\n# changed bytes\n")
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(review))
+
     def test_compare_splits_merges_and_invalid_poses(self):
         a = {"A01": dict.fromkeys("abcd"), "A02": dict.fromkeys("ef"),
              "A03": dict.fromkeys("gh")}

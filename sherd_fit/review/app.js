@@ -9,6 +9,7 @@ const piece = Object.fromEntries(pieces.map(p=>[p.id,p]));
 const names = new Map(pieces.map(p=>[p.file,p.id]));
 const assemblies = Object.fromEntries(groups.map(g=>[g.id,g]));
 const loose = pieces.filter(p=>!p.group);
+const added = pieces.filter(p=>p.added);
 const allJoins = groups.flatMap(g=>g.contacts);
 const contacts = Object.fromEntries(allJoins.map(c=>[c.id,c]));
 const [W,H]=gallery.size;
@@ -327,7 +328,7 @@ function pieceInfo(p){
     const status=p.group?`Assembly ${p.group}`:p.status;
     return `<h2>${swatch(p.id)} ${p.id}</h2><div class="file">${esc(p.file)}</div>
       <div class="cutout"><img src="${gallery.thumbs[p.id]}" alt="Individual scan ${p.id}"></div>
-      ${badge(status,!p.group)}
+      ${badge(status,!p.group)} ${p.added?badge("New scan",false):""}
       ${alternate?`<p class="subtle" style="margin-top:9px">The fit uses ${alternate.id}. ${p.identical?"The files are identical.":`After alignment, 95% of samples in both directions are within ${mm(p.repeat_p95_mm,2)}.`}</p>
       ${pieceRow(alternate.id)}<div class="buttons">${button("distinct",retain?"Undo separate identities":"Use both as distinct sherds","secondary",retain)}</div>`:""}
       ${repeats.length?`<p class="subtle">Possible repeat of ${repeats.map(r=>r.id).join(", ")}. Review under All sherds.</p>`:""}
@@ -384,6 +385,7 @@ function catalogue(){
         <input id="query" type="search" aria-label="Search scans" placeholder="Find a sherd or file…" value="${esc(search)}">
         <select aria-label="Filter sherds" id="category"><option value="all">All scans (${pieces.length})</option>
           <option value="unplaced">Unplaced (${loose.length})</option>
+          ${added.length?`<option value="added">New scans (${added.length})</option>`:""}
           <option value="repeats">Possible repeats</option>
           ${groups.map(g=>`<option value="${g.id}">Assembly ${g.id}</option>`).join("")}
         </select>
@@ -399,6 +401,7 @@ function tiles(){
     const query=search.toLocaleLowerCase().trim();
     const visible=pieces.filter(p=>{
         if(category==="unplaced"&&p.group)return false;
+        if(category==="added"&&!p.added)return false;
         if(category==="repeats"&&!(p.repeat_of||pieces.some(r=>r.repeat_of===p.id)))return false;
         if(category.startsWith("A")&&category!==p.group)return false;
         return [p.id,p.file,p.group,p.status].join(" ").toLocaleLowerCase().includes(query);
@@ -408,7 +411,7 @@ function tiles(){
         return `<button class="tile" data-piece="${p.id}">
             <img src="${gallery.thumbs[p.id]}" alt="" loading="lazy">
             <span class="row"><strong>${swatch(p.id)} ${p.id}</strong>${badge(aside?"Set aside":p.group||p.status,!p.group||aside)}</span>
-            <span class="file" title="${esc(p.file)}">${esc(p.file)}</span></button>`;
+            <span class="file" title="${esc(p.file)}">${p.added?"New · ":""}${esc(p.file)}</span></button>`;
     }).join("")||'<p class="empty">No matching sherds.</p>';
 }
 function summary(){
@@ -428,6 +431,8 @@ function summary(){
       <div class="review-body">
       <div class="panel">
         <h3>For the next fit</h3>${corrections.join("")||'<p class="subtle">No pieces set aside or kept apart.</p>'}
+        ${added.length?`<p>Kept the numbers of ${pieces.length-added.length} earlier scans. ${units(added.length,"new scan")} added from ${added[0].id}.</p>
+          <div class="buttons">${button("added","Show new scans")}</div>`:""}
         ${notes.length?`<h3 style="margin-top:21px">Notes</h3>${notes.join("")}`:""}
         <h3 style="margin-top:21px">Checked joins · ${done.length}</h3>
         ${resetChecks?`<p class="subtle">${units(resetChecks,"check")} cleared. Recheck joins whose placement changed or could not be verified.</p>`:""}
@@ -437,6 +442,9 @@ function summary(){
         <h3>Keep your decisions</h3>
         <p>Save the JSON file before closing. Open it here to resume reviewing this tray.</p>
         <div class="buttons">${button("save",svg("download")+"Save review","primary")}</div>
+        <h3>Adding sherds later?</h3>
+        <p>Keep the current numbers and notes. Use this file with the larger folder and the same units. Include every earlier scan unchanged.</p>
+        <div class="buttons">${button("extend",svg("download")+"Save for a larger tray")}</div>
         <h3>For the bench</h3>
         <p>Take the views, filenames, neighbouring pieces and notes with you. Print one assembly or the whole tray.</p>
         <div class="buttons">${button("sheet",svg("sheet")+"Bench sheet")}</div>
@@ -452,17 +460,18 @@ function summary(){
 }
 
 
-function save(){
+function save(extend=false){
     // Always compare the next fit with this report. Never forward a
     // baseline from an older set of notes opened in this window.
     review.baseline=Object.fromEntries(pieces.map(p=>[p.id,p.group?[p.group,p.pose]:null]));
     review.positions=Object.fromEntries(review.checked.map(id=>[id,contacts[id].pose_id]));
-    const url=URL.createObjectURL(new Blob([JSON.stringify(review,null,2)+"\n"],{type:"application/json"}));
+    const saved={...review,inventory:pieces.map(p=>p.file),allow_additions:extend};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)+"\n"],{type:"application/json"}));
     const a=document.createElement("a");
-    a.href=url;a.download=`review-${tray.tray.slice(0,8)}.json`;
+    a.href=url;a.download=`${extend?"extend":"review"}-${tray.tray.slice(0,8)}.json`;
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
-    dirty=false;status();toast("Review file requested. Keep it with this tray.");
+    dirty=false;status();toast(extend?"Use the downloaded file with the larger tray.":"Review file requested. Keep it with this tray.");
 }
 function validReview(r){
     if(!r||r.schema!=="sherd-fit/review-1"||r.tray!==tray.tray)return false;
@@ -504,6 +513,10 @@ function action(name){
     if(name==="section")return openSection();
     if(name==="help")return $("helpbox").showModal();
     if(name==="save")return save();
+    if(name==="extend")return save(true);
+    if(name==="added"){
+        category="added";selected=join=null;search="";changePage("scans");return;
+    }
     if(name==="import")return $("import").click();
     if(name==="back")return backToList();
     if(name==="loose"){
@@ -552,7 +565,7 @@ document.addEventListener("input",e=>{
 });
 $("help").onclick=()=>action("help");
 $("dismiss").onclick=()=>$("helpbox").close();
-$("save").onclick=save;
+$("save").onclick=()=>save();
 $("turn").oninput=e=>turn(Number(e.target.value));
 $("next").onclick=()=>turn(side+1);
 $("prev").onclick=()=>turn(side-1);
