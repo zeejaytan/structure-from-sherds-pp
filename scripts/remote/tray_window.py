@@ -1,0 +1,574 @@
+"""Windows front door to Sherd Fit. No mesh parsing or network work on the UI thread."""
+
+from datetime import datetime
+import os
+from pathlib import Path
+from queue import Empty, Queue
+from threading import Thread
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+import tray_client as client
+
+
+PAPER, WHITE, INK, MUTED = "#f6f5f0", "#ffffff", "#203b36", "#54665f"
+GREEN, HOVER, WASH = "#175c52", "#0c4b42", "#e3efea"
+CLAY, LINE, WARNING = "#b25736", "#d8ddd6", "#913e23"
+UNITS = {"Millimetres (mm)": "mm", "Centimetres (cm)": "cm", "Metres (m)": "m", "Inches (in)": "in"}
+QUALITY = {"Standard   ·   16 views": "standard", "Fine   ·   24 views": "fine", "Quick   ·   8 views": "quick"}
+FONT = "Segoe UI"
+
+
+def label(parent, text="", size=10, ink=INK, bold=False, face=FONT, **kwargs):
+    return tk.Label(parent, text=text, anchor="w", justify="left", bg=parent["bg"], fg=ink,
+                    bd=0, padx=0, pady=0, font=(face, size, "bold" if bold else "normal"), **kwargs)
+
+
+def frame(parent, bg=None, **kwargs):
+    return tk.Frame(parent, bg=bg or parent["bg"], **kwargs)
+
+
+def button(parent, title, command, *, main=False, small=False):
+    fg = WHITE if main else GREEN
+    bg = GREEN if main else WASH
+    hover = HOVER if main else "#d4e6de"
+    b = tk.Button(parent, text=title, command=command, cursor="hand2", takefocus=True,
+                  font=(FONT, 9 if small else 10, "bold"), bd=0, relief="flat",
+                  highlightthickness=1, highlightcolor=CLAY, highlightbackground=parent["bg"],
+                  fg=fg, activeforeground=fg, disabledforeground="#94a6a0",
+                  bg=bg, activebackground=hover, padx=11, pady=6 if small else 8)
+    b.bind("<Enter>", lambda ev: b.configure(bg=hover) if b["state"] != "disabled" else None)
+    b.bind("<Leave>", lambda ev: b.configure(bg=bg))
+    b.bind("<Return>", lambda ev: b.invoke())
+    return b
+
+
+def entry(parent, var):
+    box = frame(parent, WHITE, highlightthickness=1, highlightbackground="#bac6bf")
+    field = tk.Entry(box, textvariable=var, width=10, bd=0, fg=INK, bg=WHITE,
+                     insertbackground=GREEN, font=(FONT, 11), selectbackground=GREEN)
+    field.pack(fill="x", padx=9, pady=7)
+    field.bind("<FocusIn>", lambda _: box.configure(highlightbackground=GREEN))
+    field.bind("<FocusOut>", lambda _: box.configure(highlightbackground="#bac6bf"))
+    box.field = field
+    return box
+
+
+def choice(parent, title, variable, values):
+    col = frame(parent)
+    col.pack(side="left", expand=True, fill="x", padx=(0, 9))
+    label(col, title, 10, bold=True).pack(anchor="w", pady=(0, 5))
+    box = ttk.Combobox(col, textvariable=variable, values=list(values), state="readonly",
+                       font=(FONT, 10), width=17)
+    box.pack(fill="x")
+    return box
+
+
+def mark(parent):
+    w = tk.Canvas(parent, width=48, height=40, highlightthickness=0, bg=parent["bg"])
+    w.create_polygon(1, 4, 15, 4, 21, 12, 16, 18, 20, 27, 15, 27, 8, 21, 3, 13, fill=CLAY)
+    w.create_polygon(18, 4, 43, 4, 41, 14, 36, 22, 27, 27, 23, 27, 19, 19, 25, 12, fill=CLAY)
+    w.create_polygon(15, 30, 29, 30, 30, 33, 14, 33, fill=CLAY)
+    return w
+
+
+def app_icon(root):
+    icon = tk.PhotoImage(master=root, width=16, height=16)
+    for y, (left, split) in enumerate(((0, 5), (0, 6), (1, 7), (1, 8), (2, 7),
+                                        (2, 6), (3, 6), (4, 7), (5, 7), (6, 8)), 2):
+        icon.put(CLAY, to=(left, y, split, y+1))
+        icon.put(CLAY, to=(split+1, y, 16-left, y+1))
+    icon.put(CLAY, to=(5, 13, 11, 14))
+    root.iconphoto(True, icon, icon.zoom(2))
+
+
+def _open(path):
+    if not path.exists():
+        messagebox.showerror("File missing", f"Could not find {path}. Reconnect to collect it again.")
+        return
+    try:
+        os.startfile(path)
+    except OSError as exc:
+        messagebox.showerror("Cannot open result", str(exc))
+
+
+def _name(table, value):
+    return next((key for key, v in table.items() if v == value), next(iter(table)))
+
+
+class Window:
+    def __init__(self, root):
+        self.root = root
+        root.title("Sherd Fit")
+        app_icon(root)
+        root.configure(bg=PAPER)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        self.busy = False
+        self.events = Queue()
+        self.local = tk.BooleanVar(value=False)
+        self.folder = tk.StringVar()
+        self.title = tk.StringVar()
+        self.units = tk.StringVar(value=next(iter(UNITS)))
+        self.quality = tk.StringVar(value=next(iter(QUALITY)))
+        self.preview = tk.BooleanVar()
+        self.review = None
+        self.active = None
+        self.paths = {False: "", True: ""}
+        self.card = {}
+        self.recent = {}
+        self._styles()
+        self._layout()
+        self._refresh()
+        self._source(False)
+        self.root.after(120, self._poll)
+        self.root.update_idletasks()
+        height = min(root.winfo_reqheight(), root.winfo_screenheight()-95)
+        width = min(max(910, root.winfo_reqwidth()), root.winfo_screenwidth()-30)
+        root.geometry(f"{width}x{height}")
+        root.minsize(min(width, 870), min(height, 580))
+        self.path.field.focus_set()
+
+    def _styles(self):
+        self.root.option_add("*TCombobox*Listbox.font", (FONT, 10))
+        s = ttk.Style()
+        s.theme_use("clam")
+        s.configure("TCombobox", padding=7, arrowsize=14, bordercolor="#bac6bf", arrowcolor=GREEN)
+        s.map("TCombobox", fieldbackground=[("readonly", WHITE)],
+              foreground=[("readonly", INK)], selectbackground=[("readonly", WHITE)],
+              selectforeground=[("readonly", INK)])
+        s.configure("Treeview", rowheight=37, font=(FONT, 10), background=WHITE, foreground=INK,
+                    fieldbackground=WHITE, borderwidth=0, relief="flat")
+        s.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
+        s.map("Treeview", background=[("selected", WASH)], foreground=[("selected", GREEN)])
+        s.configure("Horizontal.TProgressbar", troughcolor=LINE, borderwidth=0,
+                    background=GREEN, lightcolor=GREEN, darkcolor=GREEN, thickness=5)
+
+    def _layout(self):
+        header = frame(self.root, WHITE, padx=26, pady=13)
+        header.pack(fill="x")
+        mark(header).pack(side="left")
+        label(header, "Sherd Fit", 19, INK, True, "Georgia").pack(side="left", padx=(7, 0))
+        button(header, "Guide", self.guide, small=True).pack(side="right")
+        demo = client.ARTIFACTS.parent/"mixed-tray"/"index.html"
+        if demo.is_file():
+            button(header, "Example trays", lambda: _open(demo), small=True).pack(side="right", padx=9)
+        frame(self.root, LINE, height=1).pack(fill="x")
+        status = frame(self.root, PAPER, padx=26, pady=14)
+        status.pack(side="bottom", fill="x")
+        self.status = label(status, "Ready   ·   Processing runs on Spartan. Reviews open offline.", 10, MUTED)
+        self.status.pack(side="left", fill="x", expand=True)
+        self.bar = ttk.Progressbar(status, mode="indeterminate", length=120)
+        body = frame(self.root, padx=24, pady=0)
+        body.pack(fill="both", expand=True, pady=(20, 0))
+        body.grid_columnconfigure(0, weight=6, uniform="panels")
+        body.grid_columnconfigure(1, weight=5, uniform="panels")
+        body.grid_rowconfigure(0, weight=1)
+        left = frame(body, WHITE, padx=23, pady=18)
+        right = frame(body, WHITE, padx=20, pady=18)
+        left.grid(column=0, row=0, sticky="nsew", padx=(0, 9))
+        right.grid(column=1, row=0, sticky="nsew", padx=(9, 0))
+        self._form(left)
+        self._library(right)
+
+    def _form(self, card):
+        top = frame(card)
+        top.pack(fill="x")
+        label(top, "New tray", 17, face="Georgia", bold=True).pack(side="left")
+        button(top, "Reset", self.reset, small=True).pack(side="right")
+        label(card, "Choose a folder with one 3D scan per sherd.", 10, MUTED).pack(anchor="w", pady=(4, 14))
+        row = frame(card)
+        row.pack(fill="x", pady=(0, 10))
+        self.modes = []
+        for key, name in [(False, "On Spartan"), (True, "This computer")]:
+            b = button(row, name, lambda k=key: self._source(k), small=True)
+            b.pack(side="left", fill="x", expand=True, padx=(0, 3))
+            b.unbind("<Enter>")
+            b.unbind("<Leave>")
+            self.modes.append(b)
+        row = frame(card)
+        row.pack(fill="x")
+        self.browse = button(row, "Browse…", self.browse_folder)
+        self.path = entry(row, self.folder)
+        self.path.pack(side="left", fill="x", expand=True)
+        self.hint = label(card, "", 9, MUTED)
+        self.hint.pack(anchor="w", pady=(4, 12))
+        label(card, "Tray name   ·   optional", 10, bold=True).pack(anchor="w")
+        entry(card, self.title).pack(fill="x", pady=(5, 12))
+        row = frame(card)
+        row.pack(fill="x")
+        choice(row, "Scan units", self.units, UNITS)
+        choice(row, "Review detail", self.quality, QUALITY)
+        row = frame(card)
+        row.pack(fill="x", pady=(16, 5))
+        self.review_button = button(row, "Use saved review…", self.choose_review, small=True)
+        self.review_button.pack(side="left")
+        self.review_name = label(row, "Optional", 9, MUTED)
+        self.review_name.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self.remove = button(row, "Clear", lambda: self._review(None), small=True)
+        tk.Checkbutton(card, text="Preview only   ·   keep placements without 3D files",
+                       variable=self.preview, font=(FONT, 9), fg=MUTED, bg=WHITE, activebackground=WHITE,
+                       activeforeground=GREEN, highlightthickness=0, padx=4, pady=6, anchor="w").pack(fill="x")
+        self.launch = button(card, "Assemble tray", self.submit, main=True)
+        self.launch.pack(side="bottom", fill="x", pady=(11, 0))
+
+    def _library(self, card):
+        bar = frame(card)
+        bar.pack(fill="x")
+        label(bar, "Recent trays", 17, face="Georgia", bold=True).pack(side="left")
+        button(bar, "Refresh", self._refresh, small=True).pack(side="right")
+        panel = frame(card, pady=12)
+        panel.pack(fill="both", expand=True)
+        scroll = ttk.Scrollbar(panel, orient="vertical")
+        self.table = ttk.Treeview(panel, show="tree", columns=("state",), height=4, selectmode="browse",
+                                  yscrollcommand=scroll.set)
+        self.table.column("#0", width=175, minwidth=80)
+        self.table.column("state", width=90, minwidth=75, stretch=False, anchor="center")
+        scroll.configure(command=self.table.yview)
+        scroll.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+        self.table.bind("<<TreeviewSelect>>", self._details)
+        self.table.bind("<Double-1>", self.open_selected)
+        self.table.bind("<Return>", self.open_selected)
+        frame(card, LINE, height=1).pack(fill="x")
+        details = frame(card)
+        details.pack(fill="x")
+        self.preview_image = label(details)
+        self.card["title"] = label(details, "", 12, bold=True)
+        self.card["title"].pack(fill="x", pady=(12, 3))
+        self.card["time"] = label(details, "", 9, MUTED)
+        self.card["time"].pack(fill="x")
+        self.card["summary"] = label(details, "", 10, MUTED, wraplength=316, height=3)
+        self.card["summary"].pack(fill="x", pady=(4, 9))
+        self.primary = button(card, "Open review", self.open_selected, main=True)
+        self.primary.pack(fill="x")
+        row = frame(card)
+        row.pack(fill="x", pady=(8, 0))
+        self.revise = button(row, "Revise…", self.revise_selected, small=True)
+        self.revise.pack(side="left", fill="x", expand=True)
+        self.models = button(row, "3D files", self.show_models, small=True)
+        self.models.pack(side="left", fill="x", expand=True, padx=6)
+        self.files = button(row, "Folder", self.show_folder, small=True)
+        self.files.pack(side="left", fill="x", expand=True)
+
+    def _source(self, local):
+        self.paths[self.local.get()] = self.folder.get()
+        self.local.set(local)
+        self.folder.set(self.paths[local])
+        self._review(None)
+        for k, b in enumerate(self.modes):
+            b.configure(bg=GREEN if k == int(local) else WASH, fg=WHITE if k == int(local) else GREEN)
+        if local:
+            self.browse.pack(side="right", padx=(6, 0))
+            self.hint.configure(text="Only OBJ, PLY and STL files will be copied to Spartan.")
+        else:
+            self.browse.pack_forget()
+            self.hint.configure(text="Full folder path starting with /   ·   OBJ, PLY or STL")
+        self.launch.configure(text="Transfer and assemble" if local else "Assemble tray")
+
+    def reset(self):
+        self._source(False)
+        self.paths = {True: "", False: ""}
+        self.title.set("")
+        self.folder.set("")
+        self.units.set(next(iter(UNITS)))
+        self.quality.set(next(iter(QUALITY)))
+        self.preview.set(False)
+        self.path.field.focus_set()
+
+    def browse_folder(self):
+        path = filedialog.askdirectory(title="One scan per sherd", mustexist=True)
+        if path:
+            try:
+                items = client.scan_list(path)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Check the folder", str(exc))
+                return
+            self.folder.set(path)
+            self.path.field.xview_moveto(1.)
+            self.hint.configure(text=f"{len(items)} scans   ·   Copies go to a new folder on Spartan.")
+
+    def _review(self, path):
+        self.review = path
+        if path:
+            self.remove.pack(side="right")
+            self.review_name.configure(text=path.name[:26], fg=GREEN)
+        else:
+            self.remove.pack_forget()
+            self.review_name.configure(text="Optional", fg=MUTED)
+
+    def choose_review(self, tray=None):
+        file = filedialog.askopenfilename(title="Choose the JSON saved from My review",
+                                          filetypes=[("Saved review", "*.json")])
+        if not file:
+            return False
+        try:
+            data = client._document(file, "review-1")
+            if tray is not None and data.get("tray") != tray:
+                raise ValueError("This review belongs to a different tray.")
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Check the saved review", str(exc))
+            return False
+        self._review(Path(file))
+        return True
+
+    def _selected(self):
+        ids = self.table.selection()
+        return self.recent.get(ids[0]) if ids else None
+
+    def _refresh(self, focus=None):
+        current = self.table.selection()
+        self.table.delete(*self.table.get_children())
+        self.recent = {dest.name: (dest, info) for dest, info in client.history()}
+        for key, (dest, record) in self.recent.items():
+            text = record["title"][:40]
+            if record.get("complete"):
+                state = "Models" if record["rebuild"] else f"{record['counts']['tray']} scans"
+            else:
+                state = "Collect" if record["status"] == "COMPLETED|0:0" else "Check job"
+            self.table.insert("", "end", iid=key, text=text, values=(state,))
+        if self.recent:
+            key = focus.name if focus else (current[0] if current else "")
+            if key not in self.recent:
+                key = next(iter(self.recent))
+            self.table.selection_set(key)
+            self.table.see(key)
+        self._details()
+
+    def _details(self, event=None):
+        selected = self._selected()
+        self.preview_image.pack_forget()
+        self.card["summary"].configure(wraplength=316)
+        for b in (self.files, self.primary, self.revise, self.models):
+            b.configure(state="disabled")
+        if not selected:
+            self.card["title"].configure(text="No trays yet")
+            self.card["time"].configure(text="Your reviews will appear here.")
+            self.card["summary"].configure(text="Choose a scan folder to start. Your original files stay unchanged.")
+            return
+        dest, info = selected
+        preview = dest/"preview.png"
+        if preview.is_file():
+            try:
+                self.photo = tk.PhotoImage(file=str(preview))
+                self.preview_image.configure(image=self.photo)
+                self.card["summary"].configure(wraplength=212)
+                self.preview_image.pack(side="right", before=self.card["title"])
+            except tk.TclError:
+                pass
+        self.card["title"].configure(text=info["title"][:37])
+        stamp = datetime.strptime(dest.name[:13], "%Y%m%d-%H%M").strftime("%d %b %Y   %H:%M")
+        self.card["time"].configure(text=f"{stamp}     ·     Job {info['job']}     ·     {info['units']}")
+        self.files.configure(state="normal")
+        if info.get("complete"):
+            n = info["counts"]
+            word = "assembly" if n["groups"] == 1 else "assemblies"
+            note = f"{n['groups']} {word}   ·   {n['placed']} placed   ·   {n['loose']} unplaced"
+            if n["repeats"]:
+                note += f"\nIncludes {n['repeats']} possible repeat scans."
+            elif info.get("preview"):
+                note += "\nPreview   ·   Placements saved"
+            elif info.get("models"):
+                note += "\nOBJ and GLB on Spartan"
+            self.primary.configure(text="Copy model path" if info["rebuild"] else "Open review", state="normal")
+            self.revise.configure(state="normal" if not self.busy else "disabled")
+            if n["groups"]:
+                self.models.configure(text="3D files" if info.get("models") else "Make models",
+                                      state="normal" if not self.busy else "disabled")
+        else:
+            note = "Resume to check this job and collect the results."
+            if "|" in info["status"] and info["status"] != "COMPLETED|0:0":
+                note = f"Spartan reported {info['status']}\nCheck the folder and scale before starting a new job."
+            self.primary.configure(text="Resume job", state="disabled" if self.busy else "normal")
+        self.card["summary"].configure(text=note)
+
+    def open_selected(self, event=None):
+        if not self._selected():
+            return
+        dest, info = self._selected()
+        if not info.get("complete"):
+            if not self.busy:
+                self._start(dest=dest)
+        elif info["rebuild"]:
+            self.copy(info["models"])
+        elif (dest/"review.html").is_file():
+            _open(dest/"review.html")
+        elif not self.busy:
+            self._start(dest=dest)
+
+    def show_folder(self):
+        _open(self._selected()[0])
+
+    def revise_selected(self):
+        _, info = self._selected()
+        if self.choose_review(info["tray"]):
+            review = self.review
+            self.fill(info)
+            self._review(review)
+            self.title.set(info["title"]+" · revised")
+            self.status.configure(text="Review loaded. Start a new fit to apply your decisions.", fg=GREEN)
+
+    def fill(self, info):
+        self._source(False)
+        self.folder.set(info["source"])
+        self.title.set(info["title"])
+        self.units.set(_name(UNITS, info["units"]))
+        self.quality.set(_name(QUALITY, info.get("quality")))
+        self.preview.set(bool(info.get("preview")))
+        self.path.field.xview_moveto(1.)
+
+    def copy(self, text):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        if not self.busy:
+            self.status.configure(text="Spartan path copied.", fg=GREEN)
+
+    def show_models(self):
+        dest, info = self._selected()
+        if not info.get("models"):
+            if messagebox.askokcancel("Create 3D files", "Make OBJ and GLB files on Spartan from these "
+                                      "saved positions? This submits one job without repeating the fit."):
+                self._start(options=dict(source=info["source"], title=info["title"],
+                                         units=info["units"], placements=dest/"placements.json"))
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.configure(bg=WHITE, padx=22, pady=22)
+        dialog.title("3D files")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        label(dialog, "Full-size models on Spartan", 15, bold=True, face="Georgia").pack(anchor="w")
+        label(dialog, "OBJ with MTL in millimetres   ·   GLB in metres", ink=MUTED).pack(anchor="w", pady=8)
+        label(dialog, info["models"], wraplength=490).pack(fill="x", pady=10)
+        button(dialog, "Copy model path", lambda: self.copy(info["models"]), main=True).pack(fill="x")
+        button(dialog, "Make another copy", lambda: self.rebuild(dialog, dest, info), small=True).pack(pady=(10, 0))
+
+    def rebuild(self, dialog, dest, info):
+        dialog.destroy()
+        if messagebox.askokcancel("Recreate on Spartan", "Submit a job to rebuild the original models "
+                                   "in a new folder from the source scans and saved positions?"):
+            self._start(options=dict(source=info["source"], title=info["title"],
+                                     units=info["units"], placements=dest/"placements.json"))
+
+    def submit(self):
+        path = self.folder.get().strip().strip('"')
+        try:
+            if self.local.get():
+                scans = client.scan_list(path)
+                selected = client.selection(scans)
+                size = sum(size for size, _ in selected.values())/1e6
+                if not messagebox.askokcancel("Transfer and assemble",
+                        f"Copy {len(scans)} scans ({size:,.1f} MB) from\n{path}\n\n"
+                        f"to a new input folder in {client.AREA} on Spartan?\n"
+                        "Subfolders and other file types stay here."):
+                    return
+            elif not path.startswith("/"):
+                raise ValueError("Enter a Spartan folder starting with / or choose This computer.")
+            self._start(options=dict(source=path, local=self.local.get(), title=self.title.get(),
+                                     confirmed=selected if self.local.get() else None,
+                                     units=UNITS[self.units.get()], quality=QUALITY[self.quality.get()],
+                                     review=self.review, preview=self.preview.get()))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Check your scans", str(exc))
+
+    def _start(self, *, options=None, dest=None):
+        if self.busy:
+            return
+        self.busy, self.active = True, dest
+        self.launch.configure(state="disabled")
+        self.bar.pack(side="right")
+        self.bar.start(16)
+        self._details()
+        self.status.configure(text="Connecting to Spartan…", fg=GREEN)
+
+        def send(text):
+            self.events.put(("status", text))
+
+        def work():
+            try:
+                path = dest
+                if path is None:
+                    path = client.submit(**options, progress=send)
+                    self.events.put(("submitted", path))
+                result = client.collect(path, progress=send)
+                self.events.put(("finished", (path, result)))
+            except Exception as exc:
+                self.events.put(("error", str(exc)))
+
+        Thread(target=work, daemon=True).start()
+
+    def _poll(self):
+        try:
+            while True:
+                kind, value = self.events.get_nowait()
+                if kind == "status":
+                    self.status.configure(text=value[:100])
+                elif kind == "submitted":
+                    self.active = value
+                    self._refresh(value)
+                else:
+                    self.bar.stop()
+                    self.bar.pack_forget()
+                    self.busy = False
+                    self.launch.configure(state="normal")
+                    self._refresh(self.active)
+                    if kind == "error":
+                        msg = ("Check Recent trays to resume this job." if self.active else
+                               "Check the input folder and the connection to Spartan.")
+                        self.status.configure(text=msg, fg=WARNING)
+                        messagebox.showerror("Could not finish this tray", value)
+                    else:
+                        _, result = value
+                        hint = "Model path ready to copy." if result["rebuild"] else "Open the review in Recent trays."
+                        self.status.configure(text=f"Job {result['job']} finished. {hint}", fg=GREEN)
+                    self.active = None
+        except Empty:
+            pass
+        self.root.after(120, self._poll)
+
+    def guide(self):
+        pop = tk.Toplevel(self.root)
+        pop.title("Working with Sherd Fit")
+        pop.configure(bg=WHITE, padx=28, pady=22)
+        pop.transient(self.root)
+        label(pop, "From scans to proposed joins", 16, bold=True, face="Georgia").pack(anchor="w")
+        for title, note in [
+                ("1    One folder per tray", "Use one scaled triangle mesh per piece, including both sides "
+                 "and the broken faces. Check the units against a known dimension. Hidden files and "
+                 "subfolders are ignored."),
+                ("2    Choose where your scans are", "Paste a Spartan folder or choose This computer to "
+                 "send only the scans in your selected folder. The fit runs on Spartan. Preview only "
+                 "keeps a review and placement record without retaining large models."),
+                ("3    Inspect the proposed joins", "Open a review, select a sherd and check its joins "
+                 "against the actual pieces. Look closely at the priority joins. Colours distinguish "
+                 "neighbours. An assembly may be incomplete or separate from another part of the same pot."),
+                ("4    Keep your work", "Choose Save review before closing the report. To apply your "
+                 "decisions, select its tray here, choose Revise and open the saved JSON. Keep the "
+                 "same source scans, filenames and units. The earlier result stays available.")]:
+            label(pop, title, 11, GREEN, bold=True).pack(anchor="w", pady=(14, 3))
+            label(pop, note, 10, MUTED, wraplength=485).pack(anchor="w")
+        button(pop, "Close", pop.destroy, main=True).pack(fill="x", pady=(19, 0))
+        pop.bind("<Escape>", lambda _: pop.destroy())
+
+    def close(self):
+        if self.busy:
+            if not self.active:
+                messagebox.showinfo("Preparing your tray", "Wait until the job number appears before closing.")
+                return
+            if not messagebox.askokcancel("Leave this job on Spartan",
+                    "The job will continue. Reopen Sherd Fit and choose Resume job to collect your results."):
+                return
+        self.root.destroy()
+
+
+def main():
+    root = tk.Tk()
+    try:
+        Window(root)
+    except Exception as exc:
+        root.withdraw()
+        messagebox.showerror("Sherd Fit could not start", str(exc))
+        raise
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sherd Fit</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>
+    <span>Sherd Fit</span>
+  </div>
+  <nav id="tabs" aria-label="Sections">
+    <button data-page="assemblies">Assemblies</button>
+    <button data-page="scans">All sherds</button>
+    <button data-page="review">My review <span id="change-count"></span></button>
+  </nav>
+  <div class="actions">
+    <button id="help" title="How to use this report" aria-label="Help" class="square" data-icon="help"></button>
+    <button id="save" class="primary"><span data-icon="download"></span>Save review</button>
+  </div>
+</header>
+<div class="traybar"><h1 id="title"></h1><button id="compare" class="secondary" data-page="changes" hidden>Compare fits</button><div class="metrics" id="metrics"></div></div>
+<main id="assemblies" class="workspace">
+  <aside class="rail" aria-label="Select an assembly">
+    <div class="topline"><h2>Assemblies</h2><span class="num" id="assembly-count"></span></div>
+    <div id="groups"></div>
+    <div class="rail-foot" id="loose"></div>
+  </aside>
+  <section class="viewer" id="viewer" aria-label="Interactive assembly">
+    <div class="viewhead">
+      <div><span class="eyebrow" id="which"></span><div id="dimensions"></div></div>
+      <div class="tools">
+        <button id="mono" title="Toggle a single material" aria-label="Single material" aria-pressed="false" data-icon="contrast"></button>
+        <button id="flip" title="Turn upside down" aria-label="Turn upside down" aria-pressed="false" data-icon="flip"></button>
+        <button data-action="sheet" title="Bench sheet for this assembly" aria-label="Bench sheet" data-icon="sheet"></button>
+        <button id="expand" title="Expand view" aria-label="Expand view" aria-pressed="false" data-icon="expand"></button>
+      </div>
+    </div>
+    <div id="stage" tabindex="0" role="region" aria-label="Drag or use arrow keys to turn. Choose a sherd to inspect its joins.">
+      <canvas id="image" width="912" height="760"></canvas>
+      <span class="hoverlabel" id="hover" hidden></span>
+    </div>
+    <div class="viewtail">
+      <div class="caliper" aria-label="Scale"><span id="unit"></span><div id="bar"></div></div>
+      <div class="tools">
+        <button id="out" title="Zoom out" aria-label="Zoom out" data-icon="minus"></button>
+        <button id="fit" title="Reset view" aria-label="Reset view" data-icon="fit"></button>
+        <button id="in" title="Zoom in" aria-label="Zoom in" data-icon="plus"></button>
+      </div>
+    </div>
+    <div class="viewbar">
+      <div class="angles" aria-label="Angle">
+        <button data-angle="side">Side</button><button data-angle="top">Top</button><button data-angle="base">Base</button>
+      </div>
+      <div class="rotation">
+        <button id="prev" title="Turn left" aria-label="Turn left" data-icon="left"></button>
+        <input id="turn" type="range" min="0" max="15" value="0" aria-label="Rotation">
+        <button id="next" title="Turn right" aria-label="Turn right" data-icon="right"></button>
+      </div>
+    </div>
+    <div id="hint" class="hint">Drag to turn · Click a sherd to inspect</div>
+  </section>
+  <aside id="inspector" class="inspector" aria-label="Inspection"></aside>
+</main>
+<main class="listing" id="scans" hidden></main>
+<main class="listing" id="review" hidden></main>
+<main class="listing" id="changes" hidden></main>
+<main class="listing" id="sheet" hidden></main>
+<dialog id="helpbox">
+  <div class="row"><h2>Reading this tray</h2><button class="square" id="dismiss" data-icon="close" aria-label="Close"></button></div>
+  <p>The tool proposes groups of touching sherds. Two groups can still belong to one vessel. Missing areas are left open. Colour follows the scan and can repeat.</p>
+  <h3>Inspect a join</h3>
+  <p>Turn with the arrow keys or drag horizontally. Zoom with the wheel or + and −. Drag to pan when enlarged. Click a piece or choose a join in the list. Escape backs out. The turntable uses fixed views of the actual triangles.</p>
+  <p>Choose <strong>Inspect section</strong> at a join to isolate both pieces. Follow the dashed line across the break. The section shows where the scan surfaces meet this plane. Check both sides and compare several cuts when available.</p>
+  <p>Select two points on the outlines to measure a straight distance in that section. Zoom first for fine gaps. Choose <strong>Add to note</strong> to keep the reading with the join. Precision depends on the original scan and the points you choose.</p>
+  <p><strong>Only link</strong> means removing that connection would separate the assembly. <strong>Check neighbours</strong> means the pair relies on surrounding evidence. These prompts help you review the fit. They do not certify a join.</p>
+  <h3>Make a correction</h3>
+  <p>Choose <strong>Set aside</strong> to leave a piece out, or <strong>Keep apart</strong> if two pieces must stay in separate groups. The preview and models stay as assembled until a new run.</p>
+  <p>Use <strong>Save review</strong> before closing. Open the file again under My review, or use the JSON on the next run. No scans or notes are transmitted.</p>
+  <div class="fineprint" id="version"></div>
+</dialog>
+<dialog id="pairbox" aria-labelledby="pair-title">
+  <div class="row">
+    <div><span class="eyebrow" id="pair-index"></span><h2 id="pair-title"></h2></div>
+    <div class="tools">
+      <button class="square" id="pair-prev" aria-label="Previous join" title="Previous join" data-icon="left"></button>
+      <button class="square" id="pair-next" aria-label="Next join" title="Next join" data-icon="right"></button>
+      <button class="square" id="pair-close" aria-label="Close section" title="Close section" data-icon="close"></button>
+    </div>
+  </div>
+  <div id="pair-body"></div>
+</dialog>
+<input type="file" id="import" accept=".json,application/json" hidden>
+<div role="status" class="toast" id="toast" hidden></div>
+<noscript>Enable JavaScript locally to inspect this tray. The inventory, poses and join table are also available as CSV and JSON files.</noscript>
+<script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>/*SCRIPT*/</script>
+<script>/*SECTION_SCRIPT*/</script>
+<script>/*SHEET_SCRIPT*/</script>
+<script>/*COMPARISON_SCRIPT*/</script>
+</body>
+</html>

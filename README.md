@@ -1,4 +1,25 @@
-# Structure-from-Sherds 
+# Sherd Fit · mixed-tray reassembly
+
+Start with **one scaled 3D mesh per sherd**. Sherd Fit searches for contact
+between breaks, groups the supported joins, writes a separate 3D model per
+assembly and keeps every unplaced scan visible. No pot count or filename
+convention is required. Inspect partial groups and open gaps in `review.html`.
+
+On this Windows workspace, double-click [Sherd Fit.cmd](scripts/remote/Sherd%20Fit.cmd).
+Choose **Example trays** for a first look at the results, or select your
+scan folder and confirm the units. [See what was tested](docs/notes/2026-12-16-mixed-tray.md)
+on real scans, digital breakages and simulated missing pieces.
+
+```sh
+python -m pip install -r requirements-fit.txt .
+sherd-fit assemble SCANS --units mm --out first-fit
+```
+
+Use a compute node for this workspace. [How to run, inspect and correct a tray](docs/sherd-fit.md)
+includes the input requirements, review decisions and how to recover the models.
+The new fitter is independent of the original SfS++ preprocessing and C++ search.
+
+# Structure-from-Sherds
  <p align="center">
  <img src="https://github.com/SeongJong-Yoo/Pottery-Hierarchy-Clear/blob/wo_init/etc/dataset-1.png">
  </p>

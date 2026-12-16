@@ -1,5 +1,44 @@
 # The SfS++ chain, end to end — OBJ to reassembly
 
+## Mixed trays, December 2026
+
+For a directory of individual scaled meshes, [Sherd Fit](sherd-fit.md) is
+a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
+It reads triangle faces, samples each piece independently, locates both wall
+edges and compares break surfaces across the tray. It checks each proposed
+group for incompatible placements, refines rigid poses and measures the final
+contacts. A second search checks shorter exposed breaks, looks for new
+links across drifting sections and fits their separation jointly. Before
+placing solid pieces, check single connections between two groups that
+each contain a closed chain of contacts. If both groups have independently
+supported axes with a large lateral disagreement, keep them apart.
+An axis can veto a join but cannot supply one. If several
+planar breaks already agree, a final search can place an isolated piece
+against two or more neighbours. Its evidence is contact area in mm².
+The display axis is chosen only after fitting. No axes, manually
+selected bases, correct answers, or pot count are inputs to this route.
+
+Every placed scan appears in exactly one assembly. Unplaced scans have no
+pose. The exporter checks all referenced vertices and triangle indices after
+reading each OBJ and GLB back. The close-ups and cross-sections in
+`review.html` use the original triangles in those same final positions.
+Review the fitted pieces there,
+save any exclusions, then use `--review` in a new run. Keep `placements.json`
+and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
+From 0.3, saved reviews include the earlier placements for a paired view.
+After a new fit and model export, **Compare fits** holds the largest
+shared sherd still and renders both groups at one scale. The solver
+receives the decisions alone.
+From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a
+folder, set units and review the results. Its `tray_client.py` submits this
+route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request
+and optional new source scans live under `SfSpp/inputs/sherd-fit/`.
+The small records in `SfSpp/runs/<run>/keep/` return to
+`artifacts/sherd-fit/<run>/`. The client verifies their hashes and inventory
+before opening the report. Full-resolution models stay in
+`SfSpp/runs/<run>/out/fit/models/` unless the operator chose a preview.
+The following sections document the original benchmark path.
+
 One page naming every step from a scanned piece to a seated pot: the tool that performs it, where its
 inputs and outputs live, and the gate that says the step worked. Two repos carry the chain —
 **SfSpp_preprocessing** (OBJ → clouds, surfaces, breaklines, axes) and **this repo** (assembly) — and

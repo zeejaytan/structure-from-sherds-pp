@@ -1,0 +1,213 @@
+"""The assembler takes only scans, their scale and optional review decisions."""
+
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import dataclass, field
+from functools import partial
+from hashlib import sha256
+import json
+from multiprocessing import get_context
+import sys
+import threading
+import time
+
+import numpy as np
+
+from .assembly import Group, assemble, shortlist
+from .bridges import separate
+from .contact import measure
+from . import facets, loops, solid
+from .intake import Piece, UNITS, prepare
+from .openings import complete
+from .orient import upright
+from .proposals import propose
+from .repeats import Repeat, detect
+from .slide import slide, unresolved
+from .validation import settle, validate_partition
+
+
+@dataclass
+class Decisions:
+    aside: set[str] = field(default_factory=set)
+    apart: set[tuple[str, str]] = field(default_factory=set)
+    distinct: set[tuple[str, str]] = field(default_factory=set)
+    tray: str | None = None
+    notes: dict[str, str] = field(default_factory=dict)
+    checked: set[str] = field(default_factory=set)
+    positions: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class Result:
+    pieces: list[Piece]
+    units: str
+    groups: list[Group]
+    loose: list[int]
+    decisions: Decisions
+    counts: dict
+    timings: dict
+    repeats: list[Repeat] = field(default_factory=list)
+    separations: list[dict] = field(default_factory=list)
+
+    @property
+    def factor(self):
+        return UNITS[self.units]
+
+    @property
+    def tray_id(self):
+        return fingerprint(self.pieces, self.units)
+
+
+def fingerprint(pieces, units):
+    # Decisions belong to the same file contents, names and measurement units.
+    files = sorted((p.name, p.digest) for p in pieces)
+    return sha256(json.dumps([units, files], separators=(",", ":")).encode()).hexdigest()
+
+
+def _proposals(indices, active, workers):
+    def search(ids, radii, neighbors):
+        if len(ids) < 2:
+            return []
+        offered = propose([indices[i].edge for i in ids], workers, radii, neighbors)
+        for p in offered:
+            p.i, p.j = ids[p.i], ids[p.j]
+        return offered
+
+    result = search(active, (8., 15.), 12)
+    # The smallest sections rarely get a vote when longer rims compete for
+    # the same neighbours. Revisit short sections within the thin ware.
+    thin = [i for i in active if indices[i].scan.area < 8500
+            and len(indices[i].edge) and np.median(indices[i].edge.width) < 4.2]
+    result.extend(search(thin, (4., 7., 12.), 28))
+    return result
+
+
+def _initialise(indices, function):
+    global _index, _function
+    _index = indices
+    _function = function
+
+
+def _measure(proposal):
+    return _function(proposal, _index)
+
+
+def _evaluate(offers, indices, workers, progress, function=measure):
+    fits = []
+    if not offers:
+        return fits
+    # Linux compute nodes can share the read-only spatial indices via
+    # copy-on-write. On spawn-only hosts and in threaded clients use shared
+    # memory threads instead of replicating the tray in every process.
+    tasks = min(workers, len(offers))
+    parallel = None
+    worker = partial(function, indices=indices)
+    if tasks > 1:
+        if sys.platform.startswith("linux") and threading.active_count() == 1:
+            parallel = ProcessPoolExecutor(tasks, mp_context=get_context("fork"),
+                                           initializer=_initialise, initargs=(indices, function))
+            worker = _measure
+        else:
+            parallel = ThreadPoolExecutor(tasks)
+    try:
+        chunk = 1 if function is slide else 8
+        results = parallel.map(worker, offers, chunksize=chunk) if parallel else map(worker, offers)
+        for i, f in enumerate(results, 1):
+            if f is not None and f.score >= .42:
+                fits.append(f)
+            if i % 1000 == 0 or i == len(offers):
+                progress(f"Checked {i}/{len(offers)} possible joins")
+    finally:
+        if parallel:
+            parallel.shutdown(cancel_futures=True)
+    return fits
+
+
+def _decisions(pieces, choices):
+    ids = {piece.name: i for i, piece in enumerate(pieces)}
+    pairs = choices.apart | choices.distinct
+    missing = (set(choices.aside) | {p for pair in pairs for p in pair}) - ids.keys()
+    if missing:
+        raise ValueError("review mentions missing files: " + ", ".join(sorted(missing)))
+    active = [i for i, p in enumerate(pieces) if p.name not in choices.aside]
+    apart = {tuple(sorted((ids[a], ids[b]))) for a, b in choices.apart}
+    distinct = {tuple(sorted((ids[a], ids[b]))) for a, b in choices.distinct}
+    if any(i == j for i, j in apart | distinct):
+        raise ValueError("a decision must name two different sherds")
+    return active, apart, distinct
+
+
+def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message: None):
+    if units not in UNITS or workers < 1:
+        raise ValueError("choose mm, cm, m or in and at least one worker")
+    start = time.perf_counter()
+    choices = decisions or Decisions()
+    pieces, indices = prepare(list(paths), UNITS[units], workers, progress)
+    if choices.tray is not None and choices.tray != fingerprint(pieces, units):
+        raise ValueError("review belongs to different scans, filenames or units")
+    active, apart, distinct = _decisions(pieces, choices)
+    active, repeats = detect(pieces, indices, active, distinct)
+    if repeats:
+        progress(f"Possible repeat scans held for review: {len(repeats)}")
+    loaded = time.perf_counter()
+    progress(f"Comparing break profiles across {len(active)} sherds")
+    offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]
+    flat = facets.candidates(indices, active, apart)
+    offered = time.perf_counter()
+    for i in active:
+        _ = indices[i].surface
+    fits = _evaluate(offers, indices, workers, progress)
+    if flat:
+        progress("Checking complete outlines of flat breaks")
+        fits.extend(_evaluate(flat, indices, workers, progress, facets.measure))
+    compared = time.perf_counter()
+    progress("Checking neighbouring sherds and shared openings")
+    initial = assemble(indices, fits, apart)
+    safe = [g for parent in initial for g in settle(parent, indices)]
+    seeds = unresolved(safe, indices, fits, apart)
+    if seeds:
+        progress(f"Rechecking {len(seeds)} exposed sections along the breaks")
+        additional = _evaluate(seeds, indices, workers, progress, function=slide)
+        if additional:
+            fits.extend(additional)
+            safe = [g for parent in assemble(indices, fits, apart) for g in settle(parent, indices)]
+    # Try independently supported openings before adjusting the common
+    # separation. Even a fraction of a millimetre can change which walls are
+    # near an unplaced piece. Retest after finding additional short breaks.
+    safe = complete(safe, fits, indices, apart)
+    short = loops.search(safe, indices, active, apart, workers)
+    worn = []
+    if short:
+        progress("Looking for shorter contacts between exposed breaks")
+        extra = _evaluate(short, indices, workers, progress)
+        worn = shortlist(loops.wear_seeds(safe, fits+extra), indices)
+        if worn:
+            progress("Checking whether worn faces still line up along both walls")
+            extra.extend(_evaluate(worn, indices, workers, progress, loops.allow_loss))
+        progress("Checking alignment around the vessel")
+        safe = loops.tighten(safe, extra, indices, apart)
+        fits.extend(extra)
+    groups = complete(safe, fits, indices, apart) if short else safe
+    groups, separations = separate(groups, indices)
+    if separations:
+        progress("Kept sections apart where the vessel walls contradicted a single join")
+    supported = solid.attach(groups, indices, active, apart, workers, progress)
+    if supported or separations:
+        groups.sort(key=lambda g: (-len(g.poses), min(g.poses)))
+    for g in groups:
+        upright(g, indices)
+    validate_partition(groups, len(pieces), apart)
+    used = {i for g in groups for i in g.poses}
+    if not used.issubset(active):
+        raise RuntimeError("a sherd set aside was placed")
+    loose = [i for i in range(len(pieces)) if i not in used]
+    progress(f"Placed {len(used)}/{len(pieces)} sherds in {len(groups)} "
+             f"{'group' if len(groups) == 1 else 'groups'}. "
+             f"{len(loose)} unplaced")
+    finished = time.perf_counter()
+    counts = dict(tray=len(pieces), proposals=len(offers), flat=len(flat),
+                  rechecked=len(seeds), short=len(short), worn=len(worn), placed=len(used),
+                  planar_additions=supported, groups=len(groups), joins=sum(len(g.joins) for g in groups),
+                  loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
+    timings = dict(prepare=loaded-start, propose=offered-loaded,
+                   measure=compared-offered, assemble=finished-compared, solve=finished-start)
+    return Result(pieces, units, groups, loose, choices, counts, timings, repeats, separations)

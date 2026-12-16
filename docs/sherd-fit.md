@@ -1,0 +1,203 @@
+# Sherd Fit
+
+Take a tray of scanned pottery to separate, reviewable groups. The fit uses
+physical surface shape. Decoration, catalogue labels and expected forms have
+no vote. A group can be a single joined pair, part of a pot or an entire
+vessel. A tray may yield no safe joins.
+
+## Before you start
+
+- Use a **single folder** of OBJ, PLY or STL triangle meshes, one sherd per
+  file. Subfolders and hidden files are ignored. Remove mounting putty,
+  turntables, duplicate captures and other foreign surfaces from the input
+  set. Preserve the original scans.
+- Include the inner and outer walls **and the actual broken faces**. Photographs,
+  point clouds, a single skin or a hand-drawn outline do not contain the
+  information this fitter uses. Use consistent face winding. Do not cap or
+  smooth the breaks. Keep the best available surface detail.
+- Confirm one scale across the tray with a known measurement. Use `mm`, `cm`,
+  `m` or `in`. Reorienting the scans is unnecessary. The dimensions and
+  wall estimates in the report are useful checks on scale.
+- Give scans stable filenames that map back to the physical pieces.
+  An inventory number such as S028 belongs to this tray and can change
+  if files are added or renamed.
+
+## Run from the Windows workspace
+
+Double-click [Sherd Fit.cmd](../scripts/remote/Sherd%20Fit.cmd).
+The window uses the existing Windows Python and Tk installation.
+
+For a first look, choose **Example trays** if available. Pick a vessel
+in the preview and choose **Open this assembly**. The examples are local
+review files. Opening one does not submit a job or transfer any scans.
+
+1. Choose **On Spartan** for an existing scan directory or **This computer**
+   to browse a local folder. The latter asks you to check the file count
+   and amount of data before copying the meshes to Spartan.
+2. Check **Scan units**. Name the tray if useful. The level of detail changes
+   the views but leaves the fitted positions alone. Leave **Preview only**
+   unchecked to keep full 3D files.
+3. Choose **Assemble tray**. The job number is saved in **Recent trays**.
+   After submission you can close the window and use **Resume job** later.
+   The client checks the downloaded files against the job's recorded hashes.
+4. Use **Open review** to inspect the fit. **Folder** opens the local report
+   and the tables. **3D files** gives the Spartan model location. After a
+   preview, **Make models** will build them from the saved positions.
+5. To change the fit, save your review in the browser, select that tray in
+   the window and choose **Revise**. Choose the JSON you saved. Check the
+   settings and start a new job. The earlier result stays available.
+
+## Use the Windows command line
+
+With Spartan connected, start from the `structure-from-sherds-pp` checkout.
+For an existing scan folder on Spartan, enter its full path. For a folder
+on this computer, `--local` explicitly transfers just the top-level meshes
+to a new private input folder on Spartan. Other files and subfolders stay
+on the laptop. The command reports the input path and the job number.
+
+```powershell
+python scripts/remote/tray_client.py /path/to/scans --units mm --title "Tray 14"
+python scripts/remote/tray_client.py "D:\Tray 14" --local --units mm --title "Tray 14"
+```
+
+Use the displayed Spartan input path for a revised fit. Add `--review`
+and the path of the saved JSON on the laptop. To recover full-size models
+without fitting, supply `--placements` with the placement record instead.
+For a review without retaining models use `--preview`. The small results
+land in `artifacts/sherd-fit/<run>/`. The model and input paths are in
+`spartan.json`. Reconnect to a job after a network interruption by running
+`python scripts/remote/tray_client.py --resume "artifacts/sherd-fit/<run>"`.
+
+This launcher uses the existing `ssh spartan` profile, Git and the workspace
+PowerShell monitor. It submits the checked-out, pushed revision, using an
+eight-CPU job. When working on a ticket, supply its `--ticket` path. Normal
+operator runs get unique named entries in the Spartan run registry.
+
+## Run on a compute machine
+
+Use Python 3.10 or later. The tested dependencies in `requirements-fit.txt`
+are for Python 3.10. From this repository, install once in a dedicated environment.
+
+```sh
+python -m pip install -r requirements-fit.txt .
+sherd-fit assemble /path/to/scans --units mm --title "Tray 14" --out first-fit --workers 8
+```
+
+The same command works as `python -m sherd_fit assemble ...` from the source
+tree with the dependencies installed. Use a new output folder outside the
+scan folder for every attempt. Increase `--workers` only within your allocation.
+`--quality quick`, `standard` (default) or `fine` changes the number and
+resolution of inspection views. It has no effect on which joins pass.
+`--no-glb` skips the second 3D format. An interrupted export leaves a directory
+marked `.incomplete-`. Only a finished result gets the requested folder name.
+
+## Inspect a result
+
+Open **review.html** in a recent browser. It is self-contained. No internet
+connection, installation or account is required for review.
+
+1. Start with **Assemblies**. Click a coloured sherd to find its file. Turn the
+   view, look from both ends and check the scale bar. Colours repeat and serve
+   only to distinguish neighbours. The upright direction is a display guess.
+   If two well-supported curved walls would be joined by a single contact
+   that gives them incompatible centre lines, the report keeps the two
+   groups separate and names the two sherds. Small sections and irregular
+   shapes often lack enough information for this check.
+2. Inspect **Priority** joins first. Select a row to focus the two sherds.
+   A single link may hold a whole section to the rest. Check the count
+   of sherds that depend on that link. A second route through
+   the neighbours provides additional evidence. Both routes can still be wrong.
+   Choose **Inspect section** to see that pair alone from both sides. Move
+   the dashed line along the join with the cut buttons. The coloured outlines
+   show where the actual scan triangles intersect the chosen plane, in mm.
+   Zoom the plot and choose two points on the outlines to measure their
+   straight-line distance in this slice. Add the reading to the join note
+   before moving to another cut. A reading depends on the points you choose.
+   The arrows step through the assembly's
+   joins. A missing outline may mean the plane has run off the sherd.
+3. Compare the contour, wall thickness, alignment, surface detail and any
+   decoration on the actual scans. The contact length is estimated from
+   samples. For broad broken faces the report gives an estimated area in
+   square millimetres instead. A negative signed separation indicates local overlap. Variation
+   describes uneven separation along the sampled break. The wall step
+   estimates offset between adjacent wall surfaces. None is a probability.
+4. Check **All sherds**, including the unplaced filter. A possible repeat is
+   kept out so that one physical sherd cannot silently fill two positions.
+   Verify the two files before marking them as distinct. A loose piece may
+   lack its neighbour, carry too little detail or have a missed fit.
+5. **Mark checked** and notes record observations. **Keep apart** prevents
+   those two scans sharing any assembly on the next run. **Set aside** retains
+   a scan in the inventory and excludes it from fitting. Use **My review** to
+   undo decisions and **Save review** to download them before closing. Reopen
+   that JSON in the same report to resume. A changed decision takes effect
+   in the geometry only after a new run.
+6. For work with the physical pieces, open **Bench sheet** from the sheet
+   icon above the assembly or from **My review**. Choose one assembly,
+   unplaced scans or the whole tray. Select a filename or a neighbouring
+   ID to return to the view. **Print / Save PDF** includes the current notes
+   and marks. Keep the saved review JSON for further work.
+
+```sh
+sherd-fit assemble /path/to/scans --units mm --review saved-review.json --out revised --workers 8
+```
+
+Keep the same files, names and units. The review is tied to their fingerprint.
+Check marks follow a pair only while its relative position stays the same.
+A revised placement clears the check. **My review** keeps the notes, even
+when the join has gone. Select an ID there to return to a current join or sherd.
+
+## Compare two fits
+
+When you use a review saved in Sherd Fit 0.3 or later, open **Compare fits**
+in the revised report. Each pair of views holds the largest shared sherd
+still at the same magnification. Change the viewing angle to look behind
+the vessel or down through its rim. Orange picks out pieces in the earlier
+group only, green those in the current group only. Select a sherd ID to
+see its current status.
+
+One assembly can split into several. Two assemblies can also join.
+The comparison follows the sherds they share, even if the assembly
+numbers change. Movement is the largest shift of a shared scan vertex
+relative to the fixed sherd. Whole-group turns disappear from this measure.
+The earlier poses are used only to draw this comparison after the solver
+has finished. Older review files still apply decisions without these views.
+
+## Take the result into a 3D viewer
+
+Open a file in `models/` on the processing machine. Each assembly has an
+independent frame. Its individual objects are named by scan ID. Keep OBJ
+beside MTL for colour. OBJ uses millimetres and Z up. GLB uses metres and
+Y up. Original textures are not exported. All original referenced vertices
+and triangles are checked on readback. Where sherds are missing, the holes
+stay open. No geometry is exported for unplaced pieces.
+
+- `inventory.csv` maps IDs to files, measured surface area, approximate wall
+  thickness, status, assembly and file hash.
+- `joins.csv` holds the contact measurements and reasons to inspect.
+- `placements.json` records the exact movements and the file fingerprint.
+  For a point in an original mesh, multiply xyz by `mm_per_unit`, then
+  multiply the homogeneous column vector by its 4 × 4 `pose`. Loose pieces
+  have a null pose.
+- `review.json` captures the decisions supplied when the result was made.
+  New edits in the browser go in a separate downloaded file.
+- `preview.png` shows the first group or a loose sherd in the Windows tray list.
+
+Retain the original scans and placement record to rebuild the models later
+without repeating the search.
+
+```sh
+sherd-fit rebuild /path/to/scans --placements first-fit/placements.json --out recovered
+```
+
+## Limits
+
+Treat a fit as a proposal. A coherent exterior can conceal a wrong join.
+Worn or nearly straight breaks, very thin walls, missing neighbours, scans
+without both sides, repeated captures and similar vessels are especially
+difficult. A method that leaves a gap can also miss a real contact. The tool
+cannot establish that all original clay is present or that it is safe to
+bond physical material.
+
+See the [tray trials and independent fit checks](notes/2026-12-16-mixed-tray.md)
+for the size of the errors, the limits of the reference poses, the examples
+and how to reproduce their models.

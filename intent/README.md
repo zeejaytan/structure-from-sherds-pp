@@ -15,7 +15,7 @@ Prefix **`S`**, permanent. Numbers are never reused. **S6 is next.**
 
 | # | Question | Status | Blocked by |
 |---|---|---|---|
-| [S5](S5-mixed-tray.md) | Can we make separate, reviewable pots from an unsorted tray of 40–100 sherds? | open | none |
+| [S5](S5-mixed-tray.md) | Can we make separate, reviewable pots from an unsorted tray of 40–100 sherds? | resolved · proposed fits | none |
 | [S1](S1-does-it-connect-anything-real.md) | After the unit-conversion fixes, does it find any real joins? | open — the zero result predates the fixes | none |
 | [S2](S2-axial-symmetry-and-our-material.md) | Is the axial-symmetry assumption compatible with Rabati material? | open | none |
 | [S3](S3-does-the-untouched-program-connect-the-juglet.md) | Does the authors' untouched program find any joins on the Juglet? | resolved 2026-10-15 (0/10 honest; render witness pending) | none |
