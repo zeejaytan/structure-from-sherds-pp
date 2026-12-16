@@ -83,7 +83,9 @@ def _palette(group):
 
 
 def _contact(group, f, ids):
-    alternate = len(list(components(group.poses, [g for g in group.joins if g is not f]))) == 1
+    parts = list(components(group.poses, [g for g in group.joins if g is not f]))
+    alternate = len(parts) == 1
+    sizes = None if alternate else sorted(map(len, parts))
     solid = isinstance(f, FaceContact)
     kind = "footprint" if solid else max(
         (("relief", f.texture_score), ("profile", f.relief_score),
@@ -117,6 +119,7 @@ def _contact(group, f, ids):
     return dict(id=a + "-" + b, a=a, b=b, centre_mm=centre.tolist(), section=section,
                 pose_id=sha256(signature).hexdigest(),
                 alternate=alternate, inspect=reasons, evidence=kind,
+                smaller_side=sizes[0] if sizes else None, larger_side=sizes[-1] if sizes else None,
                 length_mm=None if solid else round(f.length, 2),
                 area_mm2=round(f.area, 2) if solid else None, signed_gap_mm=round(f.gap, 4),
                 gap_spread_mm=round(f.roughness, 4), wall_step_mm=(
@@ -153,7 +156,7 @@ def manifest(result, title):
         for i, t in g.poses.items():
             pieces[i].update(status="placed", group=name, pose=t.tolist(), colour=palette[i])
         contacts = [_contact(g, f, ids) for f in g.joins]
-        contacts.sort(key=lambda c: (c["alternate"], -len(c["inspect"]), c["id"]))
+        contacts.sort(key=lambda c: (-(c["smaller_side"] or 0), -len(c["inspect"]), c["id"]))
         groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
                            models=[]))
     review = decision_record(result.decisions, result.tray_id, groups)
@@ -188,6 +191,6 @@ def save_records(directory, data):
     _csv(directory/"joins.csv",
          ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
           "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
-          "relief_agreement", "outline_overlap", "area_mm2"],
+          "relief_agreement", "outline_overlap", "area_mm2", "smaller_side", "larger_side"],
          (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
           for g in data["groups"] for c in g["contacts"]))

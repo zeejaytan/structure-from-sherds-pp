@@ -257,7 +257,7 @@ function at(event){
 
 
 function joinRow(c){
-    const subtitle=apart(c)?"Keep apart on next run":checked(c)?"Checked":c.inspect.length?c.inspect[0]:"Alternate path";
+    const subtitle=apart(c)?"Keep apart on next run":checked(c)?"Checked":c.smaller_side?`Only link · ${c.smaller_side} + ${c.larger_side}`:c.inspect.length?c.inspect[0]:"Alternate path";
     const label=`${c.a} · ${c.b}`;
     return `<button class="join" data-join="${c.id}">
         <span class="swatch">${swatch(c.a)}${swatch(c.b)}</span>
@@ -274,7 +274,8 @@ function inspect(){
     if(!group)return;
     if(join){
         const c=join, excluded=apart(c), marked=checked(c);
-        const description=c.alternate?"A second path through the assembly connects these pieces.":"This is the only link between two parts of the assembly.";
+        const description=c.alternate?"A second path through the assembly connects these pieces.":
+            `Removing this join would split the assembly into ${units(c.smaller_side,"sherd")} and ${units(c.larger_side,"sherd")}.`;
         const reason={relief:"Surface relief",profile:"Break profile",outline:"Face outline",walls:"Wall continuity",footprint:"Multiple face contacts"}[c.evidence];
         box.innerHTML=`<div class="detail">${back(lastSelection?lastSelection.id:"All joins")}
           <h2>${c.a} &nbsp;·&nbsp; ${c.b}</h2>

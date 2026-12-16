@@ -175,7 +175,10 @@ dialog h2{font:25px Georgia,serif}
 .minibar{position:absolute;bottom:14px;left:18px;height:7px;border:solid #122e27;border-width:0 2px 2px;filter:drop-shadow(0 0 2px #fffe)}
 .minibar span{position:absolute;bottom:4px;font-size:12px;font-weight:650;white-space:nowrap;color:var(--ink);background:#fffdf1e8;padding:1px 4px;border-radius:4px}
 .chart{border:1px solid var(--line);background:white;display:flex;flex-direction:column}
-#section-lines{width:100%;min-height:0;object-fit:contain;flex:1;display:block}
+#section-lines{width:100%;min-height:0;object-fit:contain;flex:1;display:block;cursor:crosshair;touch-action:manipulation}
+.reading{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-top:6px;min-height:26px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.reading output{margin-right:auto}
+.reading button{font-size:13px;min-height:26px;padding:3px 0}
 .legend{display:flex;align-items:center;justify-content:center;gap:18px;font-size:12px;color:var(--muted);font-weight:600;height:28px}
 #pairbox .subtle{line-height:1.42;margin:8px 0;font-size:13px;color:var(--muted)}
 .cut-controls,.pair-bottom{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}

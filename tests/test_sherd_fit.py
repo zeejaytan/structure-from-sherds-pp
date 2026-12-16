@@ -13,12 +13,15 @@ import trimesh
 
 from sherd_fit.assembly import Group, permitted
 from sherd_fit.cli import main
+from sherd_fit.contact import Index
 from sherd_fit.engine import Decisions, solve
 from sherd_fit.geometry import Mesh, inverse, move, rigid
 from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
 from sherd_fit.record import manifest, read_decisions
 from sherd_fit.sections import plane
+from sherd_fit import patches, solid
+from sherd_fit.walls import trace
 from sherd_fit.validation import validate_partition
 from sherd_fit.workbench import assemble, rebuild
 
@@ -87,6 +90,8 @@ class TrayTests(unittest.TestCase):
         self.assertIn("Bench sheet", html)
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         contact = data["groups"][0]["contacts"][0]
+        self.assertEqual((contact["smaller_side"], contact["larger_side"]), (1, 1))
+        self.assertIn("Add to note", html)
         basis = np.asarray(contact["section"]["basis"])
         np.testing.assert_allclose(basis @ basis.T, np.eye(3), atol=1.e-9)
         self.assertAlmostEqual(np.linalg.det(basis), 1.)
@@ -130,6 +135,48 @@ class TrayTests(unittest.TestCase):
             s.write("\n# changed\n")
         with self.assertRaises(ValueError):
             rebuild(self.src, self.root/"new2", placements=recipe, progress=silent)
+
+    def test_terminal_contact(self):
+        # A block fits a right-angle corner with two independent supports.
+        # Each face has a 0.58 mm gap. One face alone must fail.
+        def block(size, pos):
+            cube = trimesh.creation.box(size)
+            return Index(trace(Mesh(cube.vertices+pos, cube.faces), seed=128))
+
+        indices = [block([16, 18, 14], [0, 0, 0]),
+                   block([12, 18, 14], [-14.58, 0, 0]),
+                   block([16, 12, 14], [0, -15.58, 0])]
+        self.assertGreaterEqual(len(patches.extract(indices[0])), 6)
+        def inspect(ids):
+            group = Group({i: np.eye(4) for i in ids}, [])
+            space = solid._cloud(group, indices, .47)
+            target = solid._Target(group, [], space, space)
+            return solid._inspect(0, np.eye(4), target, indices)
+        self.assertIsNone(inspect([1]))
+        result = inspect([1, 2])
+        self.assertIsNotNone(result)
+        score, group, pose, links = result
+        self.assertEqual({f.i for f in links}, {1, 2})
+        for f in links:
+            self.assertTrue(f.verified)
+            self.assertAlmostEqual(f.gap, .58, places=5)
+            self.assertGreater(f.area, 150)
+            np.testing.assert_allclose(f.frame @ f.frame.T, np.eye(3), atol=1.e-9)
+        # Refuse a rival assembly or reversed position at comparable support.
+        scan = indices[0].scan
+        reversed_pose = rigid(np.diag([-1., -1., 1.]), np.zeros(3))
+        self.assertIsNone(solid._choice([result, (.91*score, group, reversed_pose, links)], scan))
+        self.assertIsNone(solid._choice([result, (.92*score, Group({}, []), pose, links)], scan))
+        self.assertIs(solid._choice([result, (.5*score, group, reversed_pose, links)], scan), result)
+        group.poses[0] = pose
+        group.joins = links
+        validate_partition([group], 3, ())
+        with self.assertRaises(RuntimeError):
+            validate_partition([group], 3, {(0, 1)})
+        del group.poses[2]
+        group.joins = [f for f in links if f.i == 1]
+        with self.assertRaisesRegex(RuntimeError, "second neighbour"):
+            validate_partition([group], 3, ())
 
     def test_triangle_section(self):
         m = Mesh(np.array([[-1., -2., 1.], [3., 2., 1.], [-1., 2., 5.]]),

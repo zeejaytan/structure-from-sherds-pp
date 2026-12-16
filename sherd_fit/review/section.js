@@ -2,7 +2,7 @@
 // Sections are computed from the original triangles, after final placement.
 // A change of view never changes a sherd's position or the section coordinates.
 const pairbox=$("pairbox");
-let pairSide=0, pairCut=0, pairZoom=1;
+let pairSide=0, pairCut=0, pairZoom=1, points=[];
 // Keep the same hues as the sherds. Darken light colours against the paper.
 function sectionColour(id){
     const rgb=piece[id].colour.slice(1).match(/../g).map(x=>parseInt(x,16));
@@ -11,7 +11,7 @@ function sectionColour(id){
 }
 function openSection(){
     if(!join||!gallery.pairs[join.id])return;
-    pairSide=0;pairZoom=1;
+    pairSide=0;pairZoom=1;points=[];
     pairCut=gallery.pairs[join.id].sections.findIndex(s=>s.offset===0);
     displaySection();
     if(!pairbox.open)pairbox.showModal();
@@ -29,7 +29,7 @@ function displaySection(){
     const names=[c.a,c.b].map(id=>`<div>${swatch(id)} <b>${id}</b> <span title="${esc(piece[id].file)}">${esc(piece[id].file)}</span></div>`).join("");
     const size=[1,2,5,10].filter(v=>v<=d.width*.24).pop();
     const label=(colour,id)=>`<span style="color:${colour}">━ ${id}</span>`;
-    const limits=[1,2,4].map(z=>control(`data-scale="${z}"`,z+"×",pairZoom===z)).join("");
+    const limits=[1,2,4,8].map(z=>control(`data-scale="${z}"`,z+"×",pairZoom===z)).join("");
     $("pair-body").innerHTML=`
         <div class="pair-names">${names}</div>
         <div class="pair-grid">
@@ -49,7 +49,9 @@ function displaySection(){
               <canvas id="section-lines" width="1080" height="640" role="img" aria-label="Cut through ${c.a} and ${c.b} in matching colours, millimetres"></canvas>
               <div class="legend">${label(sectionColour(c.a),c.a)}${label(sectionColour(c.b),c.b)}<span>mm</span></div>
             </div>
-            <p class="subtle">Check for gaps, crossing outlines and steps between the walls. The cut can include other edges of these sherds.</p>
+            <div class="reading"><output id="reading"></output>
+              <button id="save-reading" class="textbutton" hidden>Add to note</button>
+              <button id="clear-reading" class="textbutton" hidden>Clear</button></div>
           </div>
         </div>
         <div class="cut-controls"><span>Along the join</span><div class="pills">${chooser}</div></div>
@@ -57,12 +59,79 @@ function displaySection(){
         <div class="pair-bottom"><span class="subtle">Estimates across the measured contact. A negative separation indicates local overlap.</span>
           <div class="buttons"><button class="secondary" id="pair-mark" ${pressed(checked(c))}>${svg("check")}${checked(c)?"Checked":"Mark checked"}</button>
           <button class="caution" id="pair-apart" ${pressed(apart(c))}>${apart(c)?"Undo separation":"Keep apart"}</button></div></div>`;
-    drawSection(cut,d.width/pairZoom);
+    ruler(cut,d.width/pairZoom);
     $("pair-mark").onclick=()=>{action("check");displaySection();$("pair-mark").focus()};
     $("pair-apart").onclick=()=>{action("apart");displaySection();$("pair-apart").focus()};
 }
+// Work in true section millimetres, including when a browser letterboxes
+// the canvas. Point picking projects onto a segment of the original cut.
+function nearest(cut,x,z,limit){
+    let best=null;
+    for(const [index,lines] of cut.lines.entries()){
+        for(let k=0;k<lines.length;k+=4){
+            const a=lines[k]/1000,b=lines[k+1]/1000;
+            const u=lines[k+2]/1000-a,v=lines[k+3]/1000-b;
+            const f=Math.min(1,Math.max(0,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
+            const px=a+f*u,pz=b+f*v,d=Math.hypot(px-x,pz-z);
+            if(d<limit){best={x:px,z:pz,id:index?join.b:join.a};limit=d}
+        }
+    }
+    return best;
+}
+function ruler(cut,span){
+    const canvas=$("section-lines"),p=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+    const scale=(w-90)/span, side=pairSide?-1:1;
+    const position=pt=>[w/2+pt.x*scale,h/2-side*pt.z*scale];
+    const [a,b]=points;
+    const distance=b?mm(Math.hypot(a.x-b.x,a.z-b.z),2):"";
+    const text=$("reading");
+    text.textContent=b?`${distance} · ${a.id} to ${b.id}`:a?`First point on ${a.id}. Pick the second point.`:"Choose two points on the outlines to measure.";
+    $("clear-reading").hidden=!a;
+    $("save-reading").hidden=!b;
+    $("clear-reading").onclick=()=>{points=[];ruler(cut,span)};
+    $("save-reading").onclick=()=>{
+        const place=pt=>`${pt.id} (${pt.x.toFixed(2)}, ${pt.z.toFixed(2)})`;
+        const label=cut.offset===0?"Centre cut":`Cut ${mm(cut.offset,2)}`;
+        const note=`${label} · ${distance} between ${place(a)} and ${place(b)} in mm · pose ${join.pose_id.slice(0,8)}`;
+        const old=review.notes[join.id]||"";
+        if(!old.split("\n").includes(note))review.notes[join.id]=[old,note].filter(Boolean).join("\n");
+        status(true);inspect();
+        text.textContent=`${distance} added to the join note.`;
+        $("save-reading").hidden=true;
+    };
+    function draw(){
+        p.clearRect(0,0,w,h);
+        drawSection(cut,span);
+        p.save();
+        p.beginPath();p.rect(58,12,w-70,h-65);p.clip();
+        if(b){
+            p.beginPath();p.moveTo(...position(a));p.lineTo(...position(b));
+            p.strokeStyle="#fff";p.lineWidth=8;p.stroke();
+            p.strokeStyle="#122e27";p.lineWidth=4;p.setLineDash([10,6]);p.stroke();
+        }
+        p.setLineDash([]);
+        for(const pt of points){
+            p.beginPath();p.arc(...position(pt),9,0,2*Math.PI);
+            p.fillStyle="#fff";p.fill();
+            p.strokeStyle=sectionColour(pt.id);p.lineWidth=5;p.stroke();
+        }
+        p.restore();
+    }
+    draw();
+    canvas.onclick=e=>{
+        const r=canvas.getBoundingClientRect(),size=Math.min(r.width/w,r.height/h);
+        const x=(e.clientX-r.left-r.width/2)/size,y=(e.clientY-r.top-r.height/2)/size;
+        if(x<58-w/2||x>w/2-12||y<12-h/2||y>h/2-53)return;
+        const hit=nearest(cut,x/scale,-side*y/scale,14/(size*scale));
+        if(!hit){text.textContent="Select a coloured outline. Zoom in for a closer view.";return}
+        if(points.length===2)points=[];
+        points.push(hit);
+        ruler(cut,span);
+    };
+}
 function drawSection(cut,span){
     const canvas=$("section-lines"),p=canvas.getContext("2d");
+    p.save();
     const w=canvas.width,h=canvas.height, scale=(w-90)/span;
     const grids=[.1,.2,.5,1,2,5,10];
     const tick=grids.find(v=>v*scale>=107)||10;
@@ -80,7 +149,7 @@ function drawSection(cut,span){
             grid(u,12,u,h-53,k);p.fillText(format(v),u,h-23);
         }
         if(y>=23&&y<h-60){
-            grid(58,y,w-12,y,k);p.fillText(format(v),28,y);
+            grid(58,y,w-12,y,k);p.fillText(format(pairSide?-v:v),28,y);
         }
     }
     p.beginPath();p.rect(58,12,w-70,h-65);p.clip();
@@ -95,6 +164,7 @@ function drawSection(cut,span){
         }
         p.stroke();
     }
+    p.restore();
 }
 function stepSection(delta){
     const list=group.contacts;
@@ -114,7 +184,10 @@ pairbox.addEventListener("click",e=>{
     const b=e.target.closest("button");
     if(!b)return;
     if(b.dataset.face!=null)pairSide=Number(b.dataset.face);
-    else if(b.dataset.cut!=null)pairCut=Number(b.dataset.cut);
+    else if(b.dataset.cut!=null){
+        if(pairCut!==Number(b.dataset.cut))points=[];
+        pairCut=Number(b.dataset.cut);
+    }
     else if(b.dataset.scale!=null)pairZoom=Number(b.dataset.scale);
     else return;
     const [key,value]=Object.entries(b.dataset)[0];
