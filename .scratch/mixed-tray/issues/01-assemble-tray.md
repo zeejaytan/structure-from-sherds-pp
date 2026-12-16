@@ -19,7 +19,7 @@
 
 ## Comments
 
-Active 2026-12-16. Sherd Fit and offline review, Windows client in scripts/remote. Next, resolve drift on worn simulation, inspect reference cross sections, finish desktop and final trials. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
+Active 2026-12-16. Sherd Fit and offline review, Windows client in scripts/remote. Worn simulation, reference overlap checks, desktop preview, join sections and bench sheet implemented. Next, test solid parts and upright views, finish desktop and run the frozen trials. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
 
 - 36896307, 20261215-0112_2846db5_s5-edges, COMPLETED|0:0. Extraction probe at reference positions, no assembly claim.
 - 36896386, 20261215-0114_2846db5_s5-develop, COMPLETED|0:0. CPU development holder. Candidate generation, contact, validation and render tests on 79 pieces. One 9-sherd Juglet group after the opening test, including the difficult third piece. Development evidence only. Two synthetic forms included, one fragmented. D, E, F, G and I kept out.
@@ -31,6 +31,12 @@ Active 2026-12-16. Sherd Fit and offline review, Windows client in scripts/remot
 - verified: sacct -j 36957299 and keep/{strong-links,fresh-neg,gap-bench,drift-local}/step.log. Inspected before and after images. The change to turn the tripod bowl feet down changes a relative matrix by at most 2.28e-13. The original reference poses for several released pots need independent inspection. Results remain comparisons with the published positions.
 - 36959246, 20261215-1741_48e6aa6_fit-a768934c26, COMPLETED|0:0. First Windows preview using the actual Juglet folder on Spartan.
 - verified: artifacts/sherd-fit/20261215-1741_48e6aa6_fit-a768934c26/{job.json,monitor.log,review.html} and sacct -> 18 files, 9 placed, 9 withheld as repeats. Inspected the individual thumbnails and opposing assembly views.
-- 36988382, 20261216-0008_c279e0f_s5-bench. CPU development holder, poll active. At its terminal state collect the three empty-output proofs from keep/proof/step.log as receipts. The earlier reference probe and Windows preview hold their small reports and source.txt for S5 and Recent trays.
+- 36988382, 20261216-0008_c279e0f_s5-bench. CPU development holder TIMEOUT|0:0. All 17 steps COMPLETED|0:0. Repeat the empty-output proofs for development holders in a separate completed job. Earlier reference probe and Windows preview hold their small reports and source.txt for S5 and Recent trays.
+- verified: sacct -j 36988382 and keep/{close-test,jug-check,bench-sheet,check-raw}/step.log. New closure step, simulated 100-piece whole pot, largest per-piece median point displacement 0.76 mm, worn 74/80 main group now 3.72 mm. Inspected sheets. Four impossible released reference pairs documented in SfSpp_preprocessing d6b3332d. All nine tests and the Juglet preview passed at e414b8a.
+- 36989506, 20261216-0028_f3e0258_fit-893f27fbb3, COMPLETED|0:0. Windows preview. First alignment change lost Juglet 03. At b0da7d8 checking openings before closing recovered all nine distinct sherds. Three contacts to 03 at 0.21–0.25 mm estimated separation.
+- verified: sacct, preview placements.json and 36988382 keep/jug-check/keep/placements.json plus artifacts/mixed-tray/jug-check/{open,seated}.webp. The bench sheet ID returned to S001/S003 in a 390 px browser.
+- 36989549, 20261216-0029_675fbeb_s5-challenge, COMPLETED|0:0. Exploratory tests on other digital breakages, near-identical forms and unrelated extras. Codes forms1–4, similar, copies, extra. Next reserve forms5–9 from solver development.
+- verified: sacct and keep/copies/{score.json,tray-before.png,tray-after-1.png,tray-after-2.png} -> 90 of 98 placed across ten separate breakages, all 178 links within 5 degrees and 2 nominal mm, no cross-links. In extra, 83 placed of 86 real scans with all 14 added singletons loose. Juglet upside down in that partial tray.
+- 37030063, 20261216-1516_e414b8a_s5-joins. CPU development holder, poll active. Windows and final batch results to follow here.
 
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.
