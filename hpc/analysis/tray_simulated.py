@@ -1,4 +1,4 @@
-"""Single-vessel size stress tests, never inputs to the real-scan solver.
+"""Vessel size and repeated-form stress tests with separate hidden answers.
 
 A shell with a solid foot and an open rim is partitioned in a smoothly warped
 3D coordinate system. Each piece is meshed independently on a different grid.
@@ -143,9 +143,9 @@ def _cell(task):
     return entry
 
 
-def make_tray(folder, count, seed, workers, limit=None, erosion=.09, noise=.012):
-    """Produce an anonymous test directory and separate hidden answers."""
-    if not 2 <= count <= 200 or limit is not None and not 1 <= limit <= count:
+def make_tray(folder, count, seed, workers, limit=None, erosion=.09, noise=.012, copies=1):
+    """All copies share one form. Count and optional limit are per vessel."""
+    if copies < 1 or not 2 <= count <= 200 or limit is not None and not 1 <= limit <= count:
         raise ValueError("invalid simulated tray size")
     folder = Path(folder)
     hidden = folder.with_name(folder.name + "-truth")
@@ -153,16 +153,23 @@ def make_tray(folder, count, seed, workers, limit=None, erosion=.09, noise=.012)
     hidden.mkdir()
     identity = hidden / "identity.txt"
     np.savetxt(identity, np.eye(4))
-    tag = f"Simulated-{count}"
     rng = np.random.default_rng(seed)
-    sites, phase, boxes, graph = _design(count, rng)
-    chosen = rng.permutation(count)[:limit]
-    tasks = []
-    for k, ix in enumerate(chosen, 1):
-        entry = Entry(tag, int(ix)+1, hidden / f"cell-{ix}.ply", identity, f"scan-{k:03}.ply")
-        tasks.append((entry, int(rng.integers(2**62)), sites, phase, boxes[ix], erosion, noise))
+    tasks, graphs = [], {}
+    for i in range(copies):
+        tag = f"Simulated-{count}" if copies == 1 else f"Twin-{i+1}"
+        sites, phase, boxes, graphs[tag] = _design(count, rng)
+        for ix in rng.permutation(count)[:limit]:
+            path = hidden / f"cell-{i}-{ix}.ply"
+            entry = Entry(tag, int(ix)+1, path, identity, "")
+            tasks.append((entry, int(rng.integers(2**62)), sites, phase, boxes[ix], erosion, noise))
+    # Interleave identical forms before generating anonymous poses or filenames.
+    # Keep the original single-vessel draw order and random stream intact.
+    if copies > 1:
+        tasks = [tasks[k] for k in rng.permutation(len(tasks))]
+    for k, task in enumerate(tasks, 1):
+        task[0].anonymous = f"scan-{k:03}.ply"
     with ProcessPoolExecutor(workers) as pool:
         pieces = list(pool.map(_cell, tasks))
         tasks = [(p, folder, int(rng.integers(2**62))) for p in pieces]
         entries = list(pool.map(_anonymous, tasks))
-    return {e.anonymous: e for e in entries}, {tag: graph}
+    return {e.anonymous: e for e in entries}, graphs

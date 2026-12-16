@@ -34,6 +34,8 @@ CASES = {
     "sim40": (40, 641803, None, "Simulated · one 40-piece vessel"),
     "sim100": (100, 124465, None, "Simulated · one 100-piece vessel"),
     "worn80": (112, 892032, 80, "Simulated · wear and missing pieces"),
+    "twins100": (50, 2871661, None, "Two identical forms · 50 pieces each"),
+    "twins80": (56, 3299824, 40, "Two worn copies · 40 of 56 pieces each"),
     "irregular70": ("class_1_20,class_2_39,class_3_22,class_4_43,class_5_57",
                     239077, None, "Five digitally broken vessels"),
     "unrelated": ("singles", 48216, None, "One piece from each breakage"),
@@ -70,8 +72,9 @@ def _build(folder, name, workers, seed):
         seed = default
     if isinstance(tags, int):
         from hpc.analysis.tray_simulated import make_tray
-        loss = dict(erosion=.21, noise=.03) if name == "worn80" else {}
-        return make_tray(folder, tags, seed, workers, limit, **loss)
+        loss = dict(erosion=.21, noise=.03) if name in ("worn80", "twins80") else {}
+        copies = 2 if name in ("twins100", "twins80") else 1
+        return make_tray(folder, tags, seed, workers, limit, copies=copies, **loss)
     skip = []
     if name in ("extra", "similar"):
         # Add a single sherd from each of several unrelated breakages.
