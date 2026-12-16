@@ -18,6 +18,14 @@ def fitted_axis(p, n):
     for _ in range(8):
         values, vectors = np.linalg.eigh((design.T * weight) @ design)
         candidate = vectors[:, 0]
+        # A cylinder admits both rotation around the axis and translation
+        # along it. The first eigenvector alone may be pure translation.
+        # Among the two null directions choose the strongest rotation.
+        zero = 1.e-10*values[-1]
+        if values[1] <= zero < values[2]:
+            basis = vectors[:, :2]
+            _, turn = np.linalg.eigh(basis[:3].T @ basis[:3])
+            candidate = basis @ turn[:, -1]
         scale = np.linalg.norm(candidate[:3])
         if scale < .25:
             break
@@ -36,6 +44,7 @@ def _axis(p, n):
     if result is not None:
         return result
     # Flat, badly worn or very incomplete group. Prefer its broadest view.
+    q = p / np.sqrt(np.mean(dot(p, p)))
     values, vectors = np.linalg.eigh(q.T @ q)
     return vectors[:, 0 if values[1] - values[0] > values[2] - values[1] else 2], np.zeros(3)
 
