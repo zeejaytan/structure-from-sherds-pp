@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from .tray_crosscheck import crosscheck
 from .tray_replay import original_tray
 from .tray_sections import _basis, _coarse, _depth, _interior, _section
 from sherd_fit.geometry import Mesh, move
@@ -149,7 +150,9 @@ def compare(example, out, workers):
         specs = list(tasks(entries, record))
         with ProcessPoolExecutor(workers) as pool:
             rows = list(pool.map(_check, specs, chunksize=12))
+        rays = crosscheck(entries, record, rows)
         dump(out/"overlap.json", dict(tray=record["tray"], minimum_radius_mm=RADIUS, pairs=rows))
+        dump(out/"rays.json", rays)
         _examples(rows, specs, out)
         for field in ("reference", "fit"):
             hits = [r for r in rows if r[field]["status"] == "inside"]
