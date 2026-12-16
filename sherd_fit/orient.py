@@ -1,5 +1,5 @@
-"""Choose a useful display frame *after* assembly. This rotates a whole
-group rigidly and has no say in membership or relative placement.
+"""Fit an axis to surface samples. The display step uses it to rotate an
+entire group rigidly. Its fallback directions are only for display.
 """
 
 import numpy as np
@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from .geometry import dot, move, rigid, unit
 
 
-def _axis(p, n):
+def fitted_axis(p, n):
     # Infinitesimal rotation about u through c has tangent
     # u cross p + c cross u. On a surface of revolution this is perpendicular
     # to the surface normal. Downweight breaks, feet and handles.
@@ -28,6 +28,13 @@ def _axis(p, n):
         weight = 1 / (1 + (err/.075)**2)
     if scale >= .25 and np.mean(err < .12) > .6 and np.linalg.norm(c) < 2.8:
         return u, c*span
+    return None
+
+
+def _axis(p, n):
+    result = fitted_axis(p, n)
+    if result is not None:
+        return result
     # Flat, badly worn or very incomplete group. Prefer its broadest view.
     values, vectors = np.linalg.eigh(q.T @ q)
     return vectors[:, 0 if values[1] - values[0] > values[2] - values[1] else 2], np.zeros(3)
@@ -60,14 +67,18 @@ def _support_plane(p, n, axis, origin):
     return axis
 
 
-def upright(group, indices):
+def surfaces(group, indices):
     points, normals = [], []
     for i, pose in group.poses.items():
         s = indices[i].scan
         n = min(len(s.surface), max(500, int(s.area*.25)))
         points.append(move(pose, s.surface[:n]))
         normals.append(s.normals[:n] @ pose[:3, :3].T)
-    p, n = np.concatenate(points), np.concatenate(normals)
+    return np.concatenate(points), np.concatenate(normals)
+
+
+def upright(group, indices):
+    p, n = surfaces(group, indices)
     centre = p.mean(axis=0)
     z, origin = _axis(p-centre, n)
     z = _support_plane(p-centre, n, z, origin)

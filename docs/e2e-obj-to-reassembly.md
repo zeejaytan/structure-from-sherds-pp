@@ -8,7 +8,11 @@ It reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed
 group for incompatible placements, refines rigid poses and measures the final
 contacts. A second search checks shorter exposed breaks, looks for new
-links across drifting sections and fits their separation jointly. If several
+links across drifting sections and fits their separation jointly. Before
+placing solid pieces, check single connections between two groups that
+each contain a closed chain of contacts. If both groups have independently
+supported axes with a large lateral disagreement, keep them apart.
+An axis can veto a join but cannot supply one. If several
 planar breaks already agree, a final search can place an isolated piece
 against two or more neighbours. Its evidence is contact area in mm².
 The display axis is chosen only after fitting. No axes, manually

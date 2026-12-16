@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
@@ -12,6 +13,7 @@ from scipy.spatial.transform import Rotation
 import trimesh
 
 from sherd_fit.assembly import Group, permitted
+from sherd_fit.bridges import separate
 from sherd_fit.cli import main
 from sherd_fit.comparison import compare, _groups, _links
 from sherd_fit.contact import Index
@@ -206,6 +208,39 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(revised["review"]["checked"], [])
         self.assertEqual(revised["checks_reset"], 1)
         self.assertEqual(revised["review"]["notes"], result.decisions.notes)
+
+    def test_single_join_between_curved_sections(self):
+        # Two belts of wall, four sherds each. A turn or a gap along one
+        # axis must not divide them. Moving a whole belt to another axis
+        # must never change the pose or membership of a retained neighbour.
+        rng = np.random.default_rng(7811)
+        indices = []
+        for i in range(8):
+            angle = (i % 4 + rng.random(500))*np.pi/2
+            normal = np.column_stack([np.cos(angle), np.sin(angle), np.zeros(len(angle))])
+            points = 47*normal
+            points[:, 2] = 23*rng.random(len(points))
+            scan = SimpleNamespace(surface=points, normals=normal, area=1500)
+            indices.append(SimpleNamespace(scan=scan))
+        loop = [(i, (i+1)%4) for i in range(4)]
+        pairs = loop+[(i+4, j+4) for i, j in loop]+[(3, 4)]
+        edges = [SimpleNamespace(i=i, j=j) for i, j in pairs]
+        for x, expected in [(0., 1), (140., 2)]:
+            t = rigid(Rotation.from_rotvec([0, 0, .31]).as_matrix(), np.array([x, 0., 23.]))
+            poses = {i: np.eye(4) if i < 4 else t for i in range(8)}
+            groups, cuts = separate([Group(poses, edges)], indices)
+            self.assertEqual(len(groups), expected)
+            self.assertEqual(len(cuts), expected-1)
+            self.assertEqual(sum(len(g.poses) for g in groups), 8)
+            for g in groups:
+                for i in g.poses:
+                    np.testing.assert_array_equal(g.poses[i], poses[i])
+        self.assertEqual((cuts[0]["i"], cuts[0]["j"]), (3, 4))
+        self.assertAlmostEqual(cuts[0]["offset_mm"], 140.)
+        # A second independent support or inadequate wall coverage disables this veto.
+        extra = SimpleNamespace(i=1, j=6)
+        self.assertFalse(separate([Group(poses, edges+[extra])], indices)[1])
+        self.assertFalse(separate([Group(poses, edges)], indices[:4]+[indices[0]]*4)[1])
 
     def test_compare_revisions(self):
         self.tray()

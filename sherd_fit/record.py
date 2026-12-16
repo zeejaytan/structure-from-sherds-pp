@@ -165,6 +165,8 @@ def manifest(result, title):
         groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
                            models=[]))
     review = decision_record(result.decisions, result.tray_id, groups)
+    rejected = [dict(a=ids[row["i"]], b=ids[row["j"]], degrees=row["degrees"],
+                     offset_mm=row["offset_mm"]) for row in result.separations]
     return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,
                 input_units=result.units, mm_per_unit=result.factor,
                 convention="Column vectors. Multiply input xyz by mm_per_unit before applying "
@@ -172,6 +174,7 @@ def manifest(result, title):
                            "Loose pieces have no pose. No missing surface is filled.",
                 counts=result.counts, seconds={k: round(v, 3) for k, v in result.timings.items()},
                 pieces=list(pieces.values()), groups=groups,
+                separations=rejected,
                 review=review, checks_reset=len(result.decisions.checked)-len(review["checked"]))
 
 

@@ -13,6 +13,7 @@ import time
 import numpy as np
 
 from .assembly import Group, assemble, shortlist
+from .bridges import separate
 from .contact import measure
 from . import facets, loops, solid
 from .intake import Piece, UNITS, prepare
@@ -45,6 +46,7 @@ class Result:
     counts: dict
     timings: dict
     repeats: list[Repeat] = field(default_factory=list)
+    separations: list[dict] = field(default_factory=list)
 
     @property
     def factor(self):
@@ -185,8 +187,11 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
         safe = loops.tighten(safe, extra, indices, apart)
         fits.extend(extra)
     groups = complete(safe, fits, indices, apart) if short else safe
+    groups, separations = separate(groups, indices)
+    if separations:
+        progress("Kept sections apart where the vessel walls contradicted a single join")
     supported = solid.attach(groups, indices, active, apart, workers, progress)
-    if supported:
+    if supported or separations:
         groups.sort(key=lambda g: (-len(g.poses), min(g.poses)))
     for g in groups:
         upright(g, indices)
@@ -205,4 +210,4 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,
                    measure=compared-offered, assemble=finished-compared, solve=finished-start)
-    return Result(pieces, units, groups, loose, choices, counts, timings, repeats)
+    return Result(pieces, units, groups, loose, choices, counts, timings, repeats, separations)

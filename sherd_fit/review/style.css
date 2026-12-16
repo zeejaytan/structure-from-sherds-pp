@@ -58,6 +58,7 @@ nav button:hover{background:transparent}
 .delta{margin-top:8px;font-size:13px}
 .delta strong{margin-right:6px;font-weight:600}
 .past .delta{color:var(--rust)}
+.inhead .separated{background:var(--wash);color:var(--rust);padding:9px 12px;border-radius:8px}
 .present .delta{color:var(--green)}
 .diff-link{padding:10px 0;border-top:1px solid var(--line2)}
 .diff-card .subtle,.unchanged{max-width:85ch;margin:5px 0;color:var(--muted);font-size:13px}

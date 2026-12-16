@@ -99,6 +99,10 @@ connection, installation or account is required for review.
 1. Start with **Assemblies**. Click a coloured sherd to find its file. Turn the
    view, look from both ends and check the scale bar. Colours repeat and serve
    only to distinguish neighbours. The upright direction is a display guess.
+   If two well-supported curved walls would be joined by a single contact
+   that gives them incompatible centre lines, the report keeps the two
+   groups separate and names the two sherds. Small sections and irregular
+   shapes often lack enough information for this check.
 2. Inspect **Priority** joins first. Select a row to focus the two sherds.
    A single link may hold a whole section to the rest. Check the count
    of sherds that depend on that link. A second route through
