@@ -49,6 +49,8 @@ nav button:hover{background:transparent}
 #compare{margin-right:auto;white-space:nowrap;flex-shrink:0}
 #compare[aria-current]{color:var(--green);background:var(--tint);border-color:#8db6a1}
 .diff-card{max-width:1320px;margin:16px auto}
+.diff-counts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px auto;max-width:1320px;font-size:13px}
+.diff-counts>div{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
 .diff-tools,.diff-tools .row,.diff-link{flex-wrap:wrap}
 .diff-tools .pills{margin:0}
 .diff-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:16px 0}

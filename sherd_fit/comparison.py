@@ -106,6 +106,11 @@ def compare(source, data, snapshot, workers, progress):
             pairs = list(pool.map(_pair, tasks))
     else:
         pairs = list(map(_pair, tasks))
-    return dict(earlier=len(old), current=len(current),
+    # Count each scan once even when several panels show the same split
+    # or merge. A newly delivered scan was never loose on the earlier tray.
+    released = [k for k, p in pieces.items() if snapshot[k] and not p["group"]]
+    seated = [k for k, p in pieces.items()
+              if not snapshot[k] and p["group"] and not p.get("added")]
+    return dict(earlier=len(old), current=len(current), released=released, seated=seated,
                 changed=[p for p in pairs if "views" in p],
                 same=[p for p in pairs if "views" not in p])

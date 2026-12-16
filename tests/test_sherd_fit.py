@@ -284,6 +284,7 @@ class TrayTests(unittest.TestCase):
         same = compare(self.src, first, base, 1, silent)
         self.assertEqual(same["same"], [{"before": "A09", "after": "A01"}])
         self.assertFalse(same["changed"])
+        self.assertEqual((same["seated"], same["released"]), ([], []))
         base["S002"][1][0][3] += .75
         review = self.root/"changed.json"
         review.write_text(json.dumps(saved))
@@ -325,6 +326,8 @@ class TrayTests(unittest.TestCase):
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         pair, = payload["gallery"]["comparison"]["changed"]
         self.assertEqual(pair["after_only"], ["S001", "S002"])
+        self.assertEqual(payload["gallery"]["comparison"]["seated"], ["S001"])
+        self.assertFalse(payload["gallery"]["comparison"]["released"])
         # The option only applies to one handover. Renumbering must not
         # reattach a note or a check mark to an unrelated scan.
         strict = json.loads((current/"review.json").read_text())

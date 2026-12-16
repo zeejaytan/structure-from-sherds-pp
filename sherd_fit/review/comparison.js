@@ -7,8 +7,16 @@ function compareFits(){
     const box=$("changes");
     const c=comparison, changes=c.changed;
     const same=c.same.map(p=>p.before===p.after?p.after:p.before+" → "+p.after).join(", ");
+    const idButton=id=>`<button class="textbutton" data-piece="${id}" title="${esc(piece[id].file)}">${id}</button>`;
+    const list=(caption,ids)=>ids?.length?`<div><strong>${caption}</strong> ${ids.map(idButton).join(" ")}</div>`:"";
+    const changesByScan=[
+        list("No longer placed",c.released),
+        list("Previously loose, now placed",c.seated),
+        added.length?`<div><button class="textbutton" data-action="added">New scans ↗</button> ${added.filter(p=>p.group).length} of ${added.length} placed</div>`:""
+    ].join("");
     const intro=`<div class="row"><h2 class="hero">Compare fits</h2>
-        <span class="subtle">${c.earlier} earlier · ${c.current} current ${c.current===1?"assembly":"assemblies"}</span></div>`;
+        <span class="subtle">${c.earlier} earlier · ${c.current} current ${c.current===1?"assembly":"assemblies"}</span></div>
+        ${changesByScan?`<div class="diff-counts">${changesByScan}</div>`:""}`;
     const stable=same?`<p class="unchanged">Same pieces with less than 0.01 mm movement relative to the largest sherd &nbsp; · &nbsp; ${same}</p>`:"";
     if(!changes.length){
         box.innerHTML=intro+`<div class="panel diff-card"><h3>No change in assembly positions</h3>
@@ -16,7 +24,6 @@ function compareFits(){
         return;
     }
     const row=changes[diffIndex],left=row.views[pairView][0],right=row.views[pairView][1];
-    const idButton=id=>`<button class="textbutton" data-piece="${id}" title="${esc(piece[id].file)}">${id}</button>`;
     const move=Object.entries(row.motion).sort((a,b)=>b[1]-a[1]);
     const option=(p,i)=>`<option value="${i}" ${i===diffIndex?"selected":""}>${p.before||"New"} → ${p.after||"Separated"}</option>`;
     const view=["Side","Reverse","Top","Base"].map((label,i)=>

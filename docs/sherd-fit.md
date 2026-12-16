@@ -19,8 +19,8 @@ vessel. A tray may yield no safe joins.
   `m` or `in`. Reorienting the scans is unnecessary. The dimensions and
   wall estimates in the report are useful checks on scale.
 - Give scans stable filenames that map back to the physical pieces.
-  An inventory number such as S028 belongs to this tray and can change
-  if files are added or renamed.
+  An inventory number such as S028 belongs to this tray. Use **Save for
+  a larger tray** to keep the numbering when another batch arrives.
 
 ## Run from the Windows workspace
 
@@ -101,8 +101,10 @@ connection, installation or account is required for review.
    only to distinguish neighbours. The upright direction is a display guess.
    If two well-supported curved walls would be joined by a single contact
    that gives them incompatible centre lines, the report keeps the two
-   groups separate and names the two sherds. Small sections and irregular
-   shapes often lack enough information for this check.
+   groups separate and names the two sherds. It can also set a section
+   apart when a single join places it well outside the surrounding wall
+   at the same height. Inspect any handles or spouts in these cases.
+   Small sections and irregular shapes often lack enough information.
 2. Inspect **Priority** joins first. Select a row to focus the two sherds.
    A single link may hold a whole section to the rest. Check the count
    of sherds that depend on that link. A second route through
@@ -145,6 +147,29 @@ Keep the same files, names and units. The review is tied to their fingerprint.
 Check marks follow a pair only while its relative position stays the same.
 A revised placement clears the check. **My review** keeps the notes, even
 when the join has gone. Select an ID there to return to a current join or sherd.
+
+## Add sherds to an earlier tray
+
+1. In the existing report, open **My review** and choose **Save for a
+   larger tray**. This downloads `extend-….json`. **Save review** still
+   limits the file to the current tray.
+2. Put the additional scans and all the originals in one input folder.
+   Keep each original file unchanged, including its name. A re-export
+   can change a file even if it looks the same. Use the same units.
+3. Select the larger folder in the launcher, choose **Use saved review**
+   and select the extension file. From the command line use `--review`
+   with that file. The fitter checks the previous scans, appends the new
+   numbers and searches the whole tray again. It keeps the notes and
+   decisions. It can change the groups and their numbers.
+4. Open **Compare fits**. Look for sherds that are no longer placed and
+   for previously loose pieces that now fit. In **All sherds** choose
+   **New scans** to see only the additions. Use the latest report for
+   the next extension.
+
+This option is available from version 0.4. For earlier reports, apply
+the saved review once to the unchanged folder using the current version
+before extending it. If an original scan is missing, renamed or changed,
+start a separate tray. A tray number is local to that series of fits.
 
 ## Compare two fits
 

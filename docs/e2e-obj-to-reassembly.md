@@ -12,7 +12,11 @@ links across drifting sections and fits their separation jointly. Before
 placing solid pieces, check single connections between two groups that
 each contain a closed chain of contacts. If both groups have independently
 supported axes with a large lateral disagreement, keep them apart.
-An axis can veto a join but cannot supply one. If several
+For a smaller section, a single connection can be rejected if the wall
+at the junction follows the main curve but the attached sheet projects
+well beyond its observed profile at the same heights. A long, close face
+on an unplaced sherd gets another search along the break. Only the newly
+verified contact can be used. An axis can veto a join but cannot supply one. If several
 planar breaks already agree, a final search can place an isolated piece
 against two or more neighbours. Its evidence is contact area in mm².
 The display axis is chosen only after fitting. No axes, manually
@@ -33,6 +37,10 @@ From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a
 folder, set units and review the results. Its `tray_client.py` submits this
 route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request
 and optional new source scans live under `SfSpp/inputs/sherd-fit/`.
+**Save for a larger tray** carries the earlier accession order into a
+new fit. The scale, names and file hashes of the earlier scans must match.
+Ordinary reviews and model rebuilds stay tied to the exact inventory.
+Comparison images are generated after fitting.
 The small records in `SfSpp/runs/<run>/keep/` return to
 `artifacts/sherd-fit/<run>/`. The client verifies their hashes and inventory
 before opening the report. Full-resolution models stay in
