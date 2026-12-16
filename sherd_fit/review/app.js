@@ -42,6 +42,7 @@ const icons={
 const svg=(name,cls="")=>`<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">${icons[name]}</svg>`;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const mm=(value,digits=1)=>value==null?"—":`${Number(value).toFixed(digits)} mm`;
+const contactSize=(c,digits=1)=>c.area_mm2==null?mm(c.length_mm,digits):`${c.area_mm2.toFixed(digits)} mm²`;
 const units=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
 const pressed=b=>`aria-pressed="${Boolean(b)}"`;
 const swatch=id=>`<i class="dot" style="background:${piece[id].colour}"></i>`;
@@ -260,7 +261,7 @@ function joinRow(c){
     const label=`${c.a} · ${c.b}`;
     return `<button class="join" data-join="${c.id}">
         <span class="swatch">${swatch(c.a)}${swatch(c.b)}</span>
-        <span><strong>${label}</strong><small>${mm(c.length_mm,0)} · ${esc(subtitle)}</small></span>
+        <span><strong>${label}</strong><small>${contactSize(c,0)} · ${esc(subtitle)}</small></span>
         ${apart(c)?svg("close","alert"):checked(c)?svg("mark","checked"):c.inspect.length?svg("alert","alert"):svg("right")}</button>`;
 }
 function pieceRow(id){
@@ -274,13 +275,13 @@ function inspect(){
     if(join){
         const c=join, excluded=apart(c), marked=checked(c);
         const description=c.alternate?"A second path through the assembly connects these pieces.":"This is the only link between two parts of the assembly.";
-        const reason={relief:"Surface relief",profile:"Break profile",outline:"Face outline",walls:"Wall continuity"}[c.evidence];
+        const reason={relief:"Surface relief",profile:"Break profile",outline:"Face outline",walls:"Wall continuity",footprint:"Multiple face contacts"}[c.evidence];
         box.innerHTML=`<div class="detail">${back(lastSelection?lastSelection.id:"All joins")}
           <h2>${c.a} &nbsp;·&nbsp; ${c.b}</h2>
           <div>${c.inspect.map(label=>badge(label,true)).join(" ")} ${marked?badge("Checked"):""}</div>
           <div class="buttons"><button data-action="section" class="primary inspect-section">${svg("photo")}Inspect section</button></div>
           <p class="subtle" style="margin-top:10px">${description}</p>
-          ${details([["Estimated contact",mm(c.length_mm)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
+          ${details([["Estimated contact",contactSize(c)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
           <p class="subtle">A negative separation indicates local overlap. Measurements are estimates from sampled surfaces.</p>
           <div class="buttons">${button("check",svg("check")+(marked?"Checked":"Mark checked"),"secondary",marked)}
           ${button("apart",excluded?"Undo separation":"Keep apart","caution",excluded)}</div>

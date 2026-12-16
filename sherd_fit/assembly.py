@@ -5,14 +5,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .contact import Contact, clashes
+from .contact import Contact, FaceContact, clashes
 from .geometry import angle, inverse, move
 
 
 @dataclass
 class Group:
     poses: dict[int, np.ndarray]
-    joins: list[Contact]
+    joins: list[Contact | FaceContact]
 
 
 def _other(fit, a):

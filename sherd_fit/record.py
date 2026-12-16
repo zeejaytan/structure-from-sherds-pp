@@ -9,6 +9,7 @@ import numpy as np
 from PIL import ImageColor
 
 from . import __version__
+from .contact import FaceContact
 from .engine import Decisions
 from .geometry import inverse, move
 from .render import CLAY, colour
@@ -83,16 +84,19 @@ def _palette(group):
 
 def _contact(group, f, ids):
     alternate = len(list(components(group.poses, [g for g in group.joins if g is not f]))) == 1
-    kind = max((("relief", f.texture_score), ("profile", f.relief_score),
-                ("outline", f.face_score*2.2), ("walls", min(f.wall_score, 12.))),
-               key=lambda x: x[1])[0]
-    one = f.independent
+    solid = isinstance(f, FaceContact)
+    kind = "footprint" if solid else max(
+        (("relief", f.texture_score), ("profile", f.relief_score),
+         ("outline", f.face_score*2.2), ("walls", min(f.wall_score, 12.))),
+        key=lambda x: x[1])[0]
     reasons = []
     if not alternate:
         reasons.append("Only link")
-    if not one:
+    if solid:
+        reasons.append("Inspect face contact")
+    elif not f.independent:
         reasons.append("Check neighbours")
-    if abs(f.gap) > .35 or f.roughness > .24 or f.coverage < .83:
+    if (f.roughness > .24 or (not solid and (abs(f.gap) > .35 or f.coverage < .83))):
         reasons.append("Uneven contact")
     a, b = sorted((ids[f.i], ids[f.j]))
     basis = f.frame @ group.poses[f.i][:3, :3].T
@@ -113,13 +117,15 @@ def _contact(group, f, ids):
     return dict(id=a + "-" + b, a=a, b=b, centre_mm=centre.tolist(), section=section,
                 pose_id=sha256(signature).hexdigest(),
                 alternate=alternate, inspect=reasons, evidence=kind,
-                length_mm=round(f.length, 2), signed_gap_mm=round(f.gap, 4),
+                length_mm=None if solid else round(f.length, 2),
+                area_mm2=round(f.area, 2) if solid else None, signed_gap_mm=round(f.gap, 4),
                 gap_spread_mm=round(f.roughness, 4), wall_step_mm=(
-                    None if f.wall_coverage == 0 else round(f.wall_step, 4)),
-                coverage=round(f.coverage, 4), core_hits=int(f.clash),
-                shape_agreement=round(f.agreement, 4),
-                outline_overlap=round(f.overlap, 4) if f.overlap else None,
-                relief_agreement=round(f.fine_corr, 4) if f.scatter is not None else None)
+                    None if solid or f.wall_coverage == 0 else round(f.wall_step, 4)),
+                coverage=None if solid else round(f.coverage, 4), core_hits=int(f.clash),
+                shape_agreement=None if solid else round(f.agreement, 4),
+                outline_overlap=round(f.overlap, 4) if not solid and f.overlap else None,
+                relief_agreement=(round(f.fine_corr, 4)
+                                  if not solid and f.scatter is not None else None))
 
 
 def manifest(result, title):
@@ -182,6 +188,6 @@ def save_records(directory, data):
     _csv(directory/"joins.csv",
          ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
           "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
-          "relief_agreement", "outline_overlap"],
+          "relief_agreement", "outline_overlap", "area_mm2"],
          (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
           for g in data["groups"] for c in g["contacts"]))

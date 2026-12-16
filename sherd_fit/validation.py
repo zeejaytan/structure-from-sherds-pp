@@ -9,7 +9,7 @@ from itertools import combinations
 import numpy as np
 
 from .assembly import Group
-from .contact import at_pose, clashes
+from .contact import FaceContact, at_pose, clashes
 from .geometry import inverse
 from .refine import refine
 
@@ -19,6 +19,8 @@ def keyed(f):
 
 
 def usable(f):
+    if isinstance(f, FaceContact):
+        return f.verified
     return bool(f and f.length >= 3.8 and f.clash <= 8
                 and f.coverage >= .66 and -.45 <= f.gap <= .90
                 and f.roughness < .60 and f.tilt < .37
@@ -112,5 +114,10 @@ def validate_partition(groups, n, apart):
                     or not np.isclose(np.linalg.det(r), 1.)):
                 raise RuntimeError("invalid rigid transform")
         for f in g.joins:
+            if isinstance(f, FaceContact):
+                neighbours = {link.i for link in g.joins
+                              if isinstance(link, FaceContact) and link.j == f.j}
+                if len(neighbours) < 2:
+                    raise RuntimeError("surface placement lost its second neighbour")
             if not np.allclose(g.poses[f.i] @ f.pose, g.poses[f.j], atol=1.e-6):
                 raise RuntimeError("reported contact no longer matches exported poses")

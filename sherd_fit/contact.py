@@ -36,6 +36,28 @@ class Index:
 
 
 @dataclass
+class FaceContact:
+    """Terminal area measurement on a piece without two identifiable walls."""
+
+    i: int
+    j: int
+    pose: np.ndarray
+    area: float
+    gap: float
+    roughness: float
+    clash: int
+    centre: np.ndarray
+    frame: np.ndarray
+    thickness: float
+    offsets: np.ndarray
+
+    @property
+    def verified(self):
+        return (self.area >= 24 and .02 <= self.gap <= 1.15 and self.roughness <= .36
+                and self.clash <= 8 and self.thickness >= 1.)
+
+
+@dataclass
 class Contact:
     i: int
     j: int

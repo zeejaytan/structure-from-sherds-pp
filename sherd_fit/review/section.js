@@ -53,7 +53,7 @@ function displaySection(){
           </div>
         </div>
         <div class="cut-controls"><span>Along the join</span><div class="pills">${chooser}</div></div>
-        <div class="pair-values">${[["Contact length",c.length_mm],["Signed separation",c.signed_gap_mm],["Gap variation",c.gap_spread_mm],["Wall step",c.wall_step_mm]].map(([k,v])=>`<div>${k}<strong>${mm(v,2)}</strong></div>`).join("")}</div>
+        <div class="pair-values"><div>${c.area_mm2==null?"Contact length":"Contact area"}<strong>${contactSize(c,2)}</strong></div>${[["Signed separation",c.signed_gap_mm],["Gap variation",c.gap_spread_mm],["Wall step",c.wall_step_mm]].map(([k,v])=>`<div>${k}<strong>${mm(v,2)}</strong></div>`).join("")}</div>
         <div class="pair-bottom"><span class="subtle">Estimates across the measured contact. A negative separation indicates local overlap.</span>
           <div class="buttons"><button class="secondary" id="pair-mark" ${pressed(checked(c))}>${svg("check")}${checked(c)?"Checked":"Mark checked"}</button>
           <button class="caution" id="pair-apart" ${pressed(apart(c))}>${apart(c)?"Undo separation":"Keep apart"}</button></div></div>`;
