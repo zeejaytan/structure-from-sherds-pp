@@ -33,10 +33,15 @@ def _axis(p, n):
     return vectors[:, 0 if values[1] - values[0] > values[2] - values[1] else 2], np.zeros(3)
 
 
-def _support_plane(p, n, axis):
+def _support_plane(p, n, axis, origin):
     # A nearly spherical belly is compatible with many rotation axes. Look
     # for a concentrated plane (typically the base) before using a handle
     # or a spout as an accidental axis. Reject isolated flat fracture faces.
+    # On a partial bowl a broad flat fracture can outvote a missing
+    # foot. Preserve an axis supported by most of the surviving wall.
+    tangent = unit(np.cross(axis, p-origin))
+    if np.mean(abs(dot(n, tangent)) < .12) > .72:
+        return axis
     normals = np.vstack((n, -n))
     tree = cKDTree(normals)
     sample = n[::max(1, len(n)//1800)]
@@ -65,7 +70,7 @@ def upright(group, indices):
     p, n = np.concatenate(points), np.concatenate(normals)
     centre = p.mean(axis=0)
     z, origin = _axis(p-centre, n)
-    z = _support_plane(p-centre, n, z)
+    z = _support_plane(p-centre, n, z, origin)
     q = p - centre - origin
     h = q @ z
     planar = q - h[:, None]*z
@@ -100,6 +105,16 @@ def upright(group, indices):
             widths = [np.percentile(end, 85) for end in ends]
             if min(widths) < .36*spread and max(widths) > .48*spread:
                 flip = widths[0] < widths[1]
+            elif np.mean(flat & ((h < lo+.15*(hi-lo)) | (h > hi-.15*(hi-lo)))) < .005:
+                # A broken bottle can have lost almost its entire base.
+                # Compare bands behind the ends to find a sustained neck,
+                # even when its flared mouth is as wide as the other end.
+                bands = [radius[(d > .05*(hi-lo)) & (d < .25*(hi-lo))]
+                         for d in (h-lo, hi-h)]
+                if min(map(len, bands)) > .025*len(p):
+                    widths = [np.median(band) for band in bands]
+                    if min(widths) < .60*spread and max(widths) > 1.4*min(widths):
+                        flip = widths[0] < widths[1]
     if flip:
         z = -z
     x = np.linalg.eigh(planar.T @ planar)[1][:, -1]
