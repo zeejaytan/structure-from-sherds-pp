@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
+from sherd_fit.intake import digest, paths_in
 from sherd_fit.record import dump
 from sherd_fit.workbench import assemble, instructions, rebuild
 
@@ -18,6 +19,10 @@ def run_job(run, params, workers):
     source = Path(config["source"])
     if not source.is_absolute() or not source.is_dir():
         raise ValueError(f"choose an existing absolute scan folder on Spartan, received {source}")
+    if config.get("input_sizes"):
+        actual = {p.name: p.stat().st_size for p in paths_in(source)}
+        if config["input_sizes"] != actual:
+            raise ValueError("The uploaded scans differ from the selected inventory. Check the scan folder.")
     keep = run/"keep"
     preview = config.get("preview", False)
 
@@ -46,7 +51,8 @@ def run_job(run, params, workers):
         models = None if preview or not record["groups"] else str(product/"models")
         if not config.get("rebuild"):
             (keep/"START-HERE.txt").write_text(instructions(record, models=models), encoding="utf8")
-        info = dict(title=record["title"], run=run.name, input=str(source),
+        hashes = {p.name: digest(p) for p in keep.iterdir() if p.is_file() and p.name != "spartan.json"}
+        info = dict(title=record["title"], run=run.name, input=str(source), sha256=hashes,
                     units=record["input_units"], models=models, preview=preview,
                     counts=record["counts"], tray=record["tray"], thumbnail=not config.get("rebuild"),
                     commit=json.loads((run/"run.json").read_text())["commit"])

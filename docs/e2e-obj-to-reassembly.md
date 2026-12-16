@@ -8,8 +8,10 @@ It reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed
 group for incompatible placements, refines rigid poses and measures the final
 contacts. A second search checks shorter exposed breaks, looks for new
-links across drifting sections and fits their separation jointly. A display
-axis is chosen only after fitting. No axes, manually
+links across drifting sections and fits their separation jointly. If several
+planar breaks already agree, a final search can place an isolated piece
+against two or more neighbours. Its evidence is contact area in mm².
+The display axis is chosen only after fitting. No axes, manually
 selected bases, correct answers, or pot count are inputs to this route.
 
 Every placed scan appears in exactly one assembly. Unplaced scans have no
@@ -24,7 +26,8 @@ folder, set units and review the results. Its `tray_client.py` submits this
 route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request
 and optional new source scans live under `SfSpp/inputs/sherd-fit/`.
 The small records in `SfSpp/runs/<run>/keep/` return to
-`artifacts/sherd-fit/<run>/`. Full-resolution models stay in
+`artifacts/sherd-fit/<run>/`. The client verifies their hashes and inventory
+before opening the report. Full-resolution models stay in
 `SfSpp/runs/<run>/out/fit/models/` unless the operator chose a preview.
 The following sections document the original benchmark path.
 

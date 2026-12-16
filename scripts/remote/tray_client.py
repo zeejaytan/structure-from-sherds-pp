@@ -5,6 +5,7 @@ The same functions serve the Windows window and a command-line client.
 """
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -30,15 +31,23 @@ FILES = ("spartan.json", "START-HERE.txt", "review.html", "placements.json",
          "inventory.csv", "joins.csv", "review.json")
 
 
-def call(args, content=None, timeout=90, retry=False):
+def call(args, content=None, timeout=90, retry=False, cwd=None):
+    transient = ("resolve hostname", "timed out", "connection reset", "connection closed",
+                 "broken pipe", "connection aborted", "lost connection", "network is unreachable")
     for attempt in range(3 if retry else 1):
-        result = subprocess.run(args, input=content, capture_output=True, timeout=timeout,
-                                creationflags=HIDDEN)
+        try:
+            result = subprocess.run(args, input=content, capture_output=True, timeout=timeout,
+                                    creationflags=HIDDEN, cwd=cwd)
+        except subprocess.TimeoutExpired:
+            if not retry or attempt == 2:
+                raise
+            time.sleep(2+3*attempt)
+            continue
         if not result.returncode:
             return result.stdout.decode("utf8", errors="replace").strip()
         error = result.stderr.decode("utf8", errors="replace").strip()
-        if attempt < 2 and retry and ("resolve hostname" in error or "timed out" in error):
-            time.sleep(2)
+        if attempt < 2 and retry and any(s in error.lower() for s in transient):
+            time.sleep(2+3*attempt)
             continue
         if "resolve hostname" in error:
             raise RuntimeError("Cannot reach Spartan. Check the network and try again.")
@@ -61,6 +70,29 @@ def scan_list(directory):
     if any(f.is_symlink() or "\n" in f.name or "\r" in f.name for f in scans):
         raise ValueError("Use ordinary scan files with single-line filenames.")
     return scans
+
+
+def selection(scans):
+    """Bind confirmation to the files that were shown in the transfer prompt."""
+    table = {}
+    for path in scans:
+        info = path.stat()
+        table[path.name] = (info.st_size, info.st_mtime_ns)
+    return table
+
+
+def _chunks(scans):
+    # Respect the Windows command-line length even for long Unicode paths.
+    chunk, length = [], 0
+    for path in scans:
+        size = len(str(path.resolve()).encode("utf-16-le"))//2+4
+        if chunk and (len(chunk) >= 30 or length+size > 28000):
+            yield chunk
+            chunk, length = [], 0
+        chunk.append(path)
+        length += size
+    if chunk:
+        yield chunk
 
 
 def _write(path, record):
@@ -119,7 +151,30 @@ def _document(file, schema):
     return data
 
 
-def submit(source, *, units="mm", title="", quality="standard", local=False,
+def _receipt(command, rev, tag, progress):
+    """Submit once. Only a read-only lookup may follow a lost reply."""
+    issue = ""
+    try:
+        reply = remote(command)
+        match = re.search(r"new_run: (\S+) submitted as job (\d+)", reply)
+        if match and RUN.fullmatch(match[1]) and match[1].endswith(f"_{rev[:7]}_{tag}"):
+            return match.groups()
+    except (RuntimeError, subprocess.TimeoutExpired) as exc:
+        issue = str(exc)
+    progress("Checking Spartan for a job receipt after an interrupted submission")
+    lookup = (f"awk -F '\\t' '$3 == \"{rev}\" && $4 == \"{tag}\" "
+              f"{{print $1, $2}}' {AREA}/runs/index.tsv")
+    try:
+        rows = remote(lookup, retry=True).split()
+        if (len(rows) == 2 and RUN.fullmatch(rows[0]) and rows[1].isdigit()
+                and rows[0].endswith(f"_{rev[:7]}_{tag}")):
+            return tuple(rows)
+    except (RuntimeError, subprocess.TimeoutExpired) as exc:
+        issue = str(exc)
+    raise RuntimeError(f"No confirmed job for {tag}. Check the run index before retrying.\n{issue}")
+
+
+def submit(source, *, units="mm", title="", quality="standard", local=False, confirmed=None,
            review=None, placements=None, preview=False, ticket="", progress=print):
     """No raw paths, review text or scan names enter an SSH command."""
     _poll_command("0")
@@ -136,8 +191,13 @@ def submit(source, *, units="mm", title="", quality="standard", local=False,
     if review:
         _document(review, "review-1")
     if placements:
-        _document(placements, "tray-1")
+        saved = _document(placements, "tray-1")
+        if saved.get("input_units") != units or not saved.get("groups"):
+            raise ValueError("Use the saved scan units and placements containing an assembly.")
     scans = scan_list(source) if local else []
+    expected = selection(scans)
+    if confirmed is not None and confirmed != expected:
+        raise ValueError("The selected scans changed. Check the folder and try again.")
     inbox = AREA+"/inputs/sherd-fit/"+token
     if local:
         title = title.strip() or Path(source).name
@@ -146,23 +206,27 @@ def submit(source, *, units="mm", title="", quality="standard", local=False,
         raise ValueError("Enter an absolute Spartan folder, starting with /.")
     title = title.strip() or PurePosixPath(source).name or "Tray"
     cfg = dict(source=str(source), title=title, units=units, quality=quality,
-               preview=bool(preview), review=bool(review), rebuild=bool(placements))
+               preview=bool(preview), review=bool(review), rebuild=bool(placements),
+               input_sizes={name: size for name, (size, _) in expected.items()})
     rev = call(["git", "-C", str(REPO), "rev-parse", "HEAD"])
     if not re.fullmatch("[a-f0-9]{40}", rev):
         raise RuntimeError("Cannot identify the installed source revision.")
     progress("Checking Spartan and preparing the input record")
-    setup = ("set -e; umask 077; mkdir -p "+AREA+"/inputs/sherd-fit; mkdir "+inbox+"; "
-             +("mkdir "+source+"; " if local else "")+"cat > "+inbox+"/request.json")
-    remote(setup, json.dumps(cfg).encode("utf8"))
+    setup = ("set -e; umask 077; mkdir -p "+inbox+"; "
+             +("mkdir -p "+source+"; " if local else "")+"cat > "+inbox+"/request.json")
+    remote(setup, json.dumps(cfg).encode("utf8"), retry=True)
     if review:
         _upload(Path(review), inbox+"/review.json")
     if placements:
         _upload(Path(placements), inbox+"/placements.json")
-    for k in range(0, len(scans), 8):
-        chunk = scans[k:k+8]
+    k = 0
+    for chunk in _chunks(scans):
         progress(f"Transferring files {k+1} to {k+len(chunk)} of {len(scans)}")
         call(["scp", "-q", *SSH, "--", *(str(p.resolve()) for p in chunk),
               "spartan:"+source+"/"], timeout=7200, retry=True)
+        k += len(chunk)
+    if scans and expected != selection(scan_list(scans[0].parent)):
+        raise ValueError("The scan folder changed during transfer. No fit was submitted.")
     progress("Submitting the assembly to Spartan")
     # Use the exact script from the pushed laptop revision, never a mutable
     # branch tip after queuing. No edits are made in the Spartan checkout.
@@ -175,20 +239,83 @@ job=$(mktemp /tmp/sherd-fit-XXXXXXXX)
 git -C "$c" show {rev}:hpc/sbatch/tray.sbatch > "$job"
 bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ticket={owner} mode=fit request={token}
 """
-    # An uncertain submit must never be repeated behind the user's back.
-    reply = remote(command)
-    match = re.search(r"new_run: (\S+) submitted as job (\d+)", reply)
-    if not match or not RUN.fullmatch(match[1]):
-        raise RuntimeError(f"No job receipt for fit-{token[:10]}. Check the run index before retrying.")
-    name, job = match.groups()
+    name, job = _receipt(command, rev, "fit-"+token[:10], progress)
     dest = ARTIFACTS/name
     dest.mkdir(parents=True, exist_ok=False)
     record = dict(job=job, run=name, ticket=owner, title=title, status="submitted",
                   source=source, units=units, rebuild=bool(placements), preview=preview,
-                  quality=quality)
+                  quality=quality, revision=rev, input_sizes=cfg["input_sizes"])
     _write(dest/"job.json", record)
     progress(f"Job {job} submitted. You can resume it from Recent trays.")
     return dest
+
+
+def _get(run, dest, files):
+    # One connection for the whole report. Use fixed ASCII paths on the
+    # wire, even on computers with spaces or Unicode in the checkout path.
+    if shutil.which("sftp"):
+        batch = "".join(f"get {run}/keep/{name} {name}\n" for name in files)
+        call(["sftp", "-q", *SSH, "-b", "-", "spartan"], batch.encode("ascii"),
+             timeout=600, retry=True, cwd=dest)
+    else:
+        downloads = ["spartan:"+run+"/keep/"+name for name in files]
+        call(["scp", "-q", *SSH, *downloads, str(dest)], timeout=600, retry=True)
+
+
+def _digest(path):
+    checksum = sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024*1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
+def _verify(folder, files, record, summary):
+    hashes = summary.get("sha256", {})
+    if record.get("revision") or hashes:
+        if (summary["commit"] != record.get("revision", summary["commit"])
+                or not isinstance(hashes, dict)
+                or any(hashes.get(f) != _digest(folder/f) for f in files if f != "spartan.json")):
+            raise RuntimeError("A report file is missing or changed. Resume to fetch it again.")
+    recipe = _document(folder/"placements.json", "tray-1")
+    counts = summary["counts"]
+    pieces = {p["id"]: p for p in recipe["pieces"]}
+    groups = {g["id"]: g for g in recipe["groups"]}
+    members = [key for g in groups.values() for key in g["members"]]
+    if (summary["run"] != record["run"] or summary["tray"] != recipe["tray"]
+            or summary["units"] != recipe["input_units"] or record["units"] != summary["units"]
+            or counts != recipe["counts"] or len(pieces) != len(recipe["pieces"])
+            or len(groups) != len(recipe["groups"]) or len(groups) != counts["groups"]
+            or len(pieces) != counts["tray"] or len(members) != counts["placed"]
+            or len(pieces)-len(members) != counts["loose"] or len(set(members)) != len(members)
+            or sum(len(g["contacts"]) for g in groups.values()) != counts["joins"]
+            or set(members) != {k for k, p in pieces.items() if p["group"] is not None}
+            or any(pieces[k]["group"] != g["id"] for g in groups.values() for k in g["members"])
+            or (record.get("input_sizes") and
+                {p["file"] for p in pieces.values()} != set(record["input_sizes"]))):
+        raise RuntimeError("The returned records do not agree. Resume to fetch them again.")
+    if not record["rebuild"] and (folder/"review.html").stat().st_size < 1024:
+        raise RuntimeError("The report was incomplete. Resume to fetch it again.")
+
+
+def _receive(dest, run, record):
+    files = ("spartan.json", "placements.json") if record["rebuild"] else FILES
+    if not record["rebuild"] and record.get("revision"):
+        files += ("preview.png",)
+    incoming = dest/".incoming"
+    incoming.mkdir(exist_ok=True)
+    _get(run, incoming, files)
+    try:
+        summary = json.loads((incoming/"spartan.json").read_text(encoding="utf8"))
+        if summary.get("thumbnail") and "preview.png" not in files:
+            _get(run, incoming, ("preview.png",))
+            files += ("preview.png",)
+        _verify(incoming, files, record, summary)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise RuntimeError("Unreadable result record. Resume to fetch it again.") from exc
+    for f in files:
+        (incoming/f).replace(dest/f)
+    return summary
 
 
 def collect(dest, progress=print):
@@ -224,20 +351,7 @@ def collect(dest, progress=print):
         last = remote(f"tail -3 {run}/logs/*-{job}.out 2>/dev/null || true", retry=True)
         raise RuntimeError(f"Job {job} · {record['status']}\n{last[-440:]}")
     progress("Collecting the result and checking its inventory")
-    files = ("spartan.json", "placements.json") if record["rebuild"] else FILES
-    downloads = ["spartan:"+run+"/keep/"+f for f in files]
-    call(["scp", "-q", *SSH, *downloads, str(dest)], timeout=600, retry=True)
-    summary = json.loads((dest/"spartan.json").read_text(encoding="utf8"))
-    if summary.get("thumbnail"):
-        call(["scp", "-q", *SSH, "spartan:"+run+"/keep/preview.png", str(dest)],
-             timeout=90, retry=True)
-    recipe = _document(dest/"placements.json", "tray-1")
-    if (summary["run"] != name or summary["tray"] != recipe["tray"]
-            or len(recipe["pieces"]) != summary["counts"]["tray"]
-            or sum(len(g["members"]) for g in recipe["groups"]) != summary["counts"]["placed"]):
-        raise RuntimeError("The returned records do not agree. Reconnect to fetch them again.")
-    if not record["rebuild"] and (dest/"review.html").stat().st_size < 1024:
-        raise RuntimeError("The report was incomplete. Reconnect to fetch it again.")
+    summary = _receive(dest, run, record)
     record.update(summary, complete=True)
     _write(dest/"job.json", record)
     progress(f"Ready in {dest}")

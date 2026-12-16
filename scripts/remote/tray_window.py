@@ -453,7 +453,8 @@ class Window:
         try:
             if self.local.get():
                 scans = client.scan_list(path)
-                size = sum(p.stat().st_size for p in scans)/1e6
+                selected = client.selection(scans)
+                size = sum(size for size, _ in selected.values())/1e6
                 if not messagebox.askokcancel("Transfer and assemble",
                         f"Copy {len(scans)} scans ({size:,.1f} MB) from\n{path}\n\n"
                         f"to a new input folder in {client.AREA} on Spartan?\n"
@@ -462,6 +463,7 @@ class Window:
             elif not path.startswith("/"):
                 raise ValueError("Enter a Spartan folder starting with / or choose This computer.")
             self._start(options=dict(source=path, local=self.local.get(), title=self.title.get(),
+                                     confirmed=selected if self.local.get() else None,
                                      units=UNITS[self.units.get()], quality=QUALITY[self.quality.get()],
                                      review=self.review, preview=self.preview.get()))
         except (OSError, ValueError) as exc:
