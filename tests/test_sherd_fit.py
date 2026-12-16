@@ -13,6 +13,7 @@ import trimesh
 
 from sherd_fit.assembly import Group, permitted
 from sherd_fit.cli import main
+from sherd_fit.comparison import compare, _groups, _links
 from sherd_fit.contact import Index
 from sherd_fit.engine import Decisions, solve
 from sherd_fit.geometry import Mesh, inverse, move, rigid
@@ -87,6 +88,8 @@ class TrayTests(unittest.TestCase):
         self.assertIn("Save review", html)
         self.assertNotIn("/*SECTION_SCRIPT*/", html)
         self.assertNotIn("/*SHEET_SCRIPT*/", html)
+        self.assertNotIn("/*COMPARISON_SCRIPT*/", html)
+        self.assertIn("Compare fits", html)
         self.assertIn("Bench sheet", html)
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         contact = data["groups"][0]["contacts"][0]
@@ -203,6 +206,48 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(revised["review"]["checked"], [])
         self.assertEqual(revised["checks_reset"], 1)
         self.assertEqual(revised["review"]["notes"], result.decisions.notes)
+
+    def test_compare_revisions(self):
+        self.tray()
+        first = self.fit()
+        saved = json.loads((self.dest/"review.json").read_text(encoding="utf8"))
+        base = saved["baseline"]
+        self.assertEqual(sorted(base), ["S001", "S002"])
+        camera = rigid(Rotation.from_rotvec([.4, .2, -2]).as_matrix(), np.array([5, -13, 62]))
+        for key in base:
+            base[key] = ["A09", (camera @ base[key][1]).tolist()]
+        same = compare(self.src, first, base, 1, silent)
+        self.assertEqual(same["same"], [{"before": "A09", "after": "A01"}])
+        self.assertFalse(same["changed"])
+        base["S002"][1][0][3] += .75
+        review = self.root/"changed.json"
+        review.write_text(json.dumps(saved))
+        dest = self.root/"again"
+        revised = assemble(self.src, dest, units="mm", review=review, quality="quick", progress=silent)
+        self.assertEqual(first["pieces"], revised["pieces"])
+        self.assertEqual(first["groups"], revised["groups"])
+        html = (dest/"review.html").read_text(encoding="utf8")
+        payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
+        row, = payload["gallery"]["comparison"]["changed"]
+        self.assertEqual(list(row["motion"].values()), [.75])
+        self.assertEqual(len(row["views"]), 4)
+        self.assertTrue(all(a and b for a, b in row["views"]))
+        # The next comparison must start at this fit, never its predecessor.
+        self.assertNotEqual(json.loads((dest/"review.json").read_text())["baseline"], base)
+
+    def test_compare_splits_merges_and_invalid_poses(self):
+        a = {"A01": dict.fromkeys("abcd"), "A02": dict.fromkeys("ef"),
+             "A03": dict.fromkeys("gh")}
+        b = {"A01": dict.fromkeys("ab"), "A02": dict.fromkeys("cdef"),
+             "A03": dict.fromkeys("ij")}
+        self.assertEqual(list(_links(a, b)), [("A01", "A01"), ("A01", "A02"),
+                                             ("A02", "A02"), ("A03", None), (None, "A03")])
+        for invalid in (["A01", np.diag([1, -1, 1, 1])], ["A01", np.zeros((4, 4))],
+                        ["<html>", np.eye(4)], ["A01", [False]]):
+            with self.assertRaises(ValueError):
+                _groups({"S001": invalid}, {"S001"})
+        with self.assertRaises(ValueError):
+            _groups({}, {"S001"})
 
     def test_reviewer_apart_and_aside(self):
         self.tray()

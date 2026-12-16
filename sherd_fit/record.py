@@ -31,6 +31,10 @@ def decision_record(choices, tray, groups):
 
 
 def read_decisions(path):
+    return read_review(path)[0]
+
+
+def read_review(path):
     data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if (not isinstance(data, dict) or data.get("schema") != "sherd-fit/review-1"
             or not isinstance(data.get("tray"), str) or len(data["tray"]) != 64):
@@ -56,9 +60,10 @@ def read_decisions(path):
     positions = data.get("positions", {})
     if not isinstance(positions, dict) or not all(isinstance(v, str) for v in positions.values()):
         raise ValueError("invalid checked positions in review")
-    return Decisions(aside=strings("aside"), apart=pairs("apart"), distinct=pairs("distinct"),
-                     tray=data["tray"], notes=notes, checked=strings("checked"),
-                     positions=positions)
+    choices = Decisions(aside=strings("aside"), apart=pairs("apart"), distinct=pairs("distinct"),
+                        tray=data["tray"], notes=notes, checked=strings("checked"),
+                        positions=positions)
+    return choices, data.get("baseline")
 
 
 def _palette(group):
@@ -184,7 +189,9 @@ def _csv(path, keys, rows):
 
 def save_records(directory, data):
     dump(directory/"placements.json", data)
-    dump(directory/"review.json", data["review"])
+    baseline = {p["id"]: [p["group"], p["pose"]] if p["group"] else None
+                for p in data["pieces"]}
+    dump(directory/"review.json", dict(data["review"], baseline=baseline))
     _csv(directory/"inventory.csv",
          ["id", "file", "status", "group", "repeat_of", "triangles", "area_mm2",
           "thickness_mm", "edge_samples", "colour", "sha256"], data["pieces"])

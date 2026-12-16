@@ -89,6 +89,7 @@ function header(){
     $$("[data-icon]").forEach(el=>el.innerHTML=svg(el.dataset.icon));
     $("metrics").innerHTML=[[pieces.length,"scans"],[tray.counts.placed,"placed"],[allJoins.length,"joins"],[loose.length,"unplaced"]].map(([n,label])=>`<span><b>${n}</b> ${label}</span>`).join("");
     $("assembly-count").textContent=groups.length;
+    $("compare").hidden=!gallery.comparison;
     $("turn").max=ring-1;
     status();
 }
@@ -106,6 +107,7 @@ function changePage(where){
     if(page==="assemblies"){rail();inspect();paint()}
     if(page==="scans")catalogue();
     if(page==="review")summary();
+    if(page==="changes")compareFits();
     if(innerWidth<=710)window.scrollTo(0,0);
 }
 function rail(){
@@ -446,6 +448,9 @@ function summary(){
 
 
 function save(){
+    // Always compare the next fit with this report. Never forward a
+    // baseline from an older set of notes opened in this window.
+    review.baseline=Object.fromEntries(pieces.map(p=>[p.id,p.group?[p.group,p.pose]:null]));
     review.positions=Object.fromEntries(review.checked.map(id=>[id,contacts[id].pose_id]));
     const url=URL.createObjectURL(new Blob([JSON.stringify(review,null,2)+"\n"],{type:"application/json"}));
     const a=document.createElement("a");

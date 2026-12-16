@@ -14,4 +14,5 @@ def page(data, gallery):
             .replace("/*SCRIPT*/", (assets/"app.js").read_text(encoding="utf-8"))
             .replace("/*SECTION_SCRIPT*/", (assets/"section.js").read_text(encoding="utf-8"))
             .replace("/*SHEET_SCRIPT*/", (assets/"sheet.js").read_text(encoding="utf-8"))
+            .replace("/*COMPARISON_SCRIPT*/", (assets/"comparison.js").read_text(encoding="utf-8"))
             .replace("/*PAYLOAD*/", payload))

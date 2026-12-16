@@ -21,6 +21,10 @@ reading each OBJ and GLB back. The close-ups and cross-sections in
 Review the fitted pieces there,
 save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
+From 0.3, saved reviews include the earlier placements for a paired view.
+After a new fit and model export, **Compare fits** holds the largest
+shared sherd still and renders both groups at one scale. The solver
+receives the decisions alone.
 From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a
 folder, set units and review the results. Its `tray_client.py` submits this
 route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request

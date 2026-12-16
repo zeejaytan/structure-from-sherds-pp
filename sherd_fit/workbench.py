@@ -9,13 +9,13 @@ import re
 from tempfile import mkdtemp
 import time
 
-import numpy as np
-
+from .comparison import compare
 from .engine import solve
 from .gallery import PRESETS, pictures, thumbnail
+from .geometry import checked_pose
 from .intake import UNITS, digest, paths_in
 from .models import write_models
-from .record import dump, manifest, read_decisions, save_records
+from .record import dump, manifest, read_review, save_records
 from .report import page
 
 
@@ -113,7 +113,7 @@ def _check_source(source, data):
 
 
 def publish(result, source, out, *, title=None, workers=1, quality="standard", glb=True,
-            progress=print, delivery="models"):
+            progress=print, delivery="models", baseline=None):
     source = Path(source)
     out = _destination(source, out)
     if quality not in PRESETS or workers < 1:
@@ -127,6 +127,8 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         write_models(source, work, data, workers, glb, progress)
         exported = time.perf_counter()
         gallery = pictures(source, data, workers, quality, progress)
+        if baseline is not None:
+            gallery["comparison"] = compare(source, data, baseline, workers, progress)
         thumbnail(gallery, work/"preview.png")
         _check_source(source, data)
         finish = time.perf_counter()
@@ -149,10 +151,10 @@ def assemble(source, out, *, units, review=None, workers=1, title=None, quality=
     _destination(source, out)
     if quality not in PRESETS:
         raise ValueError("invalid report quality")
-    decisions = read_decisions(review) if review else None
+    decisions, baseline = read_review(review) if review else (None, None)
     result = solve(paths_in(source), units, workers, decisions, progress)
     return publish(result, source, out, title=title, workers=workers, quality=quality,
-                   glb=glb, progress=progress, delivery=delivery)
+                   glb=glb, progress=progress, delivery=delivery, baseline=baseline)
 
 
 def _check_placements(source, data):
@@ -174,13 +176,7 @@ def _check_placements(source, data):
                 raise ValueError("an unplaced sherd must not have a pose")
             continue
         groups[p["group"]].append(p["id"])
-        t = np.asarray(p["pose"], dtype=float)
-        if (t.shape != (4, 4) or not np.all(np.isfinite(t))
-                or not np.allclose(t[3], [0, 0, 0, 1], rtol=0, atol=1.e-8)
-                or not np.allclose(t[:3, :3].T @ t[:3, :3], np.eye(3), rtol=0, atol=1.e-7)
-                or np.linalg.det(t[:3, :3]) < 0):
-            raise ValueError(f"pose is not a rigid movement for {p['id']}")
-        p["pose"] = t.tolist()
+        p["pose"] = checked_pose(p["pose"], p["id"]).tolist()
     for g in data["groups"]:
         if groups[g["id"]] != g["members"] or len(g["members"]) < 2:
             raise ValueError("assembly membership does not match the inventory")

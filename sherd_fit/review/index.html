@@ -23,7 +23,7 @@
     <button id="save" class="primary"><span data-icon="download"></span>Save review</button>
   </div>
 </header>
-<div class="traybar"><h1 id="title"></h1><div class="metrics" id="metrics"></div></div>
+<div class="traybar"><h1 id="title"></h1><button id="compare" class="secondary" data-page="changes" hidden>Compare fits</button><div class="metrics" id="metrics"></div></div>
 <main id="assemblies" class="workspace">
   <aside class="rail" aria-label="Select an assembly">
     <div class="topline"><h2>Assemblies</h2><span class="num" id="assembly-count"></span></div>
@@ -68,6 +68,7 @@
 </main>
 <main class="listing" id="scans" hidden></main>
 <main class="listing" id="review" hidden></main>
+<main class="listing" id="changes" hidden></main>
 <main class="listing" id="sheet" hidden></main>
 <dialog id="helpbox">
   <div class="row"><h2>Reading this tray</h2><button class="square" id="dismiss" data-icon="close" aria-label="Close"></button></div>
@@ -100,5 +101,6 @@
 <script>/*SCRIPT*/</script>
 <script>/*SECTION_SCRIPT*/</script>
 <script>/*SHEET_SCRIPT*/</script>
+<script>/*COMPARISON_SCRIPT*/</script>
 </body>
 </html>

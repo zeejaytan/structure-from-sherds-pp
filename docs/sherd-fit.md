@@ -142,6 +142,22 @@ Check marks follow a pair only while its relative position stays the same.
 A revised placement clears the check. **My review** keeps the notes, even
 when the join has gone. Select an ID there to return to a current join or sherd.
 
+## Compare two fits
+
+When you use a review saved in Sherd Fit 0.3 or later, open **Compare fits**
+in the revised report. Each pair of views holds the largest shared sherd
+still at the same magnification. Change the viewing angle to look behind
+the vessel or down through its rim. Orange picks out pieces in the earlier
+group only, green those in the current group only. Select a sherd ID to
+see its current status.
+
+One assembly can split into several. Two assemblies can also join.
+The comparison follows the sherds they share, even if the assembly
+numbers change. Movement is the largest shift of a shared scan vertex
+relative to the fixed sherd. Whole-group turns disappear from this measure.
+The earlier poses are used only to draw this comparison after the solver
+has finished. Older review files still apply decisions without these views.
+
 ## Take the result into a 3D viewer
 
 Open a file in `models/` on the processing machine. Each assembly has an

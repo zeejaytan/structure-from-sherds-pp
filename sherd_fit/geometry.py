@@ -31,6 +31,21 @@ def inverse(t):
     return rigid(r, -r @ t[:3, 3])
 
 
+def checked_pose(raw, name):
+    """Validate a rigid transform supplied by an offline record."""
+    try:
+        t = np.asarray(raw, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"invalid pose for {name}") from exc
+    if (t.shape != (4, 4) or not np.all(np.isfinite(t))
+            or not np.allclose(t[3], [0, 0, 0, 1], rtol=0, atol=1.e-8)
+            or np.max(np.abs(t[:3, :3])) > 1.000001
+            or not np.allclose(t[:3, :3].T @ t[:3, :3], np.eye(3), rtol=0, atol=1.e-7)
+            or np.linalg.det(t[:3, :3]) < 0):
+        raise ValueError(f"pose is not a rigid movement for {name}")
+    return t
+
+
 def move(t, p):
     return p @ t[:3, :3].T + t[:3, 3]
 
