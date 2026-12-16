@@ -56,3 +56,7 @@ function compareFits(){
         box.querySelector(`[data-view="${pairView}"]`).focus({preventScroll:true});
     };
 }
+if(comparison&&location.hash==="#compare"){
+    pairView=2;
+    changePage("changes");
+}

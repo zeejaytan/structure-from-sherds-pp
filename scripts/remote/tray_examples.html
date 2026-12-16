@@ -47,6 +47,10 @@ figcaption{color:var(--muted);font-size:11px}
 .evidence summary{color:var(--green);cursor:pointer;font-weight:600}
 .evidence summary span{display:inline-block;font-weight:400;font-size:14px;color:var(--muted);margin-left:12px}
 .evidence .guide{margin:14px 0 2px}
+.study{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 22px;border-bottom:1px solid var(--border)}
+.study>.evidence{border:0;flex:1 1 370px}
+.study>.evidence[open]{flex-basis:100%}
+.study>a{font-size:14px;font-weight:600;margin:0 5px 14px}
 .evidence a{display:block;margin:10px 0;font-weight:600}
 nav{gap:6px}
 nav button{padding:7px 14px;border-radius:28px;border:1px solid var(--border);font-weight:600;font-size:14px}
@@ -102,9 +106,9 @@ nav button{font-size:13px;padding:6px 11px}.guide{padding:22px}
       <div class="selector" role="group" aria-label="Preview an assembly"><!--PICKER--></div>
     </div>
   </section>
-  <!--EVIDENCE-->
+  <div class="study"><!--EVIDENCE--><!--REVISION--></div>
   <div class="row">
-    <h2 id="tray-count">20 example trays</h2>
+    <h2 id="tray-count"><!--COUNT--> example trays</h2>
     <nav aria-label="Filter examples">
       <button aria-pressed="true">All</button><button aria-pressed="false">Scans</button>
       <button aria-pressed="false">Digital</button><button aria-pressed="false">Simulated</button>

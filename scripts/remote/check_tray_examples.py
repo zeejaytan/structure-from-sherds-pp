@@ -25,6 +25,8 @@ TRAYS = {
     "gap52": ("Scans", "A disputed position", "The reference for D26 disagrees with where the scanned shape fits. Three joins need separate interpretation."),
     "control": ("Scans", "The eight-piece bowl", "A small example to practise checking a join, measuring a section and saving a note."),
     "sim100": ("Simulated", "One vessel in 100 pieces", "A continuous rim and foot. These pieces were generated independently on different grids."),
+    "twins100": ("Simulated", "Two identical vessels", "Two copies of one form, each broken independently into 50 pieces. Check where the breaks meet the rims."),
+    "twins80": ("Simulated", "Identical forms with missing clay", "Each vessel has 40 surviving pieces out of 56. A similar shape can make two unrelated breaks look convincing."),
     "worn80": ("Simulated", "Missing and worn edges", "Only 80 of 112 pieces are present. Find the small connected section separate from the main vessel."),
     "sim40": ("Simulated", "One vessel in 40 pieces", "The same general form as the 100-piece example, with a different pattern of breaks."),
     "copies": ("Challenges", "Two of every form", "Two different breakages of each of five digital forms. Similar curves make misleading joins possible."),
@@ -219,7 +221,27 @@ def fit_evidence(root, record):
     </details>"""
 
 
-def build(root, records, evidence):
+def revision(root):
+    folder = root/"compare-demo"
+    if not folder.is_dir():
+        return
+    raw = (folder/"review.html").read_text(encoding="utf8")
+    payload = json.loads(raw.split('id="payload">', 1)[1].split("</script>", 1)[0])
+    example, panels = payload["record"], payload["gallery"]["comparison"]
+    before = load(root/"control/placements.json")
+    require(example == load(folder/"placements.json") and before["tray"] == example["tray"],
+            "different revision tray")
+    row, = panels["changed"]
+    require(row["shared"] == 7 and row["before_only"] == ["S004"] and not row["after_only"]
+            and example["counts"]["set_aside"] == 1 and len(row["views"]) == 4,
+            "incorrect comparison")
+    example["delivery"] = "example"
+    for group in example["groups"]:
+        group["models"] = []
+    return payload
+
+
+def build(root, records, evidence, revised):
     # Keep the original trial evidence intact. The featured example uses
     # today's review controls with the already checked record and images.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -228,6 +250,11 @@ def build(root, records, evidence):
     raw = (root/"full100/review.html").read_text(encoding="utf8")
     payload = json.loads(raw.split('id="payload">', 1)[1].split("</script>", 1)[0])
     (root/"featured.html").write_text(review_page(payload["record"], payload["gallery"]), encoding="utf8")
+    compare = ""
+    if revised:
+        report = review_page(revised["record"], revised["gallery"])
+        (root/"revision.html").write_text(report, encoding="utf8")
+        compare = '<a href="revision.html#compare">Compare two fits of the same bowl ↗</a>'
     hero = records["full100"]
     photos, picker = [], []
     for i, (view, count) in enumerate(zip(hero["views"], hero["counts"]), 1):
@@ -239,7 +266,8 @@ def build(root, records, evidence):
     cards = "".join(card(n, r) for n, r in records.items())
     path = Path(__file__).with_name("tray_examples.html")
     page = path.read_text(encoding="utf8")
-    for tag, text in [("EVIDENCE", evidence), ("CARDS", cards),
+    for tag, text in [("EVIDENCE", evidence), ("CARDS", cards), ("REVISION", compare),
+                      ("COUNT", str(len(records))),
                       ("FIGURES", "".join(photos)), ("PICKER", "".join(picker)),
                       ("VERSION", html.escape(hero["version"]))]:
         page = page.replace("<!--"+tag+"-->", text)
@@ -268,8 +296,9 @@ def main():
               f"{x['seated']:3} seated  {x['under_5deg_2mm']:3}/{x['joins']:<3} close links "
               f"max {x['maximum_mm']} mm  {x['with_export_s']:.1f} s")
     evidence = fit_evidence(args.directory, load(args.directory/"full100/placements.json"))
+    revised = revision(args.directory)
     if not args.check_only:
-        build(args.directory, records, evidence)
+        build(args.directory, records, evidence, revised)
         print("Open", args.directory/"index.html")
 
 
