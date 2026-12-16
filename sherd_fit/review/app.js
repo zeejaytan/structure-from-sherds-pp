@@ -16,7 +16,8 @@ const {ring}=gallery;
 const canvas=$("image"), ctx=canvas.getContext("2d");
 canvas.width=W;canvas.height=H;
 const stage=$("stage");
-let group=groups.find(g=>g.id===location.hash.slice(1))||groups[0];
+const [startGroup,startJoin]=location.hash.slice(1).split("/");
+let group=groups.find(g=>g.id===startGroup)||groups[0];
 let page=group?"assemblies":"scans", selected=null, join=null;
 let lastSelection=null, filter="all", category="all", search="", review=tray.review;
 let side=0, angle="side", zoom=1, pan=[0,0], flip=false, mono=false, drag=null;
@@ -113,9 +114,9 @@ function rail(){
         <img alt="" src="${gallery.views[g.id][0].picture}">
         <span><strong>${g.id} · ${units(g.members.length,"sherd")}</strong><small>${units(g.contacts.length,"join")}</small></span></button>`).join("");
     $("groups").scrollTop=scroll;$("groups").scrollLeft=left;
+    $("loose").innerHTML=`<button data-action="loose"><span>${svg("tray")}Unplaced</span><b class="num">${loose.length}</b></button>`;
     const current=$("groups").querySelector('[aria-current="true"]');
     if(current)current.scrollIntoView({block:"nearest",inline:"nearest"});
-    $("loose").innerHTML=`<button data-action="loose"><span>${svg("tray")}Unplaced</span><b class="num">${loose.length}</b></button>`;
     $("which").textContent=`Assembly ${group.id}`;
     $("dimensions").textContent=group.extents_mm?group.extents_mm.map(Math.round).join(" × ")+" mm":units(group.members.length,"sherd");
 }

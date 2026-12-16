@@ -9,9 +9,9 @@ function sectionColour(id){
     const factor=Math.min(1,103/(rgb[0]*.21+rgb[1]*.72+rgb[2]*.07));
     return "rgb("+rgb.map(v=>Math.round(v*factor)).join(",")+")";
 }
-function openSection(){
+function openSection(magnification=1){
     if(!join||!gallery.pairs[join.id])return;
-    pairSide=0;pairZoom=1;points=[];
+    pairSide=0;pairZoom=magnification;points=[];
     pairCut=gallery.pairs[join.id].sections.findIndex(s=>s.offset===0);
     displaySection();
     if(!pairbox.open)pairbox.showModal();
@@ -201,3 +201,7 @@ pairbox.addEventListener("keydown",e=>{
     }
 });
 pairbox.addEventListener("close",()=>document.querySelector(".inspect-section")?.focus({preventScroll:true}));
+if(startJoin&&group&&group.id===startGroup&&group.contacts.some(c=>c.id===startJoin)){
+    showJoin(startJoin);
+    openSection(4);
+}

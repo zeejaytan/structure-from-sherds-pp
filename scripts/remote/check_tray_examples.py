@@ -8,10 +8,12 @@ import argparse
 from collections import Counter
 import csv
 import html
+from itertools import combinations
 import json
 import math
 from pathlib import Path
 import re
+from statistics import median
 import sys
 
 
@@ -151,7 +153,73 @@ def card(name, record):
     </article>"""
 
 
-def build(root, records):
+def fit_evidence(root, record):
+    """Optional physical check, bound to the exact featured placements."""
+    folder = root/"physical-full100"
+    if not folder.is_dir():
+        return ""
+    solids, readings = load(folder/"overlap.json"), load(folder/"rays.json")
+    require(solids["tray"] == readings["tray"] == record["tray"], "wrong physical check")
+    joins = {c["id"]: g["id"] for g in record["groups"] for c in g["contacts"]}
+    expected = {p for g in record["groups"] for p in combinations(sorted(g["members"]), 2)}
+    pairs = solids["pairs"]
+    require({tuple(r["ids"]) for r in pairs} == expected and len(pairs) == len(expected),
+            "incomplete pair inventory")
+    require(solids["minimum_radius_mm"] == .35, "unexpected ball threshold")
+    valid = [r for r in pairs if r["reference"]["status"] != "open or inconsistent"]
+    require(all((r["reference"]["status"] != "open or inconsistent") == (r["fit"]["status"] != "open or inconsistent") for r in pairs),
+            "different pair selection for the overlap test")
+    totals = []
+    for side in ("reference", "fit"):
+        hits = [r[side] for r in valid if r[side]["status"] == "inside"]
+        for row in hits:
+            require(row["radius_mm"] >= .35 and len(row["surfaces"]) == 2 and all(
+                abs(abs(h["winding"])-1) <= .001 and h["distance"] >= row["radius_mm"]
+                for h in row["surfaces"]), "unverified overlap")
+        totals.append(len(hits))
+    require(readings["confirmed_rays"] == 12*sum(totals), "missing parity check")
+    gaps = {}
+    for row in readings["links"]:
+        a, b = row["crossings"]
+        require(len(a) == len(b) == row["n"] == 11 and None not in a+b, "incomplete section")
+        gap = median(y-x for x, y in zip(a, b))
+        require(abs(gap-row["gap"]) < 1.e-9, "incorrect gap")
+        gaps[row["join"]] = gap
+    require(gaps.keys() == joins.keys() and len(gaps) == len(readings["links"]), "missing join")
+    require((folder/"overlap-reference.png").is_file(), "missing section plate")
+    close = sum(abs(v) < .25 for v in gaps.values())
+
+    def link(key):
+        group = joins[key]
+        require(re.fullmatch(r"A[0-9]+", group) and re.fullmatch(r"S[0-9]+-S[0-9]+", key),
+                "invalid section link")
+        kind = "gap" if gaps[key] > 0 else "overlap"
+        return (f'<a href="featured.html#{group}/{key}">{abs(gaps[key]):.2f} mm {kind}'
+                f' &nbsp; · &nbsp; {key.replace("-", " and ")} ↗</a>')
+
+    return f"""<details class="evidence">
+      <summary>How closely do the pieces meet? <span>Inspect two measured joins</span></summary>
+      <div class="guide">
+        <div><h3>Through the centre of a join</h3>
+          <p>Each join was measured at 11 points across the middle half of the wall in one cut.
+          The middle reading was within 0.25 mm of contact at {close} of {len(gaps)} joins.
+          Open the two extremes to check them yourself.</p>
+          {link(min(gaps, key=gaps.get))}{link(max(gaps, key=gaps.get))}
+          <p>The viewer also shows an estimate along the whole join. The two measurements can differ.</p>
+        </div>
+        <div><h3>Can both pieces fit in that space?</h3>
+          <p>We looked for a sphere at least 0.70 mm across inside both scans at once.
+          Of {len(valid)} testable pairs, {totals[0]} showed this overlap at the supplied reference positions
+          and {totals[1]} at the proposed positions.</p>
+          <a href="physical-full100/overlap-reference.png">Compare the same cuts side by side ↗</a>
+          <p>{len(pairs)-len(valid)} pairs could not be tested because of open or inconsistent surfaces.
+          The search can miss overlaps. Check the original pieces before relying on a fit.</p>
+        </div>
+      </div>
+    </details>"""
+
+
+def build(root, records, evidence):
     # Keep the original trial evidence intact. The featured example uses
     # today's review controls with the already checked record and images.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -171,7 +239,8 @@ def build(root, records):
     cards = "".join(card(n, r) for n, r in records.items())
     path = Path(__file__).with_name("tray_examples.html")
     page = path.read_text(encoding="utf8")
-    for tag, text in [("CARDS", cards), ("FIGURES", "".join(photos)), ("PICKER", "".join(picker)),
+    for tag, text in [("EVIDENCE", evidence), ("CARDS", cards),
+                      ("FIGURES", "".join(photos)), ("PICKER", "".join(picker)),
                       ("VERSION", html.escape(hero["version"]))]:
         page = page.replace("<!--"+tag+"-->", text)
     with (root/"results.csv").open("w", encoding="utf-8-sig", newline="") as stream:
@@ -198,8 +267,9 @@ def main():
         print(f"{name:12}  {x['placed']:3}/{x['scans']:<3} placed "
               f"{x['seated']:3} seated  {x['under_5deg_2mm']:3}/{x['joins']:<3} close links "
               f"max {x['maximum_mm']} mm  {x['with_export_s']:.1f} s")
+    evidence = fit_evidence(args.directory, load(args.directory/"full100/placements.json"))
     if not args.check_only:
-        build(args.directory, records)
+        build(args.directory, records, evidence)
         print("Open", args.directory/"index.html")
 
 

@@ -36,20 +36,25 @@ p{color:var(--muted)}
 .primary:hover{background:#0b4239;text-decoration:none}
 .primary span{margin-left:12px}
 .preview{flex:1;min-width:0;text-align:center;padding:12px 12px 24px}
-figure img{display:block;width:100%;height:clamp(270px,31vw,384px);object-fit:contain;mix-blend-mode:multiply}
+figure img{display:block;width:100%;height:clamp(270px,31vw,384px);object-fit:contain}
 figcaption{color:var(--muted);font-size:11px}
 .selector{margin:12px auto 0;gap:4px;justify-content:center}
 .selector button{border:1px solid transparent;font-weight:600;padding:0;height:35px;width:35px;border-radius:50%;font-size:13px}
 .selector button:hover,nav button:hover{background:#e7eae2}
 .selector button[aria-pressed=true],nav button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
 .row{margin:44px 0 18px}
+.evidence{border-bottom:1px solid var(--border);padding:18px 0 15px;margin:0 6px}
+.evidence summary{color:var(--green);cursor:pointer;font-weight:600}
+.evidence summary span{display:inline-block;font-weight:400;font-size:14px;color:var(--muted);margin-left:12px}
+.evidence .guide{margin:14px 0 2px}
+.evidence a{display:block;margin:10px 0;font-weight:600}
 nav{gap:6px}
 nav button{padding:7px 14px;border-radius:28px;border:1px solid var(--border);font-weight:600;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 article{border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 article:hover{border-color:#749187}
 .cover{background:var(--paper);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-.cover img{display:block;width:100%;height:228px;object-fit:contain;mix-blend-mode:multiply;padding:18px 0 12px}
+.cover img{display:block;width:100%;height:228px;object-fit:contain;padding:18px 0 12px}
 .cover span,.cover b{position:absolute;top:12px}
 .cover span{left:14px;font-weight:600;color:var(--muted);font-size:12px}
 .cover b{right:14px;color:var(--green);font-size:20px;line-height:1}
@@ -71,6 +76,7 @@ header{height:62px;font-size:13px}.brand{font-size:22px}.brand svg{width:28px}
 .story p:not(.kicker){margin:14px 0 18px}.hero-links{gap:10px 16px}
 figure img{height:228px}.preview{padding-top:12px}
 .selector{gap:2px}.selector button{width:32px;height:32px}
+.evidence summary span{display:block;margin:4px 0 0 18px}
 .grid,.guide{grid-template-columns:1fr;gap:16px}.row{margin:32px 0 16px}
 nav button{font-size:13px;padding:6px 11px}.guide{padding:22px}
 }
@@ -96,6 +102,7 @@ nav button{font-size:13px;padding:6px 11px}.guide{padding:22px}
       <div class="selector" role="group" aria-label="Preview an assembly"><!--PICKER--></div>
     </div>
   </section>
+  <!--EVIDENCE-->
   <div class="row">
     <h2 id="tray-count">20 example trays</h2>
     <nav aria-label="Filter examples">
