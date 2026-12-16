@@ -12,10 +12,11 @@ import time
 import numpy as np
 
 from .engine import solve
-from .gallery import PRESETS, page, pictures, thumbnail
+from .gallery import PRESETS, pictures, thumbnail
 from .intake import UNITS, digest, paths_in
 from .models import write_models
 from .record import dump, manifest, read_decisions, save_records
+from .report import page
 
 
 def _destination(source, out):

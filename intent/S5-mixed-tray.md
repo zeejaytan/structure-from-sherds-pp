@@ -6,8 +6,9 @@
 
 A conservator should be able to start with a directory of sherds. Sorting, posing and review must work without a vessel count, a base, a file naming scheme, or an answer key. Keep missing areas empty. An isolated sherd or a group separated by missing material needs a visible place in the result.
 
-Weight: The earlier S4 evaluation was on separate vessels. It does not test sorting.
-Next: Run blind mixes and check each group against the hidden reference after fitting.
+Sherd Fit separated eight real vessels in three shuffled trays of 100 scans from the same pool. The largest real object contributed 31 pieces. A single 100-piece pot worked in three simulations. Missing neighbours can leave separate sections. The proposed joins need checking, especially when scans are repeated or incomplete.
+
+The earlier S4 evaluation was on separate vessels. For S5, scoring follows fitting and uses withheld transforms. On the first 100-scan tray, 86 of 187 direct joins agreed with the supplied reference within both 5 degrees and 2 mm. Check the physical fit and release record before closing.
 
 ## Done when
 

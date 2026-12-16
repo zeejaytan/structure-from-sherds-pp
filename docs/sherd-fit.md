@@ -27,6 +27,10 @@ vessel. A tray may yield no safe joins.
 Double-click [Sherd Fit.cmd](../scripts/remote/Sherd%20Fit.cmd).
 The window uses the existing Windows Python and Tk installation.
 
+For a first look, choose **Example trays** if available. Pick a vessel
+in the preview and choose **Open this assembly**. The examples are local
+review files. Opening one does not submit a job or transfer any scans.
+
 1. Choose **On Spartan** for an existing scan directory or **This computer**
    to browse a local folder. The latter asks you to check the file count
    and amount of data before copying the meshes to Spartan.
@@ -35,6 +39,7 @@ The window uses the existing Windows Python and Tk installation.
    unchecked to keep full 3D files.
 3. Choose **Assemble tray**. The job number is saved in **Recent trays**.
    After submission you can close the window and use **Resume job** later.
+   The client checks the downloaded files against the job's recorded hashes.
 4. Use **Open review** to inspect the fit. **Folder** opens the local report
    and the tables. **3D files** gives the Spartan model location. After a
    preview, **Make models** will build them from the saved positions.
@@ -95,16 +100,21 @@ connection, installation or account is required for review.
    view, look from both ends and check the scale bar. Colours repeat and serve
    only to distinguish neighbours. The upright direction is a display guess.
 2. Inspect **Priority** joins first. Select a row to focus the two sherds.
-   A single link may hold a whole section to the rest. A second route through
+   A single link may hold a whole section to the rest. Check the count
+   of sherds that depend on that link. A second route through
    the neighbours provides additional evidence. Both routes can still be wrong.
    Choose **Inspect section** to see that pair alone from both sides. Move
    the dashed line along the join with the cut buttons. The coloured outlines
    show where the actual scan triangles intersect the chosen plane, in mm.
-   Zoom the plot to examine the gap. The arrows step through the assembly's
+   Zoom the plot and choose two points on the outlines to measure their
+   straight-line distance in this slice. Add the reading to the join note
+   before moving to another cut. A reading depends on the points you choose.
+   The arrows step through the assembly's
    joins. A missing outline may mean the plane has run off the sherd.
 3. Compare the contour, wall thickness, alignment, surface detail and any
    decoration on the actual scans. The contact length is estimated from
-   samples. A negative signed separation indicates local overlap. Variation
+   samples. For broad broken faces the report gives an estimated area in
+   square millimetres instead. A negative signed separation indicates local overlap. Variation
    describes uneven separation along the sampled break. The wall step
    estimates offset between adjacent wall surfaces. None is a probability.
 4. Check **All sherds**, including the unplaced filter. A possible repeat is

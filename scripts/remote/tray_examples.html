@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Example trays · Sherd Fit</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#193b35;--muted:#546660;--green:#145649;--paper:#f6f5f0;--border:#d7ded5;--clay:#984524}
+body{margin:0;background:#fffefa;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header,.end{max-width:1240px;padding:0 clamp(18px,4vw,60px);margin:auto}
+header,.brand,.row,footer,nav,.end,.hero-links,.selector,.hero,.counts{display:flex;align-items:center}
+header,.row,.end{justify-content:space-between;gap:15px}
+header{height:75px}
+.brand{font:27px Georgia,serif;gap:11px;letter-spacing:-.6px}
+.brand svg{width:36px;fill:#b7623f}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+button,a{touch-action:manipulation}
+button{cursor:pointer;background:transparent;color:inherit;font:inherit;border:0}
+:focus-visible{outline:3px solid #d18043;outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font:400 clamp(36px,5.2vw,67px)/1.02 Georgia,serif;letter-spacing:-.035em}
+h2{font-size:clamp(28px,3.5vw,40px)}
+h3{font-size:25px;line-height:1.14;letter-spacing:-.025em}
+p{color:var(--muted)}
+.kicker,figcaption,.numbers{font-size:12px;letter-spacing:.1em;font-weight:650;text-transform:uppercase;color:var(--clay)}
+.hero{background:var(--paper);border:1px solid #e7e5dc;border-radius:22px;overflow:hidden}
+.story{flex:1.05;padding:clamp(24px,4vw,64px) 0 clamp(24px,4vw,64px) clamp(24px,4vw,64px)}
+.story .kicker{margin-bottom:20px}
+.story p:not(.kicker){max-width:410px;margin:22px 0 26px;font-size:17px}
+.hero-links,.row,.end,nav{flex-wrap:wrap}
+.hero-links{gap:12px 22px;font-weight:600}
+.primary{padding:14px 22px;background:var(--green);border-radius:10px;color:#fff}
+.primary:hover{background:#0b4239;text-decoration:none}
+.primary span{margin-left:12px}
+.preview{flex:1;min-width:0;text-align:center;padding:12px 12px 24px}
+figure img{display:block;width:100%;height:clamp(270px,31vw,384px);object-fit:contain;mix-blend-mode:multiply}
+figcaption{color:var(--muted);font-size:11px}
+.selector{margin:12px auto 0;gap:4px;justify-content:center}
+.selector button{border:1px solid transparent;font-weight:600;padding:0;height:35px;width:35px;border-radius:50%;font-size:13px}
+.selector button:hover,nav button:hover{background:#e7eae2}
+.selector button[aria-pressed=true],nav button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+.row{margin:44px 0 18px}
+nav{gap:6px}
+nav button{padding:7px 14px;border-radius:28px;border:1px solid var(--border);font-weight:600;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+article{border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+article:hover{border-color:#749187}
+.cover{background:var(--paper);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.cover img{display:block;width:100%;height:228px;object-fit:contain;mix-blend-mode:multiply;padding:18px 0 12px}
+.cover span,.cover b{position:absolute;top:12px}
+.cover span{left:14px;font-weight:600;color:var(--muted);font-size:12px}
+.cover b{right:14px;color:var(--green);font-size:20px;line-height:1}
+.copy{display:flex;flex:1;flex-direction:column;padding:21px}
+.numbers{font-size:12px;letter-spacing:.01em;text-transform:none;margin-bottom:11px}
+.numbers i{padding:0 4px;font-style:normal}
+h3 a{color:inherit}
+h3+p{margin:12px 0 22px;font-size:15px}
+footer{gap:6px 14px;flex-wrap:wrap;font-size:13px;border-top:1px solid #e3e7df;padding-top:13px;margin-top:auto;font-weight:600}
+footer a:last-child{margin-left:auto}
+.guide{margin-top:38px;padding:30px;background:#edf2ec;border-radius:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:32px}
+.guide p{font-size:15px;margin-top:8px}
+.end{padding-block:26px 40px;color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:935px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-links{font-size:14px}.story p:not(.kicker){font-size:16px}.primary{padding:12px 14px}}
+@media(max-width:730px){
+header{height:62px;font-size:13px}.brand{font-size:22px}.brand svg{width:28px}
+.hero{display:block}.story{padding:24px 20px 0}.story .kicker{margin-bottom:13px}
+.story p:not(.kicker){margin:14px 0 18px}.hero-links{gap:10px 16px}
+figure img{height:228px}.preview{padding-top:12px}
+.selector{gap:2px}.selector button{width:32px;height:32px}
+.grid,.guide{grid-template-columns:1fr;gap:16px}.row{margin:32px 0 16px}
+nav button{font-size:13px;padding:6px 11px}.guide{padding:22px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>Sherd Fit</div>
+  <a href="#guide">Reading the results ↓</a>
+</header>
+<main>
+  <section class="hero" aria-label="Featured example">
+    <div class="story">
+      <p class="kicker">Example trays &nbsp; / &nbsp; Scanned pottery</p>
+      <h1>100 sherds.<br>Eight vessels.</h1>
+      <p>Explore a mixed tray from the first scan to the assembled vessels. Turn each group, inspect a break and measure the gap between the pieces.</p>
+      <div class="hero-links">
+        <a class="primary" href="featured.html#A01">Open this assembly <span aria-hidden="true">→</span></a>
+        <a href="full100/tray-before.png">See the input tray</a>
+      </div>
+    </div>
+    <div class="preview" aria-live="polite"><!--FIGURES-->
+      <div class="selector" role="group" aria-label="Preview an assembly"><!--PICKER--></div>
+    </div>
+  </section>
+  <div class="row">
+    <h2 id="tray-count">20 example trays</h2>
+    <nav aria-label="Filter examples">
+      <button aria-pressed="true">All</button><button aria-pressed="false">Scans</button>
+      <button aria-pressed="false">Digital</button><button aria-pressed="false">Simulated</button>
+      <button aria-pressed="false">Challenges</button>
+    </nav>
+  </div>
+  <section class="grid" aria-labelledby="tray-count"><!--CARDS--></section>
+  <section class="guide" id="guide">
+    <div><h3>How to read a tray</h3>
+    <p>Each group is a proposed fit. One pot can form several groups. Even when every scan is placed, some clay may be missing. The colours distinguish pieces and can repeat. Empty areas stay open.</p>
+    <p>Select a join and choose <strong>Inspect section</strong>. At higher magnification, select two points on the outlines to measure between them. Use <strong>Save review</strong> to keep your notes.</p></div>
+    <div><h3>What was tested</h3>
+    <p>Scans come from physical objects. Digital examples use different breaks of the same five forms. Simulated examples use a generated vessel. Some trays share pieces, so their counts should stay separate.</p>
+    <p><strong>Before</strong> shows the shuffled inputs. <strong>Result</strong> compares fitted and reference positions. The key maps scan numbers to their sources. These examples contain the review records. Full 3D models are created on the processing machine.</p></div>
+  </section>
+</main>
+<div class="end"><span>Sherd Fit <!--VERSION--> &nbsp; / &nbsp; Offline collection</span><a href="results.csv" download>Download the trial table ↓</a></div>
+<script>
+const selectors=[...document.querySelectorAll(".selector button")];
+const photos=[...document.querySelectorAll(".preview figure")];
+for(const [n,button] of selectors.entries())button.onclick=()=>{
+    selectors.forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
+    photos.forEach((photo,i)=>photo.hidden=i!==n);
+    document.querySelector(".primary").href="featured.html#A"+String(n+1).padStart(2,"0");
+};
+const tabs=[...document.querySelectorAll("nav button")];
+for(const button of tabs)button.onclick=()=>{
+    tabs.forEach(b=>b.setAttribute("aria-pressed",b===button));
+    let total=0;
+    for(const card of document.querySelectorAll("article")){
+        card.hidden=button.textContent!=="All" && card.dataset.family!==button.textContent;
+        if(!card.hidden)total++;
+    }
+    document.getElementById("tray-count").textContent=total+" example trays";
+};
+</script>
+</body>
+</html>

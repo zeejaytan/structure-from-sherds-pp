@@ -8,8 +8,6 @@ from the original triangles with a common scale, never warped from another.
 import base64
 from concurrent.futures import ProcessPoolExecutor
 from io import BytesIO
-import json
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, features
@@ -160,16 +158,3 @@ def thumbnail(gallery, dest):
     im = Image.open(BytesIO(base64.b64decode(src.split(",", 1)[1])))
     im.thumbnail((118, 96), Image.Resampling.LANCZOS)
     im.save(dest)
-
-
-def page(data, gallery):
-    assets = Path(__file__).parent / "review"
-    template = (assets / "index.html").read_text(encoding="utf-8")
-    # No untrusted string becomes script, markup, a path or a fetched URL.
-    payload = json.dumps(dict(record=data, gallery=gallery), ensure_ascii=True,
-                         allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
-    return (template.replace("/*STYLES*/", (assets/"style.css").read_text(encoding="utf-8"))
-            .replace("/*SCRIPT*/", (assets/"app.js").read_text(encoding="utf-8"))
-            .replace("/*SECTION_SCRIPT*/", (assets/"section.js").read_text(encoding="utf-8"))
-            .replace("/*SHEET_SCRIPT*/", (assets/"sheet.js").read_text(encoding="utf-8"))
-            .replace("/*PAYLOAD*/", payload))

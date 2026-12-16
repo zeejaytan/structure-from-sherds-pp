@@ -19,7 +19,7 @@
 
 ## Comments
 
-Active 2026-12-16. Sherd Fit and offline review, Windows client in scripts/remote. Worn simulation, reference overlap checks, desktop preview, join sections and bench sheet implemented. Next, test solid parts and upright views, finish desktop and run the frozen trials. All matching code lives in sherd_fit. No changes to the upstream registration path. Never use a development cache for a scored run.
+Active 2026-12-16. Sherd Fit in sherd_fit and Windows client in scripts/remote. Frozen trials complete. Checking deployment, physical fit and records. No changes to the upstream registration path. Never use a development cache for a scored run.
 
 - 36896307, 20261215-0112_2846db5_s5-edges, COMPLETED|0:0. Extraction probe at reference positions, no assembly claim.
 - 36896386, 20261215-0114_2846db5_s5-develop, COMPLETED|0:0. CPU development holder. Candidate generation, contact, validation and render tests on 79 pieces. One 9-sherd Juglet group after the opening test, including the difficult third piece. Development evidence only. Two synthetic forms included, one fragmented. D, E, F, G and I kept out.
@@ -37,6 +37,12 @@ Active 2026-12-16. Sherd Fit and offline review, Windows client in scripts/remot
 - verified: sacct, preview placements.json and 36988382 keep/jug-check/keep/placements.json plus artifacts/mixed-tray/jug-check/{open,seated}.webp. The bench sheet ID returned to S001/S003 in a 390 px browser.
 - 36989549, 20261216-0029_675fbeb_s5-challenge, COMPLETED|0:0. Exploratory tests on other digital breakages, near-identical forms and unrelated extras. Codes forms1–4, similar, copies, extra. Next reserve forms5–9 from solver development.
 - verified: sacct and keep/copies/{score.json,tray-before.png,tray-after-1.png,tray-after-2.png} -> 90 of 98 placed across ten separate breakages, all 178 links within 5 degrees and 2 nominal mm, no cross-links. In extra, 83 placed of 86 real scans with all 14 added singletons loose. Juglet upside down in that partial tray.
-- 37030063, 20261216-1516_e414b8a_s5-joins. CPU development holder, poll active. Windows and final batch results to follow here.
+- 37030063, 20261216-1516_e414b8a_s5-joins, COMPLETED|0:0. CPU development holder. Tested multiple-patch seating of solid parts, end reversal guard, upright orientation, measurements and bench sheet. 63 deliberately offered unrelated solid pieces rejected across three presentations of 21 probes.
+- verified: keep/test-release/step.log -> 10 tests passed. Inspected artifacts/mixed-tray/ambiguous/ambiguity.png and axis-qa/upright.png. Changing the display direction left the relative poses intact.
+- 37031907, 20261216-1543_33542f4_fit-ecf25aa81c, COMPLETED|0:0. Windows preview and reconnect. Verified the seven returned file hashes in the downloaded receipt. Nine distinct juglet scans assembled, nine repeats kept separate.
+- 37032392 s5-scans, 37032417 s5-held, 37032435 s5-stress, 37032441 s5-reject. Frozen c27d54e. All COMPLETED|0:0. See the S5 evidence note for trial design and limits. Development, held-out and repeated source sets stay separate.
+- verified: sacct for all four, sha256sum keep/control/score.json -> 359ae2659e2f in all four. Control 8/8, 15/15 broad reference edges. Inspected tray-before and all tray-after panels for each case. scripts/remote/check_tray_examples.py checks 20 original reviews, records, input lists, joins and scores. Featured copy retains the same report record and image data.
+- 37046021 s5-second and 37046045 s5-third, c27d54e seeds 1603851 and 3086592. Both COMPLETED|0:0. New orientations, order, omissions and simulated breaks. Verified sacct and inspected all eight additional before/after sets. Recounted every point and link test from score.json. All three full100 runs seat 100 across eight groups. Link agreement within 5 degrees and 2 mm is only 86/187, 84/190 and 81/194. Sim100 100/100 in one group three times, worn80 best main group 78/80 once.
+- 37045714 s5-audit, CPU holder still active. Workspace accounting check, installed package and final verification.
 
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.

@@ -90,7 +90,8 @@ function ruler(cut,span){
     $("save-reading").hidden=!b;
     $("clear-reading").onclick=()=>{points=[];ruler(cut,span)};
     $("save-reading").onclick=()=>{
-        const place=pt=>`${pt.id} (${pt.x.toFixed(2)}, ${pt.z.toFixed(2)})`;
+        const number=x=>(Math.abs(x)<.005?0:x).toFixed(2);
+        const place=pt=>`${pt.id} (${number(pt.x)}, ${number(pt.z)})`;
         const label=cut.offset===0?"Centre cut":`Cut ${mm(cut.offset,2)}`;
         const note=`${label} · ${distance} between ${place(a)} and ${place(b)} in mm · pose ${join.pose_id.slice(0,8)}`;
         const old=review.notes[join.id]||"";
