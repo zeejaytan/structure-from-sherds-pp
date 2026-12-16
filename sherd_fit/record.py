@@ -174,8 +174,9 @@ def manifest(result, title):
     if 0 < previous < len(order):
         for i in order[previous:]:
             pieces[i]["added"] = True
-    rejected = [dict(a=ids[row["i"]], b=ids[row["j"]], degrees=row["degrees"],
-                     offset_mm=row["offset_mm"]) for row in result.separations]
+    rejected = [dict(a=ids[row["i"]], b=ids[row["j"]],
+                     **{key: v for key, v in row.items() if key not in ("i", "j")})
+                for row in result.separations]
     return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,
                 input_units=result.units, mm_per_unit=result.factor,
                 convention="Column vectors. Multiply input xyz by mm_per_unit before applying "

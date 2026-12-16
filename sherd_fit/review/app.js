@@ -307,8 +307,9 @@ function inspect(){
           <p>Choose a join to see both pieces and the contact between them.</p>
           ${separate.map(r=>`<p class="separated">Kept <button class="textbutton" data-piece="${r.a}">${r.a}</button>
           and <button class="textbutton" data-piece="${r.b}">${r.b}</button> apart.
-          Their only connection put the two vessel axes ${Math.round(r.degrees)}° out of line,
-          with a sideways offset of ${mm(r.offset_mm)}.</p>`).join("")}
+            ${r.profile_mm!=null?`Their only connection put a section about ${mm(r.profile_mm)} beyond the main wall profile. Check for a projecting feature.`:
+            `Their only connection put the two vessel axes ${Math.round(r.degrees)}° out of line,
+            with a sideways offset of ${mm(r.offset_mm)}.`}</p>`).join("")}
           <div class="pills"><button data-filter="all" ${pressed(filter==="all")}>All</button>
           <button data-filter="flag" ${pressed(filter==="flag")}>Priority ${flagged.length}</button>
           <button data-filter="open" ${pressed(filter==="open")}>Unchecked</button></div>

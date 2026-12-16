@@ -242,6 +242,36 @@ class TrayTests(unittest.TestCase):
         self.assertFalse(separate([Group(poses, edges+[extra])], indices)[1])
         self.assertFalse(separate([Group(poses, edges)], indices[:4]+[indices[0]]*4)[1])
 
+    def test_profile_rejects_the_root_of_a_projecting_wall(self):
+        rng = np.random.default_rng(4632)
+        indices = []
+        for i in range(9):
+            az = ((i+rng.random(500))*np.pi/3 if i < 6
+                  else rng.uniform(-.1, .1, 500))
+            n = np.column_stack((np.cos(az), np.sin(az), 0*az))
+            p = 55*n
+            p[:, 2] = rng.uniform(-25, 25, 500)
+            indices.append(SimpleNamespace(scan=SimpleNamespace(surface=p, normals=n, area=1700)))
+        chain = [(i, (i+1)%6) for i in range(6)]+[(7, 8), (6, 7), (0, 6)]
+        joins = [SimpleNamespace(i=i, j=j) for i, j in chain]
+        poses = {i: np.eye(4) for i in range(9)}
+        self.assertFalse(separate([Group(poses, joins)], indices)[1])
+        # A narrow section at unobserved heights cannot be excluded by
+        # the known profile. At the same height it grossly contradicts it.
+        for h, expected in [(100., 1), (0., 2)]:
+            for i in range(6, 9):
+                poses[i] = rigid(np.eye(3), np.array([20., 58., h]))
+            groups, cuts = separate([Group(poses, joins)], indices)
+            self.assertEqual(len(groups), expected)
+        self.assertEqual((cuts[0]["i"], cuts[0]["j"]), (0, 6))
+        self.assertGreater(cuts[0]["profile_mm"], 30)
+        self.assertEqual([set(g.poses) for g in groups], [set(range(6)), {6, 7, 8}])
+        # Round appendages can legitimately project beyond the wall.
+        for i in range(6, 9):
+            az = np.linspace(0., 2*np.pi, 500)
+            indices[i].scan.normals = np.column_stack((np.cos(az), np.sin(az), 0*az))
+        self.assertFalse(separate([Group(poses, joins)], indices)[1])
+
     def test_compare_revisions(self):
         self.tray()
         first = self.fit()
