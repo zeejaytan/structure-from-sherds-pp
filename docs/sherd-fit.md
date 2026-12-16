@@ -197,3 +197,7 @@ without both sides, repeated captures and similar vessels are especially
 difficult. A method that leaves a gap can also miss a real contact. The tool
 cannot establish that all original clay is present or that it is safe to
 bond physical material.
+
+See the [tray trials and independent fit checks](notes/2026-12-16-mixed-tray.md)
+for the size of the errors, the limits of the reference poses, the examples
+and how to reproduce their models.

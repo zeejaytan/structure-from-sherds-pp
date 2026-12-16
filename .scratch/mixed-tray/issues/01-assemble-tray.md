@@ -4,22 +4,22 @@
 
 **Answers:** S5
 **Blocked by:** none
-**Status:** in-progress
-**Working in:** Codex mixed tray (2026-12-15)
+**Status:** resolved — Sherd Fit and S5 evidence ready for use
 **Branch:** 01-assemble-tray, in /c/Users/hermi/.codex/worktrees/sfs-tray/structure-from-sherds-pp
 **Worker:** lead - user requested Codex without delegation 2026-12-15
 **Budget:** 8
 **Hand-over:** lead — user instructed Codex to implement directly without delegation on 2026-12-15.
 
-- [ ] Fit without answer keys, vessel count or names, preserving one rigid pose at most per sherd and all original identities.
-- [ ] Inspect physical contacts, handle disconnected groups and abstain when no safe join survives.
-- [ ] Export reusable models, an inventory and a visual review. Check the exported coordinates against the reported poses.
-- [ ] Run tests including rotated, shuffled 40–100 piece mixtures, missing sherds, a separate Pot A control and negative cases. Render and verify against withheld answers.
-- [ ] Record run IDs, terminal states, limitations and instructions. Merge and close after verification.
+- [x] Fit without answer keys, vessel count or names, preserving one rigid pose at most per sherd and all original identities.
+- [x] Inspect physical contacts, handle disconnected groups and abstain when no safe join survives.
+- [x] Export reusable models, an inventory and a visual review. Check the exported coordinates against the reported poses.
+- [x] Run tests including rotated, shuffled 40–100 piece mixtures, missing sherds, a separate Pot A control and negative cases. Render and verify against withheld answers.
+- [x] Record run IDs, terminal states, limitations and instructions. Track workspace closeout separately below.
 
 ## Comments
 
-Active 2026-12-16. Sherd Fit in sherd_fit and Windows client in scripts/remote. Frozen trials complete. Checking deployment, physical fit and records. No changes to the upstream registration path. Never use a development cache for a scored run.
+Release 2026-12-17. Sherd Fit in sherd_fit and Windows client in scripts/remote. Frozen trials and physical checks complete. No changes to the upstream registration path. Never use a development cache for a scored run.
+- verified: python -B scripts/remote/check_tray_client.py -> six passed. scripts/remote/check_tray_examples.py -> 22 checked cases. See the separate closeout record below.
 
 - 36896307, 20261215-0112_2846db5_s5-edges, COMPLETED|0:0. Extraction probe at reference positions, no assembly claim.
 - 36896386, 20261215-0114_2846db5_s5-develop, COMPLETED|0:0. CPU development holder. Candidate generation, contact, validation and render tests on 79 pieces. One 9-sherd Juglet group after the opening test, including the difficult third piece. Development evidence only. Two synthetic forms included, one fragmented. D, E, F, G and I kept out.
@@ -43,6 +43,15 @@ Active 2026-12-16. Sherd Fit in sherd_fit and Windows client in scripts/remote. 
 - 37032392 s5-scans, 37032417 s5-held, 37032435 s5-stress, 37032441 s5-reject. Frozen c27d54e. All COMPLETED|0:0. See the S5 evidence note for trial design and limits. Development, held-out and repeated source sets stay separate.
 - verified: sacct for all four, sha256sum keep/control/score.json -> 359ae2659e2f in all four. Control 8/8, 15/15 broad reference edges. Inspected tray-before and all tray-after panels for each case. scripts/remote/check_tray_examples.py checks 20 original reviews, records, input lists, joins and scores. Featured copy retains the same report record and image data.
 - 37046021 s5-second and 37046045 s5-third, c27d54e seeds 1603851 and 3086592. Both COMPLETED|0:0. New orientations, order, omissions and simulated breaks. Verified sacct and inspected all eight additional before/after sets. Recounted every point and link test from score.json. All three full100 runs seat 100 across eight groups. Link agreement within 5 degrees and 2 mm is only 86/187, 84/190 and 81/194. Sim100 100/100 in one group three times, worn80 best main group 78/80 once.
-- 37045714 s5-audit, CPU holder still active. Workspace accounting check, installed package and final verification.
+- 37045714 s5-audit, TIMEOUT|0:0 after the active checks. .0 exposed fixture permissions and .2 compared preview-only with full exports. .1 passed 32 workspace tests. Compared like deliveries in .3 and .4. The release build at a980af3 passed 12 tests. Physical, export and revision checks in the evidence note.
+- verified: 37045714 keep/physical-full100/keep/{overlap,rays}.json -> 918 pairs, 53 untestable, 119 reference overlaps with a common ball of radius at least 0.35 mm and 0 found in the fit. Recounted windings, radii and 2,057 contact readings. Inspected overlap-reference.png and recovered/recovered.png. Opened paired comparison drawings. Read back all eight models, 100 scans, less than 0.00001 mm maximum error.
+- 37047917 s5-twins, 37048217 s5-pair2, 37048218 s5-pair3, 18e49c2. All COMPLETED|0:0. Two full 50-piece simulations separated in all three attempts. On worn pairs with 40/56 each, best 79/80 twice but the other try combined sections of 40 and 37 across a single link.
+- verified: compared records and sheets for twins100 and twins80, inspected axis-check/false-link.png. In 37074901 keep/axis-check/step.log the bridge was S071 to S022, length 14.44 mm. At the new cut the axis angle is 54.99 degrees and offset 142.2 mm.
+- 37074901 s5-bridges CPU holder CANCELLED by 18130|0:0. Released after step .9 completed. .2 and .3 found the cylinder and fallback defects. .6 had no axis on a small section and the diagnostic needed to skip it. Fixed in .4, .5, .7. First pending jobs on 61e12c1 withdrawn before start, 37075073, 37075085, 37075086, 37075094, 37075111, 37075112, all CANCELLED by 18130|0:0 at zero seconds.
+- verified: keep/all-bridges/step.log -> 13 tests passed at cb375e3 and installed command reproduces the control. keep/guard-inventory2/step.log, prevent-bridge and mixed-cm. Inspected the manual correction and mixed-format before/after panels. Converted all 40 gap40 pieces into centimetres with three encodings, accented filenames and spaces, checked every corner. Same 39 joined and one loose. Model rebuilds match byte for byte.
+- 37075144 recheckb, 37075145 baselineb, 37075147 reserve1b, 37075158 reserve2b, 37075163 reserve3b, 37075165 reserve4b at cb375e3. All COMPLETED|0:0. The inferred cut separated the erroneous link with no hint. Four new worn double simulations, best 80/80 once, no cross links.
+- verified: sacct and all six polls, inspected every sheet. Compared the groups, transforms, links, loose lists, counts and scores for full100, gap40, gap52, forms6 and extra with c27d54e. All equal. D26 still fails against its nominal reference in gap52. Hash check of all 15 control scores -> 359ae2659e2f.
+- 37075441 s5-proof COMPLETED|0:0. Verified 13 empty-output proofs for the seven holders and six withdrawals by job ID and hash. All 13 receipts accepted. Geometry remained node-local. The small example, preview and test records have named readers.
+- Evidence and replay instructions in docs/notes/2026-12-16-mixed-tray.md. Five jobs outside S5 have no workspace ticket in the cluster registry. Do not claim them for this project.
 
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.
