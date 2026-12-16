@@ -50,7 +50,7 @@ def _coarse(mesh):
     return points, normals, cKDTree(points)
 
 
-def _interior(a, b):
+def _interior(a, b, depths=(2.4, 1.5, .8)):
     x, nx, _ = a
     y, ny, tree = b
     # Propose samples a little inside the first piece. The orientation
@@ -58,7 +58,7 @@ def _interior(a, b):
     d, _ = tree.query(x, distance_upper_bound=12.)
     keep = d < 12.
     x, nx = x[keep], nx[keep]
-    for depth in (2.4, 1.5, .8):
+    for depth in depths:
         p = x - nx*depth
         d, k = tree.query(p)
         height = dot(y[k]-p, ny[k])
