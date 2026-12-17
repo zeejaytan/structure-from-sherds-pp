@@ -211,6 +211,7 @@ def save_records(directory, data):
     _csv(directory/"joins.csv",
          ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
           "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
-          "relief_agreement", "outline_overlap", "area_mm2", "smaller_side", "larger_side"],
+          "relief_agreement", "outline_overlap", "area_mm2", "smaller_side", "larger_side",
+          "centre_cut_mm", "centre_cut_samples"],
          (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
           for g in data["groups"] for c in g["contacts"]))

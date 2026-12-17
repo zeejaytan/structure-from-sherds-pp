@@ -23,7 +23,7 @@ from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
 from sherd_fit.proposals import _modes
 from sherd_fit.record import manifest, read_decisions
-from sherd_fit.sections import plane
+from sherd_fit.sections import plane, section
 from sherd_fit.slide import _supported
 from sherd_fit import patches, solid
 from sherd_fit.walls import trace
@@ -106,6 +106,13 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(len(pair["images"]), 2)
         self.assertEqual(len(pair["sections"]), 3)
         self.assertEqual(pair["sections"][1]["offset"], 0.)
+        centre = pair["sections"][1]
+        contact = data["groups"][0]["contacts"][0]
+        self.assertEqual(contact["centre_cut_samples"], len(centre["samples"]))
+        self.assertAlmostEqual(contact["centre_cut_mm"], centre["median_mm"], places=4)
+        with (self.dest/"joins.csv").open(encoding="utf-8-sig", newline="") as stream:
+            row = next(csv.DictReader(stream))
+        self.assertEqual(float(row["centre_cut_mm"]), contact["centre_cut_mm"])
         for a, b in (s["lines"] for s in pair["sections"]):
             self.assertGreater(len(a), 8)
             self.assertGreater(len(b), 8)
@@ -192,6 +199,24 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(plane(m, 1., 4.), [2000, 1000, -1000, 4000])
         self.assertEqual(plane(m, -3., 4.), [])
         self.assertEqual(plane(m, 0., .5), [])
+
+    def test_signed_reading_from_the_first_facing_outline(self):
+        def plane_at(x, sign, low=-2.):
+            v = np.array([[x, -1., low], [x, 1., low], [x, 1., 2.], [x, -1., 2.]])
+            return Mesh(v, np.array([[0, 1, 2], [0, 2, 3]])[:, ::sign])
+
+        left = plane_at(-.03, 1)
+        for value in (.211387, 0., -.13):
+            cut = section([left, plane_at(-.03+value, -1)], 0., 12., 4.)
+            self.assertEqual(len(cut["samples"]), 11)
+            self.assertAlmostEqual(cut["median_mm"], value, places=9)
+        # An opening, a sparse remnant, a distant surface and a back
+        # face in front of another face are all unsuitable for a median.
+        near, far = plane_at(.05, 1), plane_at(.25, -1)
+        folded = Mesh(np.vstack([near.v, far.v]), np.vstack([near.f, far.f+4]))
+        for right in (near, folded, plane_at(8., -1), plane_at(.2, -1, low=.21)):
+            self.assertIsNone(section([left, right], 0., 12., 4.)["median_mm"])
+        self.assertEqual(section([left, far], 5., 12., 4.)["samples"], [])
 
     def test_review_follows_relative_position(self):
         self.tray()

@@ -141,6 +141,13 @@ def pictures(source, data, workers, profile="standard", progress=print):
     finally:
         if pool:
             pool.shutdown(cancel_futures=True)
+    for group in data["groups"]:
+        for contact in group["contacts"]:
+            sections = closeups[contact["id"]]["sections"]
+            centre = next(cut for cut in sections if cut["offset"] == 0)
+            contact["centre_cut_samples"] = len(centre["samples"])
+            gap = centre["median_mm"]
+            contact["centre_cut_mm"] = None if gap is None else round(gap, 4)
     best = {}
     for group, scores in visible.items():
         best[group] = {kind: {key: max(range(len(scores)), key=lambda k: scores[k][j][key])
