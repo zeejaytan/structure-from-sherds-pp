@@ -7,6 +7,7 @@ The original scans and 3D models stay on the processing machine.
 import argparse
 from collections import Counter
 import csv
+from hashlib import sha256
 import html
 from itertools import combinations
 import json
@@ -21,6 +22,9 @@ TRAYS = {
     "full100": ("Scans", "Eight vessels in one tray", "Start here. Turn the vessels, choose a sherd and inspect the proposed joins."),
     "gap40": ("Scans", "Two incomplete vases", "Large gaps remain open. One sherd has no surviving neighbour in the supplied contact list."),
     "small51": ("Scans", "Spouts, bowls and a juglet", "Look at the handles and spouts. Check the fit from above and from below."),
+    "deliveries/thin40": ("Scans", "A growing tray · 40 scans", "Start with just 40 of 140 scans. Some sherds form a pair or a short section. Others have no surviving neighbour on the list."),
+    "deliveries/thin70": ("Scans", "A growing tray · 70 scans", "Another 30 sherds arrive. Look for previously loose pieces that gained a place. S005 keeps its earlier note."),
+    "deliveries/thin100": ("Scans", "A growing tray · 100 scans", "A final 30 scans join the same tray. Compare both views at the same scale to see which sections now belong together."),
     "fresh99": ("Scans", "Spot the repeat scan", "Two scans appear to represent the same physical piece. Compare them in All sherds."),
     "gap52": ("Scans", "A disputed position", "The reference for D26 disagrees with where the scanned shape fits. Three joins need separate interpretation."),
     "control": ("Scans", "The eight-piece bowl", "A small example to practise checking a join, measuring a section and saving a note."),
@@ -61,15 +65,44 @@ def picture(value):
     return value
 
 
+def read_report(folder):
+    report = (folder/"review.html").read_text(encoding="utf8")
+    payload = json.loads(report.split('id="payload">', 1)[1].split("</script>", 1)[0])
+    require(payload["record"] == load(folder/"placements.json"), "the review and placements differ")
+    return payload
+
+
+def add_readings(root, name, payload):
+    """Re-use a saved trial only if each measured cut is the one shown."""
+    if not (root/"measured").is_dir():
+        return
+    checked = load(root/"measured"/f"{name}.json")
+    pairs = payload["gallery"]["pairs"]
+    require(checked["tray"] == payload["record"]["tray"]
+            and checked["joins"].keys() == pairs.keys(), f"{name} has different joins")
+    for key, group in pairs.items():
+        found = checked["joins"][key]
+        require(len(group["sections"]) == len(found), f"{key} has a missing cut")
+        for cut, row in zip(group["sections"], found):
+            fingerprint = sha256(json.dumps(cut["lines"], separators=(",", ":")).encode()).hexdigest()
+            require(fingerprint == row["sha256"] and cut["offset"] == row["offset"],
+                    f"{name} {key} has a different section")
+            samples = row["samples"]
+            require(len(samples) <= 11 and all(math.isfinite(v) for p in samples for v in p),
+                    f"{key} has invalid readings")
+            values = [b-a for _, a, b in samples]
+            value = median(values) if len(values) >= 6 else None
+            require(value == row["median_mm"], f"{key} has an incorrect median")
+            cut.update(median_mm=value, samples=samples)
+
+
 def verify(folder):
     """Recount from the accession and pose rows, never the display totals."""
     trial = load(folder/"trial.json")
     frozen = load(folder/"frozen.json")
     audit = load(folder/"score.json")
-    data = load(folder/"placements.json")
-    report = (folder/"review.html").read_text(encoding="utf8")
-    payload = json.loads(report.split('id="payload">', 1)[1].split("</script>", 1)[0])
-    require(payload["record"] == data, "the review and placements differ")
+    payload = read_report(folder)
+    data = payload["record"]
     counts = trial["counts"]
     totals = trial["totals"]
     require(data["counts"] == frozen["counts"] == counts and totals == audit["totals"],
@@ -140,15 +173,20 @@ def card(name, record):
     blocks = "group" if x["groups"] == 1 else "groups"
     plates = [f'<a href="{name}/{f}">Result{f" {i}" if len(record["sheets"]) > 1 else ""}</a>'
               for i, f in enumerate(record["sheets"], 1)]
-    return f"""<article data-family="{family}">
-      <a class="cover" href="{name}/review.html" aria-label="Inspect {html.escape(title)}">
+    anchor = ' id="growth"' if name == "deliveries/thin40" else ""
+    page = record.get("page", name + "/review.html")
+    compare = ""
+    if "prior" in record:
+        compare = f'<a class="compare" href="{page}#compare">Compare with {record["prior"]} scans ↗</a>'
+    return f"""<article data-family="{family}"{anchor}>
+      <a class="cover" href="{page}" aria-label="Inspect {html.escape(title)}">
         <img width="912" height="760" loading="lazy" src="{record['image']}" alt="">
         <span>{family}</span><b aria-hidden="true">↗</b>
       </a>
       <div class="copy">
         <p class="numbers">{x['placed']} / {x['scans']} placed <i>·</i> {x['groups']} {blocks} <i>·</i> {x['loose']} loose</p>
-        <h3><a href="{name}/review.html">{html.escape(title)}</a></h3>
-        <p>{html.escape(detail)}</p>
+        <h3><a href="{page}">{html.escape(title)}</a></h3>
+        <p>{html.escape(detail)}</p>{compare}
         <footer><a href="{name}/tray-before.png">Before</a>{"".join(plates)}
           <a href="{name}/key.csv" download>Key ↓</a></footer>
       </div>
@@ -190,6 +228,11 @@ def fit_evidence(root, record):
     require(gaps.keys() == joins.keys() and len(gaps) == len(readings["links"]), "missing join")
     require((folder/"overlap-reference.png").is_file(), "missing section plate")
     close = sum(abs(v) < .25 for v in gaps.values())
+    along = ""
+    if (root/"measured"/"full100.json").is_file():
+        along = '<a href="featured.html#joins">Compare cuts across all assemblies ↗</a>'
+        if (folder/"along-the-break.png").is_file():
+            along += '<a href="physical-full100/along-the-break.png">Where two joins open at one end ↗</a>'
 
     def link(key):
         group = joins[key]
@@ -207,6 +250,7 @@ def fit_evidence(root, record):
           The middle reading was within 0.25 mm of contact at {close} of {len(gaps)} joins.
           Open the two extremes to check them yourself.</p>
           {link(min(gaps, key=gaps.get))}{link(max(gaps, key=gaps.get))}
+          {along}
           <p>The viewer also shows an estimate along the whole join. The two measurements can differ.</p>
         </div>
         <div><h3>Can both pieces fit in that space?</h3>
@@ -225,12 +269,10 @@ def revision(root):
     folder = root/"compare-demo"
     if not folder.is_dir():
         return
-    raw = (folder/"review.html").read_text(encoding="utf8")
-    payload = json.loads(raw.split('id="payload">', 1)[1].split("</script>", 1)[0])
+    payload = read_report(folder)
     example, panels = payload["record"], payload["gallery"]["comparison"]
     before = load(root/"control/placements.json")
-    require(example == load(folder/"placements.json") and before["tray"] == example["tray"],
-            "different revision tray")
+    require(before["tray"] == example["tray"], "different revision tray")
     row, = panels["changed"]
     require(row["shared"] == 7 and row["before_only"] == ["S004"] and not row["after_only"]
             and example["counts"]["set_aside"] == 1 and len(row["views"]) == 4,
@@ -241,20 +283,72 @@ def revision(root):
     return payload
 
 
-def build(root, records, evidence, revised):
+def growing_tray(root, records):
+    """Bind each comparison to both the smaller tray and the independently fitted scans."""
+    if "deliveries/thin40" not in records:
+        return {}
+    pages = {}
+    prior = load(root/"deliveries/thin40/placements.json")
+    for count in (70, 100):
+        name = f"deliveries/thin{count}"
+        standalone = load(root/name/"placements.json")
+        payload = read_report(root/"deliveries/steps"/f"thin{count}")
+        current, panels = payload["record"], payload["gallery"]["comparison"]
+        require(all(current[k] == standalone[k] for k in ("tray", "groups", "separations")),
+                "the larger tray changed a join or group")
+        pieces = {p["id"]: p for p in current["pieces"]}
+        earlier = {p["id"]: p for p in prior["pieces"]}
+        require(len(pieces) == len(current["pieces"]) == count and len(earlier) == count-30
+                and {p["id"] for p in pieces.values() if p.get("added")} == pieces.keys()-earlier.keys(),
+                "wrong added inventory")
+        for tray, keys in ((prior, ("file", "sha256")), (standalone, ("file", "sha256", "group", "pose"))):
+            require(all(p["id"] in pieces and all(p[k] == pieces[p["id"]][k] for k in keys)
+                        for p in tray["pieces"]), "scan changed identity or pose")
+        require(current["review"]["notes"].get("S005") and (count == 70 or
+                current["review"]["notes"] == prior["review"]["notes"]), "lost review note")
+        gained = sorted(i for i, p in earlier.items() if not p["group"] and pieces[i]["group"])
+        lost = sorted(i for i, p in earlier.items() if p["group"] and not pieces[i]["group"])
+        require(panels["seated"] == gained and panels["released"] == lost
+                and panels["earlier"] == len(prior["groups"]) and panels["current"] == len(current["groups"]),
+                "wrong changes between deliveries")
+        for row in panels["changed"]:
+            require(len(row["views"]) == 4, "incomplete comparison views")
+            for left, right in row["views"]:
+                require(bool(left) == bool(row["before"]) and bool(right) == bool(row["after"]),
+                        "missing comparison view")
+                for image in (left, right):
+                    if image:
+                        picture(image)
+        current["delivery"] = "example"
+        filename = f"growing-{count}.html"
+        records[name].update(page=filename, prior=len(earlier))
+        pages[filename] = payload
+        prior = current
+    return pages
+
+
+def build(root, records, evidence, revised, growing):
     # Keep the original trial evidence intact. The featured example uses
     # today's review controls with the already checked record and images.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from sherd_fit import __version__
     from sherd_fit.report import page as review_page
 
-    raw = (root/"full100/review.html").read_text(encoding="utf8")
-    payload = json.loads(raw.split('id="payload">', 1)[1].split("</script>", 1)[0])
-    (root/"featured.html").write_text(review_page(payload["record"], payload["gallery"]), encoding="utf8")
+    for name, record in records.items():
+        key = Path(name).name
+        default = "featured.html" if key == "full100" else f"review-{key}.html"
+        filename = record.setdefault("page", default)
+        payload = growing.get(filename) or read_report(root/name)
+        add_readings(root, key, payload)
+        report = review_page(payload["record"], payload["gallery"])
+        (root/filename).write_text(report, encoding="utf8")
     compare = ""
+    if growing:
+        compare = '<a href="#growth">Follow one tray from 40 to 100 sherds ↓</a>'
     if revised:
         report = review_page(revised["record"], revised["gallery"])
         (root/"revision.html").write_text(report, encoding="utf8")
-        compare = '<a href="revision.html#compare">Compare two fits of the same bowl ↗</a>'
+        compare += '<a href="revision.html#compare">Compare two fits of the same bowl ↗</a>'
     hero = records["full100"]
     photos, picker = [], []
     for i, (view, count) in enumerate(zip(hero["views"], hero["counts"]), 1):
@@ -269,7 +363,7 @@ def build(root, records, evidence, revised):
     for tag, text in [("EVIDENCE", evidence), ("CARDS", cards), ("REVISION", compare),
                       ("COUNT", str(len(records))),
                       ("FIGURES", "".join(photos)), ("PICKER", "".join(picker)),
-                      ("VERSION", html.escape(hero["version"]))]:
+                      ("VERSION", html.escape(__version__))]:
         page = page.replace("<!--"+tag+"-->", text)
     with (root/"results.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=hero["stats"].keys())
@@ -285,10 +379,12 @@ def main():
     args = parser.parse_args()
     records = {}
     for name in TRAYS:
+        if name.startswith("deliveries/") and not (args.directory/"deliveries").exists():
+            continue
         try:
             r = verify(args.directory/name)
             x = r["stats"]
-            require(name == x["tray"], "wrong case folder")
+            require(Path(name).name == x["tray"], "wrong case folder")
         except (ValueError, OSError, IndexError, KeyError, TypeError) as exc:
             sys.exit(f"Check {name}. {exc}")
         records[name] = r
@@ -297,9 +393,14 @@ def main():
               f"max {x['maximum_mm']} mm  {x['with_export_s']:.1f} s")
     evidence = fit_evidence(args.directory, load(args.directory/"full100/placements.json"))
     revised = revision(args.directory)
+    growing = growing_tray(args.directory, records)
     if not args.check_only:
-        build(args.directory, records, evidence, revised)
+        build(args.directory, records, evidence, revised, growing)
         print("Open", args.directory/"index.html")
+    elif (args.directory/"measured").is_dir():
+        for name, record in records.items():
+            payload = growing.get(record.get("page")) or read_report(args.directory/name)
+            add_readings(args.directory, Path(name).name, payload)
 
 
 if __name__ == "__main__":

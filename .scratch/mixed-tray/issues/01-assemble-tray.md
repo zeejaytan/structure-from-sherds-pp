@@ -4,7 +4,8 @@
 
 **Answers:** S5
 **Blocked by:** none
-**Status:** resolved — Sherd Fit and S5 evidence ready for use
+**Status:** in-progress — Sherd Fit shipped, final check with missing neighbours
+**Working in:** Codex S5 release verification (2026-12-17)
 **Branch:** 01-assemble-tray, in /c/Users/hermi/.codex/worktrees/sfs-tray/structure-from-sherds-pp
 **Worker:** lead - user requested Codex without delegation 2026-12-15
 **Budget:** 8
@@ -17,6 +18,10 @@
 - [x] Record run IDs, terminal states, limitations and instructions. Track workspace closeout separately below.
 
 ## Comments
+
+Merged and pushed 73371aa. Job 37075503 Windows preview and reconnect from main COMPLETED|0:0. Verified seven hashes, inspected inventory, repeat comparison and assembled Juglet in the browser. Verify loss across ten vessels before concluding S5. Same ticket, same Codex session and no delegation.
+
+Freeze the search at cb375e3. The deep missing-piece check uses 40, 70 and 100 scans in nested subsets of A–J, dropping D26. Preselected seeds 593179, 3194293 and 2959121. Score retained short sections, isolated scans, cross-vessel links and changes when neighbours return. A missing entry in a released graph cannot establish that a contact is false.
 
 Release 2026-12-17. Sherd Fit in sherd_fit and Windows client in scripts/remote. Frozen trials and physical checks complete. No changes to the upstream registration path. Never use a development cache for a scored run.
 - verified: python -B scripts/remote/check_tray_client.py -> six passed. scripts/remote/check_tray_examples.py -> 22 checked cases. See the separate closeout record below.

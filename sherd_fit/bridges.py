@@ -5,6 +5,7 @@ and many small or irregular sections do not determine an axis at all.
 """
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .assembly import Group
 from .geometry import dot, unit
@@ -49,21 +50,71 @@ def _wall_axis(group, indices):
     return u, centre+c, radius
 
 
+def _profile(part, indices, axis):
+    u, origin, _ = axis
+    p, n = surfaces(part, indices)
+    arm = p-origin
+    height = arm @ u
+    radius = np.linalg.norm(arm-np.outer(height, u), axis=1)
+    tangent = unit(np.cross(u, arm))
+    aligned = np.mean(abs(dot(n, tangent)) < .12)
+    return np.column_stack((height, radius)), aligned, n
+
+
+def _outside(main, branch, link, indices, axis):
+    """Reject a broad wall sticking out sideways at already observed heights.
+
+    Small sections have no reliable centre line. Compare them with the
+    larger body's observed profile. Avoid cutting a good join farther down
+    a bad branch by checking the supporting sherd at this junction itself.
+    """
+    body, aligned, _ = _profile(main, indices, axis)
+    arm, alignment, normals = _profile(branch, indices, axis)
+    if aligned < .6 or alignment > .3:
+        return
+    # A broad sheet has a dominant normal direction. Round handles and
+    # spouts can extend well outside the body and need separate evidence.
+    if np.linalg.eigvalsh(normals.T @ normals/len(normals))[-1] < .60:
+        return
+    k = link.i if link.i in main.poses else link.j
+    if _profile(Group({k: main.poses[k]}, []), indices, axis)[1] < .5:
+        return
+    lo, hi = np.percentile(body[:, 0], [1, 99])
+    overlap = (arm[:, 0] >= lo) & (arm[:, 0] <= hi)
+    radius = axis[2]
+    if overlap.mean() < .75 or np.mean(arm[:, 1] > 1.1*radius) < .5:
+        return
+    # Use every sampled point on the body, including handles, as a
+    # possible explanation for the projection. Never extrapolate the rim.
+    gap = cKDTree(body).query(arm)[0]
+    if np.mean((gap > .15*radius) & overlap) > .5:
+        return round(float(np.median(gap[overlap])), 2)
+
+
 def _cut(group, indices):
-    # Both sides need substantial structure including at least one loop.
-    if len(group.poses) < 8 or len(group.joins) <= len(group.poses):
+    if len(group.poses) < 8 or len(group.joins) < len(group.poses):
         return
     for link in group.joins:
         edges = [f for f in group.joins if f is not link]
         parts = list(components(group.poses, edges))
-        if len(parts) != 2 or min(map(len, parts)) < 4:
+        if len(parts) != 2 or min(map(len, parts)) < 2:
             continue
         sides = [Group({i: group.poses[i] for i in sorted(ids)},
                        [f for f in edges if f.i in ids]) for ids in parts]
-        if any(len(g.joins) < len(g.poses) for g in sides):
+        main, branch = sorted(sides, key=lambda g: -len(g.poses))
+        if len(main.joins) < len(main.poses):
             continue
-        left, right = (_wall_axis(side, indices) for side in sides)
-        if left is None or right is None:
+        left = _wall_axis(main, indices)
+        if left is None:
+            continue
+        if len(main.poses) >= max(6, 2*len(branch.poses)):
+            excess = _outside(main, branch, link, indices, left)
+            if excess is not None:
+                return sides, dict(i=link.i, j=link.j, profile_mm=excess)
+        if len(branch.poses) < 4 or len(branch.joins) < len(branch.poses):
+            continue
+        right = _wall_axis(branch, indices)
+        if right is None:
             continue
         u, a, r = left
         v, b, s = right

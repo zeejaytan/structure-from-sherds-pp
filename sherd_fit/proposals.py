@@ -26,7 +26,7 @@ def closest_rotation(m):
     return u @ v
 
 
-def _modes(i, j, edges, ai, bj, r, d):
+def _modes(i, j, edges, ai, bj, r, d, *, revisit=False):
     # Compare maps by how far they move both sherd centres and by rotation
     # on a 25 mm lever. Translations alone depend on the scanner's origin.
     a, b = edges[i], edges[j]
@@ -43,7 +43,10 @@ def _modes(i, j, edges, ai, bj, r, d):
     tree = cKDTree(location)
     counts = tree.query_ball_point(location, limit, return_length=True)
     ranking = counts / (1 + .08*d*d)
-    for _ in range(4):
+    # Four convincing offsets on a repetitive rim can hide a shorter
+    # contact elsewhere on the same pair. Reuse the existing votes for
+    # loose sherds, with a higher minimum for lower-ranked hypotheses.
+    for rank in range(12 if revisit else 4):
         k = int(ranking.argmax())
         if ranking[k] <= 0 or counts[k] < 4:
             break
@@ -51,7 +54,7 @@ def _modes(i, j, edges, ai, bj, r, d):
         group = np.flatnonzero(dist2 <= limit**2)
         ranking[dist2 <= (2 * limit)**2] = 0
         support = min(len(np.unique(ai[group])), len(np.unique(bj[group])))
-        if support < 3:
+        if support < (6 if rank >= 4 else 3):
             continue
         w = 1 / (1 + .08*d[group]**2 + dist2[group] / limit**2)
         w /= w.sum()
@@ -59,11 +62,13 @@ def _modes(i, j, edges, ai, bj, r, d):
         t = w @ x[group] - rotation @ (w @ y[group])
         spread = np.linalg.norm(x[group] - (w @ x[group]), axis=1)
         span = float(2 * np.percentile(spread, 90))
+        if rank >= 4 and span < 5.:
+            continue
         quality = support * min(1., span/12.) / (1 + .08 * np.min(d[group])**2)
         yield Proposal(i, j, rigid(rotation, t), support, span, float(quality))
 
 
-def propose(edges, workers=1, radii=(8., 15.), neighbors=12):
+def propose(edges, workers=1, radii=(8., 15.), neighbors=12, *, loose=()):
     n = len(edges)
     stacks = [s for radius in radii for s in votes(edges, radius, workers, neighbors)
               if len(s.i)]
@@ -80,5 +85,6 @@ def propose(edges, workers=1, radii=(8., 15.), neighbors=12):
         if end - start < 4:
             continue
         i, j = divmod(int(keys[order[start]]), n)
-        result.extend(_modes(i, j, edges, *(x[start:end] for x in fields)))
+        result.extend(_modes(i, j, edges, *(x[start:end] for x in fields),
+                             revisit=i in loose or j in loose))
     return sorted(result, key=lambda p: -p.quality)

@@ -1,7 +1,6 @@
 """One folder in, one complete and reproducible review package out."""
 
 from contextlib import contextmanager
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,7 @@ from tempfile import mkdtemp
 import time
 
 from .comparison import compare
-from .engine import solve
+from .engine import inventory_id, solve
 from .gallery import PRESETS, pictures, thumbnail
 from .geometry import checked_pose
 from .intake import UNITS, digest, paths_in
@@ -105,10 +104,9 @@ are proposals for inspection. Do not use them alone to decide a physical join.
 def _check_source(source, data):
     actual = [(p.name, digest(p)) for p in paths_in(source)]
     expected = [(p["file"], p["sha256"]) for p in data["pieces"]]
-    if actual != expected:
+    if sorted(actual) != sorted(expected):
         raise ValueError("scan contents or filenames differ from the recorded tray")
-    raw = json.dumps([data["input_units"], sorted(actual)], separators=(",", ":"))
-    if sha256(raw.encode()).hexdigest() != data["tray"]:
+    if inventory_id(expected, data["input_units"]) != data["tray"]:
         raise ValueError("tray and units do not match the recorded fingerprint")
 
 
@@ -128,6 +126,11 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         exported = time.perf_counter()
         gallery = pictures(source, data, workers, quality, progress)
         if baseline is not None:
+            if any(p.get("added") for p in data["pieces"]):
+                earlier = {p["id"] for p in data["pieces"] if not p.get("added")}
+                if not isinstance(baseline, dict) or baseline.keys() != earlier:
+                    raise ValueError("comparison inventory does not match the earlier tray")
+                baseline = {p["id"]: baseline.get(p["id"]) for p in data["pieces"]}
             gallery["comparison"] = compare(source, data, baseline, workers, progress)
         thumbnail(gallery, work/"preview.png")
         _check_source(source, data)

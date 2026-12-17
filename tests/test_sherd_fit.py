@@ -21,8 +21,10 @@ from sherd_fit.engine import Decisions, solve
 from sherd_fit.geometry import Mesh, inverse, move, rigid
 from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
+from sherd_fit.proposals import _modes
 from sherd_fit.record import manifest, read_decisions
-from sherd_fit.sections import plane
+from sherd_fit.sections import plane, section
+from sherd_fit.slide import _supported
 from sherd_fit import patches, solid
 from sherd_fit.walls import trace
 from sherd_fit.validation import validate_partition
@@ -93,6 +95,9 @@ class TrayTests(unittest.TestCase):
         self.assertNotIn("/*COMPARISON_SCRIPT*/", html)
         self.assertIn("Compare fits", html)
         self.assertIn("Bench sheet", html)
+        self.assertIn("Joins across the tray", html)
+        self.assertIn("function openFromTable(", html)
+        self.assertNotIn("/*JOIN_SCRIPT*/", html)
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         contact = data["groups"][0]["contacts"][0]
         self.assertEqual((contact["smaller_side"], contact["larger_side"]), (1, 1))
@@ -104,6 +109,13 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(len(pair["images"]), 2)
         self.assertEqual(len(pair["sections"]), 3)
         self.assertEqual(pair["sections"][1]["offset"], 0.)
+        centre = pair["sections"][1]
+        contact = data["groups"][0]["contacts"][0]
+        self.assertEqual(contact["centre_cut_samples"], len(centre["samples"]))
+        self.assertAlmostEqual(contact["centre_cut_mm"], centre["median_mm"], places=4)
+        with (self.dest/"joins.csv").open(encoding="utf-8-sig", newline="") as stream:
+            row = next(csv.DictReader(stream))
+        self.assertEqual(float(row["centre_cut_mm"]), contact["centre_cut_mm"])
         for a, b in (s["lines"] for s in pair["sections"]):
             self.assertGreater(len(a), 8)
             self.assertGreater(len(b), 8)
@@ -191,6 +203,24 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(plane(m, -3., 4.), [])
         self.assertEqual(plane(m, 0., .5), [])
 
+    def test_signed_reading_from_the_first_facing_outline(self):
+        def plane_at(x, sign, low=-2.):
+            v = np.array([[x, -1., low], [x, 1., low], [x, 1., 2.], [x, -1., 2.]])
+            return Mesh(v, np.array([[0, 1, 2], [0, 2, 3]])[:, ::sign])
+
+        left = plane_at(-.03, 1)
+        for value in (.211387, 0., -.13):
+            cut = section([left, plane_at(-.03+value, -1)], 0., 12., 4.)
+            self.assertEqual(len(cut["samples"]), 11)
+            self.assertAlmostEqual(cut["median_mm"], value, places=9)
+        # An opening, a sparse remnant, a distant surface and a back
+        # face in front of another face are all unsuitable for a median.
+        near, far = plane_at(.05, 1), plane_at(.25, -1)
+        folded = Mesh(np.vstack([near.v, far.v]), np.vstack([near.f, far.f+4]))
+        for right in (near, folded, plane_at(8., -1), plane_at(.2, -1, low=.21)):
+            self.assertIsNone(section([left, right], 0., 12., 4.)["median_mm"])
+        self.assertEqual(section([left, far], 5., 12., 4.)["samples"], [])
+
     def test_review_follows_relative_position(self):
         self.tray()
         result = solve(paths_in(self.src))
@@ -208,6 +238,39 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(revised["review"]["checked"], [])
         self.assertEqual(revised["checks_reset"], 1)
         self.assertEqual(revised["review"]["notes"], result.decisions.notes)
+
+    def test_revisit_keeps_another_section_after_repeated_rim_votes(self):
+        # Five disjoint translations. The final one has fewer votes,
+        # but they come from a full section with independent stations.
+        sizes = (12, 11, 10, 9, 8)
+        x = np.concatenate([np.arange(n) for n in sizes])
+        shift = np.repeat(np.arange(5)*20., sizes)
+        points = np.column_stack((x, np.zeros((len(x), 2))))
+        edges = [SimpleNamespace(p=points + np.outer(shift, [0, 1, 0])),
+                 SimpleNamespace(p=points)]
+        ids = np.arange(len(x))
+        args = (0, 1, edges, ids, ids, np.tile(np.eye(3), (len(x), 1, 1)), x*0.)
+        self.assertEqual([p.votes for p in _modes(*args)], list(sizes[:4]))
+        extra = list(_modes(*args, revisit=True))
+        self.assertEqual([p.votes for p in extra], list(sizes))
+        np.testing.assert_allclose(extra[-1].pose[:3, 3], [0., 80., 0.])
+
+    def test_sliding_match_needs_slope_or_continuous_walls(self):
+        # A thin but convincing shared arc measured on two different pots.
+        f = SimpleNamespace(scatter=.04, texture_score=9.04, length=28.88, coverage=1.,
+                            normal_corr=.071, agreement=.208, wall_coverage=1.,
+                            wall_step=.142, wall_angle=.080)
+        self.assertFalse(_supported(f))
+        f.normal_corr = .21
+        self.assertTrue(_supported(f))
+        f.normal_corr, f.agreement = .02, .56
+        self.assertTrue(_supported(f))
+        f.agreement, f.wall_step, f.wall_angle = .04, .055, .04
+        self.assertTrue(_supported(f))
+        f.wall_coverage = .48
+        self.assertFalse(_supported(f))
+        f.normal_corr, f.scatter = .8, .15
+        self.assertFalse(_supported(f))
 
     def test_single_join_between_curved_sections(self):
         # Two belts of wall, four sherds each. A turn or a gap along one
@@ -242,6 +305,36 @@ class TrayTests(unittest.TestCase):
         self.assertFalse(separate([Group(poses, edges+[extra])], indices)[1])
         self.assertFalse(separate([Group(poses, edges)], indices[:4]+[indices[0]]*4)[1])
 
+    def test_profile_rejects_the_root_of_a_projecting_wall(self):
+        rng = np.random.default_rng(4632)
+        indices = []
+        for i in range(9):
+            az = ((i+rng.random(500))*np.pi/3 if i < 6
+                  else rng.uniform(-.1, .1, 500))
+            n = np.column_stack((np.cos(az), np.sin(az), 0*az))
+            p = 55*n
+            p[:, 2] = rng.uniform(-25, 25, 500)
+            indices.append(SimpleNamespace(scan=SimpleNamespace(surface=p, normals=n, area=1700)))
+        chain = [(i, (i+1)%6) for i in range(6)]+[(7, 8), (6, 7), (0, 6)]
+        joins = [SimpleNamespace(i=i, j=j) for i, j in chain]
+        poses = {i: np.eye(4) for i in range(9)}
+        self.assertFalse(separate([Group(poses, joins)], indices)[1])
+        # A narrow section at unobserved heights cannot be excluded by
+        # the known profile. At the same height it grossly contradicts it.
+        for h, expected in [(100., 1), (0., 2)]:
+            for i in range(6, 9):
+                poses[i] = rigid(np.eye(3), np.array([20., 58., h]))
+            groups, cuts = separate([Group(poses, joins)], indices)
+            self.assertEqual(len(groups), expected)
+        self.assertEqual((cuts[0]["i"], cuts[0]["j"]), (0, 6))
+        self.assertGreater(cuts[0]["profile_mm"], 30)
+        self.assertEqual([set(g.poses) for g in groups], [set(range(6)), {6, 7, 8}])
+        # Round appendages can legitimately project beyond the wall.
+        for i in range(6, 9):
+            az = np.linspace(0., 2*np.pi, 500)
+            indices[i].scan.normals = np.column_stack((np.cos(az), np.sin(az), 0*az))
+        self.assertFalse(separate([Group(poses, joins)], indices)[1])
+
     def test_compare_revisions(self):
         self.tray()
         first = self.fit()
@@ -254,6 +347,7 @@ class TrayTests(unittest.TestCase):
         same = compare(self.src, first, base, 1, silent)
         self.assertEqual(same["same"], [{"before": "A09", "after": "A01"}])
         self.assertFalse(same["changed"])
+        self.assertEqual((same["seated"], same["released"]), ([], []))
         base["S002"][1][0][3] += .75
         review = self.root/"changed.json"
         review.write_text(json.dumps(saved))
@@ -269,6 +363,70 @@ class TrayTests(unittest.TestCase):
         self.assertTrue(all(a and b for a, b in row["views"]))
         # The next comparison must start at this fit, never its predecessor.
         self.assertNotEqual(json.loads((dest/"review.json").read_text())["baseline"], base)
+
+    def test_extend_keeps_numbers_when_the_new_file_sorts_first(self):
+        self.tray()
+        # First delivery is just the right half. The next file sorts before it.
+        old = self.root/"earlier"
+        old.mkdir()
+        shutil.copyfile(self.src/"right.obj", old/"right.obj")
+        assemble(old, self.dest, units="mm", progress=silent, quality="quick")
+        earlier = json.loads((self.dest/"review.json").read_text())
+        self.assertEqual(earlier["inventory"], ["right.obj"])
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(self.dest/"review.json"))
+        earlier.update(allow_additions=True, notes={"S001": "Rim sample"})
+        review = self.root/"extend.json"
+        review.write_text(json.dumps(earlier))
+        current = self.root/"current"
+        data = assemble(self.src, current, units="mm", review=review, quality="quick", progress=silent)
+        self.assertEqual([(p["id"], p["file"], bool(p.get("added"))) for p in data["pieces"]],
+                         [("S001", "right.obj", False), ("S002", "left.obj", True)])
+        self.assertEqual(data["counts"]["placed"], 2)
+        self.assertEqual(data["review"]["notes"], {"S001": "Rim sample"})
+        self.assertNotEqual(data["tray"], solve(paths_in(self.src)).tray_id)
+        html = (current/"review.html").read_text(encoding="utf8")
+        payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
+        pair, = payload["gallery"]["comparison"]["changed"]
+        self.assertEqual(pair["after_only"], ["S001", "S002"])
+        self.assertEqual(payload["gallery"]["comparison"]["seated"], ["S001"])
+        self.assertFalse(payload["gallery"]["comparison"]["released"])
+        # The option only applies to one handover. Renumbering must not
+        # reattach a note or a check mark to an unrelated scan.
+        strict = json.loads((current/"review.json").read_text())
+        self.assertFalse(strict.get("allow_additions"))
+        following = solve(paths_in(self.src), decisions=read_decisions(current/"review.json"))
+        self.assertEqual(following.tray_id, data["tray"])
+        self.assertEqual(manifest(following, "")["pieces"][0]["file"], "right.obj")
+        recovered = self.root/"recovered"
+        rebuild(self.src, recovered, placements=current/"placements.json", progress=silent)
+        for model in (current/"models").iterdir():
+            self.assertEqual(model.read_bytes(), (recovered/"models"/model.name).read_bytes())
+        strict["inventory"].reverse()
+        review.write_text(json.dumps(strict))
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(review))
+
+    def test_extension_refuses_changed_files_units_and_unseen_decisions(self):
+        self.tray()
+        old = self.fit()["review"]
+        extra = self.src/"another.obj"
+        shutil.copyfile(self.src/"right.obj", extra)
+        review = self.root/"extend.json"
+        for change in ({"inventory": []}, {"inventory": ["right.obj"]},
+                       {"inventory": ["right.obj", "right.obj"]},
+                       {"allow_additions": "yes"}, {"notes": {"S003": "unseen"}},
+                       {"aside": ["another.obj"]}):
+            review.write_text(json.dumps({**old, "allow_additions": True, **change}))
+            with self.assertRaises(ValueError):
+                solve(paths_in(self.src), decisions=read_decisions(review))
+        review.write_text(json.dumps(dict(old, allow_additions=True)))
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), units="cm", decisions=read_decisions(review))
+        with (self.src/"right.obj").open("a") as stream:
+            stream.write("\n# changed bytes\n")
+        with self.assertRaisesRegex(ValueError, "different scans"):
+            solve(paths_in(self.src), decisions=read_decisions(review))
 
     def test_compare_splits_merges_and_invalid_poses(self):
         a = {"A01": dict.fromkeys("abcd"), "A02": dict.fromkeys("ef"),

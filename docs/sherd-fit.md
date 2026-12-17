@@ -19,8 +19,8 @@ vessel. A tray may yield no safe joins.
   `m` or `in`. Reorienting the scans is unnecessary. The dimensions and
   wall estimates in the report are useful checks on scale.
 - Give scans stable filenames that map back to the physical pieces.
-  An inventory number such as S028 belongs to this tray and can change
-  if files are added or renamed.
+  An inventory number such as S028 belongs to this tray. Use **Save for
+  a larger tray** to keep the numbering when another batch arrives.
 
 ## Run from the Windows workspace
 
@@ -101,8 +101,10 @@ connection, installation or account is required for review.
    only to distinguish neighbours. The upright direction is a display guess.
    If two well-supported curved walls would be joined by a single contact
    that gives them incompatible centre lines, the report keeps the two
-   groups separate and names the two sherds. Small sections and irregular
-   shapes often lack enough information for this check.
+   groups separate and names the two sherds. It can also set a section
+   apart when a single join places it well outside the surrounding wall
+   at the same height. Inspect any handles or spouts in these cases.
+   Small sections and irregular shapes often lack enough information.
 2. Inspect **Priority** joins first. Select a row to focus the two sherds.
    A single link may hold a whole section to the rest. Check the count
    of sherds that depend on that link. A second route through
@@ -110,11 +112,14 @@ connection, installation or account is required for review.
    Choose **Inspect section** to see that pair alone from both sides. Move
    the dashed line along the join with the cut buttons. The coloured outlines
    show where the actual scan triangles intersect the chosen plane, in mm.
+   **Tightest** and **Widest** highlight the least and most space between the
+   outlines in this cut. Look for a step at the lip or a gap that opens up
+   towards one end of the join.
    Zoom the plot and choose two points on the outlines to measure their
    straight-line distance in this slice. Add the reading to the join note
    before moving to another cut. A reading depends on the points you choose.
-   The arrows step through the assembly's
-   joins. A missing outline may mean the plane has run off the sherd.
+   The arrows step through the assembly's joins. A missing outline may
+   mean the plane has run off the sherd.
 3. Compare the contour, wall thickness, alignment, surface detail and any
    decoration on the actual scans. The contact length is estimated from
    samples. For broad broken faces the report gives an estimated area in
@@ -145,6 +150,68 @@ Keep the same files, names and units. The review is tied to their fingerprint.
 Check marks follow a pair only while its relative position stays the same.
 A revised placement clears the check. **My review** keeps the notes, even
 when the join has gone. Select an ID there to return to a current join or sherd.
+
+### Check a large tray
+
+Open **Joins** to compare every assembly in one table. Select **Most space**
+to put the largest gaps first or **Least space** to see the largest overlaps.
+Each column compares the median at each cut along a join. Select the
+number to see the exact cut. Use the arrows to work down that list, even
+across different vessels. Close the cut to return to the table. Select
+the two sherd numbers to see their position on the vessel.
+
+Search by assembly, filename or sherd number. Two numbers separated by
+a space find a specific pair. Filter by **Only link** to see joins holding
+two sections together. On a wider screen, select **Support** to put the
+largest dependent sections first. **Missing readings** finds joins where
+at least one cut had insufficient evidence. Select the count to see why.
+
+**Save cut table** exports the filtered list, one row per cut. The
+offset is measured along the break from its centre. For each cut, the
+table gives the sample count, median, least and greatest signed distance
+between the outlines, all distances in millimetres. It leaves all three
+distances blank when fewer than six lines are usable. Keep the JSON
+review for your notes and decisions. The cut table is available in
+reports with these measurements.
+
+### How to read a cut
+
+The cross-section tests eleven parallel lines across the middle half of
+the estimated wall thickness. At each height it checks the nearest edge of
+each sherd within 5 mm of the proposed contact. If an edge is missing or
+faces away, the line has no reading. The median requires six or more paired
+readings. The central cut appears in `joins.csv` as `centre_cut_mm` with
+its count in `centre_cut_samples`. Older reviews may have only a manual ruler.
+
+A negative value indicates that the outlines overlap along that line.
+Open scans, worn edges and a sloping fracture complicate interpretation.
+Compare the individual cuts with **Signed separation**, which samples
+the whole contact in the direction of the local surface normals. Neither
+measurement can show that two entire sherds clear one another. Reported
+decimal places do not establish the precision of the scanner.
+
+## Add sherds to an earlier tray
+
+1. In the existing report, open **My review** and choose **Save for a
+   larger tray**. This downloads `extend-….json`. **Save review** still
+   limits the file to the current tray.
+2. Put the additional scans and all the originals in one input folder.
+   Keep each original file unchanged, including its name. A re-export
+   can change a file even if it looks the same. Use the same units.
+3. Select the larger folder in the launcher, choose **Use saved review**
+   and select the extension file. From the command line use `--review`
+   with that file. The fitter checks the previous scans, appends the new
+   numbers and searches the whole tray again. It keeps the notes and
+   decisions. It can change the groups and their numbers.
+4. Open **Compare fits**. Look for sherds that are no longer placed and
+   for previously loose pieces that now fit. In **All sherds** choose
+   **New scans** to see only the additions. Use the latest report for
+   the next extension.
+
+This option is available from version 0.4. For earlier reports, apply
+the saved review once to the unchanged folder using the current version
+before extending it. If an original scan is missing, renamed or changed,
+start a separate tray. A tray number is local to that series of fits.
 
 ## Compare two fits
 

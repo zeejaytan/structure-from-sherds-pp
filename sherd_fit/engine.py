@@ -34,6 +34,8 @@ class Decisions:
     notes: dict[str, str] = field(default_factory=dict)
     checked: set[str] = field(default_factory=set)
     positions: dict[str, str] = field(default_factory=dict)
+    inventory: tuple[str, ...] = ()
+    allow_additions: bool = False
 
 
 @dataclass
@@ -54,13 +56,49 @@ class Result:
 
     @property
     def tray_id(self):
-        return fingerprint(self.pieces, self.units)
+        return inventory_id([(self.pieces[i].name, self.pieces[i].digest)
+                             for i in self.accessions], self.units)
+
+    @property
+    def accessions(self):
+        # The order on a bench sheet must survive a later delivery of scans.
+        # It is independent of the order in which matching processes pieces.
+        ids = {p.name: i for i, p in enumerate(self.pieces)}
+        previous = self.decisions.inventory
+        new = sorted(ids.keys()-set(previous), key=lambda f: (f.casefold(), f))
+        return [ids[name] for name in (*previous, *new)]
 
 
-def fingerprint(pieces, units):
-    # Decisions belong to the same file contents, names and measurement units.
-    files = sorted((p.name, p.digest) for p in pieces)
-    return sha256(json.dumps([units, files], separators=(",", ":")).encode()).hexdigest()
+def inventory_id(files, units):
+    """Bind decisions to scan names, contents, units and their printed order."""
+    names = [f for f, _ in files]
+    # Preserve existing fingerprints when IDs follow the original filename order.
+    payload = [units, sorted(files)]
+    if names != sorted(names, key=lambda f: (f.casefold(), f)):
+        payload.append(names)
+    return sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+
+
+def _match_inventory(pieces, units, choices, progress):
+    if choices.tray is None:
+        if choices.inventory or choices.allow_additions:
+            raise ValueError("a previous inventory needs a tray fingerprint")
+        return
+    actual = {p.name: p.digest for p in pieces}
+    previous = choices.inventory or sorted(actual, key=lambda f: (f.casefold(), f))
+    old = set(previous)
+    if (len(old) != len(previous) or not old <= actual.keys()
+            or (not choices.allow_additions and old != actual.keys())
+            or inventory_id([(n, actual[n]) for n in previous], units) != choices.tray):
+        raise ValueError("review belongs to different scans, filenames or units. "
+                         "To add scans, use Save for a larger tray in the earlier report.")
+    if len(previous) < len(actual):
+        named = choices.aside | {n for pair in choices.distinct | choices.apart for n in pair}
+        old_ids = {f"S{i+1:03}" for i in range(len(old))}
+        labels = set(choices.notes) | choices.checked | choices.positions.keys()
+        if not named <= old or any(not set(label.split("-")) <= old_ids for label in labels):
+            raise ValueError("the earlier review refers to scans outside its inventory")
+        progress(f"Verified {len(old)} earlier scans. Adding {len(actual)-len(old)} new scans")
 
 
 def _proposals(indices, active, workers):
@@ -91,7 +129,7 @@ def _measure(proposal):
     return _function(proposal, _index)
 
 
-def _evaluate(offers, indices, workers, progress, function=measure):
+def _evaluate(offers, indices, workers, progress, function=measure, retry=None):
     fits = []
     if not offers:
         return fits
@@ -114,6 +152,13 @@ def _evaluate(offers, indices, workers, progress, function=measure):
         for i, f in enumerate(results, 1):
             if f is not None and f.score >= .42:
                 fits.append(f)
+            elif (retry is not None and f is not None and f.length >= 25
+                  and f.coverage >= .9 and f.roughness <= .18 and f.tilt <= .12
+                  and f.wall_step <= .55 and abs(f.gap) <= .25):
+                # A long face can slide past its mate when the initial
+                # votes change on a larger tray. Only retry its geometry.
+                # This pose must never enter the assembly candidate list.
+                retry.append(f)
             if i % 1000 == 0 or i == len(offers):
                 progress(f"Checked {i}/{len(offers)} possible joins")
     finally:
@@ -142,8 +187,7 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     start = time.perf_counter()
     choices = decisions or Decisions()
     pieces, indices = prepare(list(paths), UNITS[units], workers, progress)
-    if choices.tray is not None and choices.tray != fingerprint(pieces, units):
-        raise ValueError("review belongs to different scans, filenames or units")
+    _match_inventory(pieces, units, choices, progress)
     active, apart, distinct = _decisions(pieces, choices)
     active, repeats = detect(pieces, indices, active, distinct)
     if repeats:
@@ -155,7 +199,8 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     offered = time.perf_counter()
     for i in active:
         _ = indices[i].surface
-    fits = _evaluate(offers, indices, workers, progress)
+    retry = []
+    fits = _evaluate(offers, indices, workers, progress, retry=retry)
     if flat:
         progress("Checking complete outlines of flat breaks")
         fits.extend(_evaluate(flat, indices, workers, progress, facets.measure))
@@ -163,7 +208,9 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     progress("Checking neighbouring sherds and shared openings")
     initial = assemble(indices, fits, apart)
     safe = [g for parent in initial for g in settle(parent, indices)]
-    seeds = unresolved(safe, indices, fits, apart)
+    placed = {i for group in safe for i in group.poses}
+    fallback = [f for f in retry if (f.i in placed) != (f.j in placed)]
+    seeds = unresolved(safe, indices, fits+fallback, apart)
     if seeds:
         progress(f"Rechecking {len(seeds)} exposed sections along the breaks")
         additional = _evaluate(seeds, indices, workers, progress, function=slide)

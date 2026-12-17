@@ -31,6 +31,10 @@ CASES = {
     "fresh99": ("D,E,F,G,I", 213053, None, "Repeat-scan check"),
     "small51": ("A,B,C,H,J,Juglet", 810543, None, "Small forms and spouts"),
     "gap52": ("D,E,I", 278913, 52, "Three incomplete vessels"),
+    # Within a draw, stage() takes successive prefixes of one permutation.
+    # A survivor has exactly the same scan, name and pose at all larger sizes.
+    **{f"thin{k}": ("A,B,C,D,E,F,G,H,I,J", 593179, k,
+                    f"Surviving sections · {k} scans") for k in (40, 70, 100)},
     "sim40": (40, 641803, None, "Simulated · one 40-piece vessel"),
     "sim100": (100, 124465, None, "Simulated · one 100-piece vessel"),
     "worn80": (112, 892032, 80, "Simulated · wear and missing pieces"),
@@ -108,6 +112,10 @@ def _build(folder, name, workers, seed):
             skip.extend(f"{tag}/{i}" for k, (i, _, _) in enumerate(pieces) if k != pick)
     else:
         names = tags.split(",")
+        if name.startswith("thin"):
+            # Two files for one physical sherd. Use the capture whose
+            # recorded position agrees with the surviving neighbours.
+            skip.append("D/26")
     return stage(folder, names, seed, workers, limit, skip)
 
 
@@ -142,6 +150,16 @@ def trial(name, keep, workers, seed=None, quality="standard"):
         # No placements or review assets are changed beyond this boundary.
         evidence(result, entries, here/"tray", workers)
         outcome = audit(snapshot, entries, graphs)
+        if name.startswith("thin"):
+            # Track missing partners separately from missed connections.
+            # This list is evidence about the supplied graph only. A scan
+            # with no listed neighbour can still have a real contact.
+            outcome["surviving_neighbours"] = {
+                a: sorted(b for b, right in entries.items()
+                          if a != b and left.source == right.source
+                          and graphs[left.source][left.number-1, right.number-1])
+                for a, left in entries.items()
+            }
         dump(here/"score.json", outcome)
         with (here/"key.csv").open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
