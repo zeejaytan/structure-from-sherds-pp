@@ -112,11 +112,14 @@ connection, installation or account is required for review.
    Choose **Inspect section** to see that pair alone from both sides. Move
    the dashed line along the join with the cut buttons. The coloured outlines
    show where the actual scan triangles intersect the chosen plane, in mm.
+   **Tightest** and **Widest** highlight the least and most space between the
+   outlines in this cut. Look for a step at the lip or a gap that opens up
+   towards one end of the join.
    Zoom the plot and choose two points on the outlines to measure their
    straight-line distance in this slice. Add the reading to the join note
    before moving to another cut. A reading depends on the points you choose.
-   The arrows step through the assembly's
-   joins. A missing outline may mean the plane has run off the sherd.
+   The arrows step through the assembly's joins. A missing outline may
+   mean the plane has run off the sherd.
 3. Compare the contour, wall thickness, alignment, surface detail and any
    decoration on the actual scans. The contact length is estimated from
    samples. For broad broken faces the report gives an estimated area in
@@ -147,6 +150,22 @@ Keep the same files, names and units. The review is tied to their fingerprint.
 Check marks follow a pair only while its relative position stays the same.
 A revised placement clears the check. **My review** keeps the notes, even
 when the join has gone. Select an ID there to return to a current join or sherd.
+
+### How to read a cut
+
+The cross-section tests eleven parallel lines across the middle half of
+the estimated wall thickness. At each height it checks the nearest edge of
+each sherd within 5 mm of the proposed contact. If an edge is missing or
+faces away, the line has no reading. The median requires six or more paired
+readings. The central cut appears in `joins.csv` as `centre_cut_mm` with
+its count in `centre_cut_samples`. Older reviews may have only a manual ruler.
+
+A negative value indicates that the outlines overlap along that line.
+Open scans, worn edges and a sloping fracture complicate interpretation.
+Compare the individual cuts with **Signed separation**, which samples
+the whole contact in the direction of the local surface normals. Neither
+measurement can show that two entire sherds clear one another. Reported
+decimal places do not establish the precision of the scanner.
 
 ## Add sherds to an earlier tray
 

@@ -16,6 +16,30 @@ function openSection(magnification=1){
     displaySection();
     if(!pairbox.open)pairbox.showModal();
 }
+function cutDistance(value){
+    if(Math.abs(value)<.005)return "Under 0.005 mm";
+    return mm(Math.abs(value),2)+(value<0?" overlap":" gap");
+}
+function cutReadings(cut){
+    if(!cut.samples)return "";
+    const n=cut.samples.length;
+    if(cut.median_mm==null)return `<span class="cut-stat">Only ${n} of 11 readings · Too few for a median</span>`;
+    return `<span class="cut-stat">Median of ${n} at this cut &nbsp; <strong>${cutDistance(cut.median_mm)}</strong></span>
+       <div class="pills" role="group" aria-label="Highlight a measured line">
+         <button data-sample="tight" title="Least space between the facing outlines at this cut">Tightest</button>
+         <button data-sample="wide" title="Most space between the facing outlines at this cut">Widest</button>
+       </div>`;
+}
+function highlightSample(key){
+    const d=gallery.pairs[join.id],samples=d.sections[pairCut].samples;
+    const byGap=([,a,b],[,x,y])=>(b-a)-(y-x);
+    const sorted=[...samples].sort(byGap);
+    const [z,x,y]=sorted[key==="tight"?0:sorted.length-1];
+    points=[{x,z,id:join.a,sample:key},{x:y,z,id:join.b}];
+    // Use the closest zoom that leaves both end points inside the plot.
+    pairZoom=[8,4,2,1].find(v=>Math.max(Math.abs(x),Math.abs(y))*v<.41*d.width
+                                  &&Math.abs(z)*v<.24*d.width)||1;
+}
 function displaySection(){
     const c=join,d=gallery.pairs[c.id],cut=d.sections[pairCut];
     const pos=group.contacts.indexOf(c), n=group.contacts.length;
@@ -54,7 +78,7 @@ function displaySection(){
               <button id="clear-reading" class="textbutton" hidden>Clear</button></div>
           </div>
         </div>
-        <div class="cut-controls"><span>Along the join</span><div class="pills">${chooser}</div></div>
+        <div class="cut-controls"><span>Along the join</span><div class="pills">${chooser}</div>${cutReadings(cut)}</div>
         <div class="pair-values"><div>${c.area_mm2==null?"Contact length":"Contact area"}<strong>${contactSize(c,2)}</strong></div>${[["Signed separation",c.signed_gap_mm],["Gap variation",c.gap_spread_mm],["Wall step",c.wall_step_mm]].map(([k,v])=>`<div>${k}<strong>${mm(v,2)}</strong></div>`).join("")}</div>
         <div class="pair-bottom"><span class="subtle">Estimates across the measured contact. A negative separation indicates local overlap.</span>
           <div class="buttons"><button class="secondary" id="pair-mark" ${pressed(checked(c))}>${svg("check")}${checked(c)?"Checked":"Mark checked"}</button>
@@ -83,9 +107,13 @@ function ruler(cut,span){
     const scale=(w-90)/span, side=pairSide?-1:1;
     const position=pt=>[w/2+pt.x*scale,h/2-side*pt.z*scale];
     const [a,b]=points;
-    const distance=b?mm(Math.hypot(a.x-b.x,a.z-b.z),2):"";
+    const distance=b?(a.sample?cutDistance(b.x-a.x):mm(Math.hypot(a.x-b.x,a.z-b.z),2)):"";
+    const near=a?.sample==="tight"?"Tightest":a?.sample==="wide"?"Widest":"";
+    for(const button of pairbox.querySelectorAll("[data-sample]")){
+        button.setAttribute("aria-pressed",String(button.dataset.sample===a?.sample));
+    }
     const text=$("reading");
-    text.textContent=b?`${distance} · ${a.id} to ${b.id}`:a?`First point on ${a.id}. Pick the second point.`:"Choose two points on the outlines to measure.";
+    text.textContent=near?`${near} · ${distance}`:b?`${distance} · ${a.id} to ${b.id}`:a?`First point on ${a.id}. Pick the second point.`:"Choose two points on the outlines to measure.";
     $("clear-reading").hidden=!a;
     $("save-reading").hidden=!b;
     $("clear-reading").onclick=()=>{points=[];ruler(cut,span)};
@@ -93,7 +121,8 @@ function ruler(cut,span){
         const number=x=>(Math.abs(x)<.005?0:x).toFixed(2);
         const place=pt=>`${pt.id} (${number(pt.x)}, ${number(pt.z)})`;
         const label=cut.offset===0?"Centre cut":`Cut ${mm(cut.offset,2)}`;
-        const note=`${label} · ${distance} between ${place(a)} and ${place(b)} in mm · pose ${join.pose_id.slice(0,8)}`;
+        const source=near?`${near} of ${cut.samples.length} · `:"";
+        const note=`${label} · ${source}${distance} between ${place(a)} and ${place(b)} in mm · pose ${join.pose_id.slice(0,8)}`;
         const old=review.notes[join.id]||"";
         if(!old.split("\n").includes(note))review.notes[join.id]=[old,note].filter(Boolean).join("\n");
         status(true);inspect();
@@ -185,6 +214,7 @@ pairbox.addEventListener("click",e=>{
     const b=e.target.closest("button");
     if(!b)return;
     if(b.dataset.face!=null)pairSide=Number(b.dataset.face);
+    else if(b.dataset.sample!=null)highlightSample(b.dataset.sample);
     else if(b.dataset.cut!=null){
         if(pairCut!==Number(b.dataset.cut))points=[];
         pairCut=Number(b.dataset.cut);

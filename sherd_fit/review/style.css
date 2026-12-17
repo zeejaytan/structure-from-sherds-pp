@@ -209,6 +209,9 @@ dialog h2{font:25px Georgia,serif}
 #pairbox .subtle{line-height:1.42;margin:8px 0;font-size:13px;color:var(--muted)}
 .cut-controls,.pair-bottom{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
 .cut-controls{font-weight:600;margin:8px 0 18px}
+.cut-stat{margin-left:auto;font-size:13px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.cut-stat strong{color:var(--ink)}
+@media(max-width:930px){.cut-stat{margin-left:0}}
 .pair-values{padding:13px 17px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--paper);gap:10px;font-size:13px;color:var(--muted);border-radius:10px}
 .pair-values strong{display:block;font-size:16px;font-weight:600;color:var(--ink)}
 .pair-bottom{justify-content:space-between;margin-top:13px}
