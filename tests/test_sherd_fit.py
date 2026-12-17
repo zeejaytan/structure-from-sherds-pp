@@ -21,6 +21,7 @@ from sherd_fit.engine import Decisions, solve
 from sherd_fit.geometry import Mesh, inverse, move, rigid
 from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
+from sherd_fit.proposals import _modes
 from sherd_fit.record import manifest, read_decisions
 from sherd_fit.sections import plane
 from sherd_fit.slide import _supported
@@ -209,6 +210,22 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(revised["review"]["checked"], [])
         self.assertEqual(revised["checks_reset"], 1)
         self.assertEqual(revised["review"]["notes"], result.decisions.notes)
+
+    def test_revisit_keeps_another_section_after_repeated_rim_votes(self):
+        # Five disjoint translations. The final one has fewer votes,
+        # but they come from a full section with independent stations.
+        sizes = (12, 11, 10, 9, 8)
+        x = np.concatenate([np.arange(n) for n in sizes])
+        shift = np.repeat(np.arange(5)*20., sizes)
+        points = np.column_stack((x, np.zeros((len(x), 2))))
+        edges = [SimpleNamespace(p=points + np.outer(shift, [0, 1, 0])),
+                 SimpleNamespace(p=points)]
+        ids = np.arange(len(x))
+        args = (0, 1, edges, ids, ids, np.tile(np.eye(3), (len(x), 1, 1)), x*0.)
+        self.assertEqual([p.votes for p in _modes(*args)], list(sizes[:4]))
+        extra = list(_modes(*args, revisit=True))
+        self.assertEqual([p.votes for p in extra], list(sizes))
+        np.testing.assert_allclose(extra[-1].pose[:3, 3], [0., 80., 0.])
 
     def test_sliding_match_needs_slope_or_continuous_walls(self):
         # A thin but convincing shared arc measured on two different pots.

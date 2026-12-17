@@ -30,7 +30,8 @@ def search(groups, indices, active, apart, workers):
     n = sum(map(len, edges))
     neighbors = int(np.clip(300000 // n, 8, 36))
     offers = []
-    for p in propose(edges, workers, (4., 6., 10.), neighbors):
+    loose = {k for k, i in enumerate(ids) if i not in owner}
+    for p in propose(edges, workers, (4., 6., 10.), neighbors, loose=loose):
         p.i, p.j = i, j = ids[p.i], ids[p.j]
         if (i, j) in apart or (i, j) in paired:
             continue
