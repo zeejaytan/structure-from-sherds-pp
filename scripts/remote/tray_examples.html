@@ -102,6 +102,7 @@ nav button{font-size:13px;padding:6px 11px}.guide{padding:22px}
       <div class="hero-links">
         <a class="primary" href="featured.html#A01">Open this assembly <span aria-hidden="true">→</span></a>
         <a href="full100/tray-before.png">See the input tray</a>
+        <!--FINE-->
       </div>
     </div>
     <div class="preview" aria-live="polite"><!--FIGURES-->
@@ -134,7 +135,10 @@ const photos=[...document.querySelectorAll(".preview figure")];
 for(const [n,button] of selectors.entries())button.onclick=()=>{
     selectors.forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
     photos.forEach((photo,i)=>photo.hidden=i!==n);
-    document.querySelector(".primary").href="featured.html#A"+String(n+1).padStart(2,"0");
+    const group="#A"+String(n+1).padStart(2,"0");
+    document.querySelector(".primary").href="featured.html"+group;
+    const fine=document.getElementById("fine");
+    if(fine)fine.href="release4/review.html"+group;
 };
 const tabs=[...document.querySelectorAll("nav button")];
 document.querySelector('a[href="#growth"]')?.addEventListener("click",()=>tabs[0].click());

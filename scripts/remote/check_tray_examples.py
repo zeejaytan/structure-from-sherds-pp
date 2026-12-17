@@ -327,7 +327,49 @@ def growing_tray(root, records):
     return pages
 
 
-def build(root, records, evidence, revised, growing):
+def detailed_example(root):
+    """Only offer a richer view if the installed package reproduced the fit."""
+    folder = root/"release4"
+    if not folder.exists():
+        return ""
+    trial = load(root/"full100/placements.json")
+    payload = read_report(folder)
+    record, gallery = payload["record"], payload["gallery"]
+    require(record["tray"] == trial["tray"] and record["delivery"] == "example"
+            and record["views"] == "fine" and gallery["ring"] == 24,
+            "different tray or detail setting")
+
+    def placements(data):
+        return [(p["id"], p["file"], p["sha256"], p["pose"], p["group"]) for p in data["pieces"]]
+
+    def contacts(data):
+        return {c["id"]: (g["id"], c["section"], c["centre_mm"])
+                for g in data["groups"] for c in g["contacts"]}
+
+    require(placements(record) == placements(trial) and contacts(record) == contacts(trial),
+            "the detailed example moved a scan or changed a contact")
+    require(all(len(gallery["views"][g["id"]]) == gallery["ring"]+2
+                and g["max_export_error_mm"] < .001 and not g["models"] for g in record["groups"]),
+            "incomplete detailed export")
+    for frames in gallery["views"].values():
+        for f in frames:
+            picture(f["picture"])
+            picture(f["mask"])
+    # The existing readings in the installed build must agree with the
+    # independent replay before the gallery can point to the report.
+    measured = load(root/"measured/full100.json")
+    require(measured["joins"].keys() == gallery["pairs"].keys(), "missing installed join")
+    for name, pair in gallery["pairs"].items():
+        expected = measured["joins"][name]
+        require(len(pair["sections"]) == len(expected) and
+                all(all(s[k] == m[k] for k in ("offset", "samples", "median_mm"))
+                    for s, m in zip(pair["sections"], expected)), "different readings")
+    add_readings(root, "full100", payload)
+    size = (folder/"review.html").stat().st_size / 1_000_000
+    return f'<a id="fine" href="release4/review.html#A01">High detail · 24 angles · {size:.0f} MB</a>'
+
+
+def build(root, records, evidence, revised, growing, fine):
     # Keep the original trial evidence intact. The featured example uses
     # today's review controls with the already checked record and images.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -360,7 +402,7 @@ def build(root, records, evidence, revised, growing):
     cards = "".join(card(n, r) for n, r in records.items())
     path = Path(__file__).with_name("tray_examples.html")
     page = path.read_text(encoding="utf8")
-    for tag, text in [("EVIDENCE", evidence), ("CARDS", cards), ("REVISION", compare),
+    for tag, text in [("EVIDENCE", evidence), ("CARDS", cards), ("REVISION", compare), ("FINE", fine),
                       ("COUNT", str(len(records))),
                       ("FIGURES", "".join(photos)), ("PICKER", "".join(picker)),
                       ("VERSION", html.escape(__version__))]:
@@ -394,8 +436,9 @@ def main():
     evidence = fit_evidence(args.directory, load(args.directory/"full100/placements.json"))
     revised = revision(args.directory)
     growing = growing_tray(args.directory, records)
+    fine = detailed_example(args.directory)
     if not args.check_only:
-        build(args.directory, records, evidence, revised, growing)
+        build(args.directory, records, evidence, revised, growing, fine)
         print("Open", args.directory/"index.html")
     elif (args.directory/"measured").is_dir():
         for name, record in records.items():
