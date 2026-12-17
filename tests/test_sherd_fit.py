@@ -23,6 +23,7 @@ from sherd_fit.intake import UNITS, digest, paths_in
 from sherd_fit.models import _read_obj
 from sherd_fit.record import manifest, read_decisions
 from sherd_fit.sections import plane
+from sherd_fit.slide import _supported
 from sherd_fit import patches, solid
 from sherd_fit.walls import trace
 from sherd_fit.validation import validate_partition
@@ -208,6 +209,23 @@ class TrayTests(unittest.TestCase):
         self.assertEqual(revised["review"]["checked"], [])
         self.assertEqual(revised["checks_reset"], 1)
         self.assertEqual(revised["review"]["notes"], result.decisions.notes)
+
+    def test_sliding_match_needs_slope_or_continuous_walls(self):
+        # A thin but convincing shared arc measured on two different pots.
+        f = SimpleNamespace(scatter=.04, texture_score=9.04, length=28.88, coverage=1.,
+                            normal_corr=.071, agreement=.208, wall_coverage=1.,
+                            wall_step=.142, wall_angle=.080)
+        self.assertFalse(_supported(f))
+        f.normal_corr = .21
+        self.assertTrue(_supported(f))
+        f.normal_corr, f.agreement = .02, .56
+        self.assertTrue(_supported(f))
+        f.agreement, f.wall_step, f.wall_angle = .04, .055, .04
+        self.assertTrue(_supported(f))
+        f.wall_coverage = .48
+        self.assertFalse(_supported(f))
+        f.normal_corr, f.scatter = .8, .15
+        self.assertFalse(_supported(f))
 
     def test_single_join_between_curved_sections(self):
         # Two belts of wall, four sherds each. A turn or a gap along one

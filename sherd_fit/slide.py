@@ -57,6 +57,20 @@ def unresolved(groups, indices, fits, apart):
     return chosen
 
 
+def _supported(fit):
+    """A sweep over many offsets can find coincident heights on a smooth arc.
+
+    Require some matching changes of slope on the fracture, at either
+    scale, or close continuation of the finished surfaces on both sides.
+    Apply this before picking the peak so a weaker true peak can still win.
+    """
+    if (fit is None or fit.scatter is None or fit.texture_score < 9.
+            or fit.scatter > .11 or fit.length < 12 or fit.coverage < .82):
+        return False
+    return (fit.normal_corr > .14 or fit.agreement > .40
+            or (fit.wall_coverage >= .85 and fit.wall_step < .10 and fit.wall_angle < .06))
+
+
 def slide(f, indices):
     a, b = indices[f.i], indices[f.j]
     x = a.edge.p[f.a]
@@ -80,8 +94,7 @@ def slide(f, indices):
         if trial is None or trial.coverage < .65:
             continue
         fine = polish(trial, indices, iterations=12)
-        if (fine is None or fine.scatter is None or fine.texture_score < 9.
-                or fine.scatter > .11 or fine.length < 12 or fine.coverage < .82):
+        if not _supported(fine):
             continue
         if best is None or fine.texture_score > best.texture_score:
             best = fine
