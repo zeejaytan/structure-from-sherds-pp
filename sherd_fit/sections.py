@@ -74,28 +74,34 @@ def section(meshes, offset, radius, thickness):
                 samples=samples, median_mm=median)
 
 
-def detail(contact, meshes, profile, background, encode):
+def measured_sections(contact, meshes):
+    """Return the common frame and cuts used by the viewer and trial replay."""
     # The first axis points across the fracture from A to B. The second
     # runs along the break. The third is locally normal to the finished wall.
     info = contact["section"]
     basis = np.asarray(info["basis"])
     centre = np.array(contact["centre_mm"])
     width = float(np.clip(info["width_mm"]*7, 24, 74))
-    px = {"quick": 384, "standard": 540, "fine": 720}[profile]
-    size = (px, px*2//3)
-    scale = px/width
     scene = []
     for key in (contact["a"], contact["b"]):
         mesh, pose, colour = meshes[key]
         local = Mesh((move(pose, mesh.v)-centre) @ basis.T, mesh.f)
         scene.append((local, np.eye(4), colour))
+    stations = np.clip(info["offsets_mm"], -.24*width, .24*width)
+    levels = sorted({0., *(round(float(v), 3) for v in stations if abs(v) >= .8)})
+    sections = [section([m for m, _, _ in scene], h, .53*width, info["width_mm"]) for h in levels]
+    return scene, width, sections
+
+
+def detail(contact, meshes, profile, background, encode):
+    scene, width, sections = measured_sections(contact, meshes)
+    px = {"quick": 384, "standard": 540, "fine": 720}[profile]
+    size = (px, px*2//3)
+    scale = px/width
     images = []
     for side in (90., -90.):
         img, _ = render(scene, size, 0., side, background=background,
                         samples=2 if profile == "fine" else 1,
                         scale=scale, focus=np.zeros(3))
         images.append(encode(img))
-    stations = np.clip(info["offsets_mm"], -.24*width, .24*width)
-    levels = sorted({0., *(round(float(v), 3) for v in stations if abs(v) >= .8)})
-    sections = [section([m for m, _, _ in scene], h, .53*width, info["width_mm"]) for h in levels]
     return dict(width=width, images=images, sections=sections)
