@@ -43,7 +43,8 @@ reverse and top views together. Each panel is scaled to fit.
   aligned without a direct link if the neighbours locate it. The separate
   Pot A control seats 8/8, with 15/15 reference relationships recovered by
   the broad test and 13/14 proposed links close. Its score file has the
-  same hash prefix `359ae2659e2f` in 15 batches. That is one control object.
+  same hash prefix `359ae2659e2f` in all 54 batches that carried it,
+  including the exploratory and repeated runs. That is one control object.
 
 ## Scans of physical vessels
 
@@ -78,6 +79,87 @@ published neighbours are excluded. The C01 and J01 edge-line issues do
 not supply any matching hints to this raw-mesh search. These mixed trays
 use a different population from the published comparison.
 
+## When most neighbours are missing
+
+A sparse tray reveals a different limit. With only 40 of 140 eligible
+real scans, often only short sections survive. Adding neighbours gave
+many of those sections a place. The search received neither the old
+locations nor any new hints about which vessels the scans came from.
+
+For each draw take the first 40, 70 and 100 in one new random ordering of
+A–J. Keep the input names and random orientations for earlier pieces.
+Exclude D22 and J09 with no usable reference and the second capture D26.
+The source names here identify scans in the evaluator. This is a separate
+mixed-tray experiment outside the published benchmark.
+Run each folder from scratch, freeze it, then open the key.
+
+Seven development draws exposed two problems in the method.
+
+- For draw 593179 at 70 scans, the earlier search joined E14 to E27. It
+  put a three-sherd wall section on the wrong side of the vessel. The link
+  disagreed with the reference by 62.69° and about 169.5 mm. On a body
+  with a well-supported axis the new check can reject a single connection
+  that sends a broad sheet far outside the observed profile. Here the
+  excess was 22.39 mm. The sheet stays together. The test checks the
+  supporting sherd too and requires at least three quarters of sampled
+  heights on the sheet to fall within the body's observed range. Handles,
+  spouts, asymmetry and an incomplete body remain difficult.
+- At 40 and 70 scans in draw 4842177 a long, smooth break put B01 on A03.
+  The two bowls seemed to fit over 29.6 mm with about 0.12 mm between
+  them. The small changes of slope did not correspond. A search along
+  the break now needs additional evidence from those slopes or the two
+  finished walls. Repeated votes from one long rim can also obscure a
+  different short match. The release revisits less prominent candidates
+  for loose pieces, requiring support from six stations over at least
+  5 mm. The A03–A06 join returned, with 1.25° and 1.45 mm disagreement.
+  B01, B03 and B07 remained together. Check the before and after in
+  `bowl-proof-2/two-bowls.png` and the E section in
+  `section-proof2/one-link.png`.
+
+After fixing the search at `c75dc9f`, five more draws used new selections,
+orientations and order on these same ten vessels. The table shows the
+number placed, with the number seated in the main section in parentheses.
+
+| Draw | 40 scans | 70 scans | 100 scans |
+|---|---:|---:|---:|
+| 3517813 | 19 (13) | 57 (42) | 97 (95) |
+| 294561 | 22 (20) | 61 (44) | 97 (87) |
+| 1897343 | 21 (21) | 60 (48) | 96 (96) |
+| 2331709 | 24 (20) | 57 (46) | 97 (86) |
+| 4115111 | 35 (32) | 63 (61) | 99 (97) |
+
+The best of those five draws, 4115111, was best once at each size. At
+100 it placed 99 in 11 groups. All 162 surviving listed neighbour pairs
+were together, 97 sherds passed the main-section test and 91 of 160 direct
+joins passed the 5° and 2 mm test. At 40 in draw 3517813, 16 of the 21
+loose sherds had no listed neighbour among the other 39 scans. The lists
+can be incomplete. They cannot tell us whether every loose piece was
+impossible to place.
+
+Across the five fresh draws, none of the 1,091 direct joins crossed from
+one vessel to another. None failed the much looser test of less than 20°
+and less than 20% of vessel size. Only 605 passed the tight test. The
+seven development draws also had no mixed groups or broad direct errors
+on rerun. These 36 fits reuse the same scans many times. Keep the known
+D26 discrepancy in gap52 separate. A small number of successful draws
+cannot guarantee separation in an unfamiliar tray.
+
+For the extension example, the three standalone fits of draw 593179 and
+the actual staged deliveries gave the same memberships, poses and contacts.
+The 40-piece start placed 27. Adding 30 gave six previously loose sherds
+a place and placed 25 new ones, reaching 58. The last 30 brought in four
+earlier pieces and 29 new ones, reaching 91. S005 kept its number and note.
+No earlier placement was lost in this series or the five fresh draws.
+In development draw 1581437 one earlier piece became loose at each step.
+A new fit can undo a placement. Check **Compare fits** after each delivery.
+
+The final regression runs covered five physical, five digital or mixed
+and five simulated cases. Fourteen had identical frozen groups, poses
+and scores to the previous search. The complete pair of 50-piece simulated
+vessels retained the same assignments and 255/255 close links with small
+changes to the poses. The two unrelated singleton trays still had zero
+joins. The physical gap52 case kept its three disputed links against D26.
+
 ## Checking the clay itself
 
 The supplied reference positions sometimes put two solids in the same
@@ -101,6 +183,16 @@ At 178/187 links, the median signed separation in that section was within
 0.25 mm of zero. The extremes of those medians were −0.187 mm at S050–S088
 and +0.387 mm at S075–S096. A negative reading indicates local penetration.
 A centre section can miss a bad end. Check other cuts and the originals.
+
+The measured review reproduces all 2,057 paired central readings to
+within 0.0000001 mm on the same triangle data. This tests implementation,
+not scanner precision. Across the full tray 553 of 560 cuts had at least
+six paired readings. Seven cuts were left without a median. At S078–S083
+the opening went from 0.27 mm centrally to 2.01 mm at one end. At S009–S030
+a central overlap of 0.01 mm accompanied an opening of 1.82 mm towards
+one end. The view in `physical-full100/along-the-break.png` draws the same
+outlines and sample lines as the **Joins** table in the review. A large
+opening near an end can reflect lost material or a placement error.
 
 ## What happened on digital tests
 
@@ -158,6 +250,18 @@ assemblies and non-rotational walls can escape the check.
 
 ## Delivery and independent recovery
 
+The installed 0.4.0 package repeated the first full100 trial from a new
+folder. Its command saw only the scaled anonymous scans. The positions
+of all 100 scans and all 187 proposed contacts matched the recorded
+trial. The run took about 132 seconds to fit and 260 seconds including
+models and high-detail views on eight CPU cores. The review has 24 side
+angles plus views from above and below for each of the eight groups.
+The 24 OBJ, MTL and GLB files were byte-identical on rebuild. The largest
+change to a vertex at export was 0.000008 mm. This checks preservation
+of the agreed coordinates. It says nothing about scan precision.
+See `release4/tray.png`, `release4/eight-groups.png` and
+`release4/review.html`.
+
 The Windows preview on the released Juglet directory found nine distinct
 sherds among 18 files and withheld the other nine as possible repeats.
 The client verified the file digests on receipt and could reconnect.
@@ -180,8 +284,9 @@ groups in the same view. The largest remaining vertex movement is about
 ## Finding or reproducing a record
 
 The local reports are under `artifacts/mixed-tray/` in the canonical
-checkout. Open `index.html` for the 22 illustrated cases. The checked
-collection uses the first runs. The additional tests above are separate.
+checkout. Open `index.html` for 25 illustrated cases. The first 22 use
+the original trials and three use the final growing tray. Additional
+tests are kept separate.
 For full100 see `full100/tray-before.png`, both `full100/tray-after-*.png`
 panels, `recovered/recovered.png` and `physical-full100/overlap-reference.png`.
 Compare `axis-check/false-link.png` with `corrected/twins80/tray-after-1.png`.
@@ -207,6 +312,26 @@ revision. The CPU development allocations keep separate step logs.
 | 37075145 | cb375e3 | rerun full100, gap40, gap52, forms6 and extra |
 | 37045714 | per step | physical-full100, recovered, comparison and build tests |
 | 37074901 | per step | axis-check, prevent-bridge, all-bridges and mixed-cm |
+| 37075590, 37075592, 37075606 | d13fbe9 | initial deep omissions, first three draws |
+| 37097042, 37097044, 37097046, 37097047, 37097050, 37097052, 37097065 | b0bfffc | projection check and first seven draws |
+| 37097101, 37097102, 37097103 | b0bfffc | five cases per batch, physical, digital and simulation |
+| 37097392, 37097423, 37097434, 37097440, 37097446, 37097448, 37097390 | 6e240b6 | sliding contact check, same seven |
+| 37097466, 37097468, 37097470 | 6e240b6 | repeat three comparison batches |
+| 37112118, 37112122, 37112126, 37112130, 37112132, 37112145, 37112114 | c75dc9f | revisit short matches, same seven |
+| 37112187, 37112190, 37112197 | c75dc9f | final comparison batches |
+| 37112476, 37112477, 37112479, 37112500, 37112503 | c75dc9f | five fresh draws, in table order |
+| 37096770 | per step | section-proof2 and checks of incomplete walls |
+| 37111876 | per step | bowl-proof-2, arrivals, measured-gallery and check-replay |
+| 37156503 | 3633a61 | installed wheel, 19 tests, full100 command and rebuild |
+| 37156773 | f7dc628 | Windows preview and reconnect on Juglet, seven digests |
+
+The seven development draws in job order used seeds 593179, 3194293, 2959121,
+1473629, 2788237, 1581437 and 4842177. To recount the final results, run
+`python scripts/remote/check_tray_loss.py --require-clean` followed by
+the twelve final `keep` directories for the seven and five draws.
+This checks source membership and contact counts from the frozen
+records, including gains and losses. Keep the five fresh draws separate
+when interpreting the table.
 
 For example, inside an allocation in the pinned evaluation environment,
 rebuild the 100-scan result with the original corpus accessible. Use a
@@ -219,6 +344,11 @@ python -m hpc.analysis.tray_replay \
 ```
 
 The replay reconstructs the anonymous inputs, checks each hash, then
-uses the recorded poses. Add `--review /path/to/review.json` for a new fit
+uses the recorded poses. To regenerate just the historical measurements
+use `--readings --out /path/to/full100.json` in place of the output
+directory. Use `measured/<case>.json` alongside the gallery cases for the
+laptop check. The gallery verifies every outline hash and cut position.
+Regeneration produced byte-identical measurement tables for all 25 cases.
+Add `--review /path/to/review.json` for a new fit
 with saved decisions. For an ordinary tray use the [launcher or rebuild
 command](../sherd-fit.md) with the original scan folder instead.

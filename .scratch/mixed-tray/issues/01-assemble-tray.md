@@ -4,9 +4,8 @@
 
 **Answers:** S5
 **Blocked by:** none
-**Status:** in-progress — Sherd Fit shipped, final check with missing neighbours
-**Working in:** Codex S5 release verification (2026-12-17)
-**Branch:** 01-assemble-tray, in /c/Users/hermi/.codex/worktrees/sfs-tray/structure-from-sherds-pp
+**Status:** resolved — Sherd Fit 0.4 on main, verified from Windows and the installed package
+**Branch:** 01-assemble-tray
 **Worker:** lead - user requested Codex without delegation 2026-12-15
 **Budget:** 8
 **Hand-over:** lead — user instructed Codex to implement directly without delegation on 2026-12-15.
@@ -19,9 +18,28 @@
 
 ## Comments
 
-Merged and pushed 73371aa. Job 37075503 Windows preview and reconnect from main COMPLETED|0:0. Verified seven hashes, inspected inventory, repeat comparison and assembled Juglet in the browser. Verify loss across ten vessels before concluding S5. Same ticket, same Codex session and no delegation.
+**0.4 release checks, 2026-12-18.** Fitter and review at f7dc628 on main, before the gallery closeout. Detailed evidence in docs/notes/2026-12-16-mixed-tray.md. A new delivery can use the earlier filenames, numbers, units and checksums. Old positions are for comparison only. Cut readings open from Joins in the filtered order.
 
-Freeze the search at cb375e3. The deep missing-piece check uses 40, 70 and 100 scans in nested subsets of A–J, dropping D26. Preselected seeds 593179, 3194293 and 2959121. Score retained short sections, isolated scans, cross-vessel links and changes when neighbours return. A missing entry in a released graph cannot establish that a contact is false.
+- 37075749 growth COMPLETED|0:0 without a step. 37096770 sections TIMEOUT|0:0 after the active work. Step .2 failed on missing 92 in the 70-piece subset. .3 corrected the section comparison and .4 through .22 completed. 37111876 peaks TIMEOUT|0:0 after .0 through .8 completed. The extra time was idle.
+- verified: sacct -j 37075749,37096770,37111876, keep/section-proof and section-proof2, keep/check-replay/step.log -> 25 byte-identical measurement tables and 19 tests passed. 37155809 proof2 COMPLETED|0:0. Read back three empty proofs, accepted three receipts. Registry check for SfSpp passed for 77 jobs at this point. The five unrelated jobs previously flagged are accounted for outside S5 after correcting multiline command parsing in workspace 63f05e0.
+- All 38 formal batches below COMPLETED|0:0 with polls checked. The seven known draws use seeds 593179, 3194293, 2959121, 1473629, 2788237, 1581437, 4842177. Batches in each line are in seed order, followed where applicable by the physical, digital and simulated regression batches.
+- d13fbe9 thin1–3, 37075590, 37075592, 37075606. The 70-scan draw misplaced the three-sherd section of Pot E by one bad link from E14 to E27.
+- b0bfffc loss1–7, 37097042, 37097044, 37097046, 37097047, 37097050, 37097052, 37097065. Controls 37097101, 37097102, 37097103. The projecting section was cut. A03 and B01 from separate bowls were joined at both 40 and 70 in draw 4842177.
+- 6e240b6 slope1–7, 37097392, 37097423, 37097434, 37097440, 37097446, 37097448, 37097390. Controls 37097466, 37097468, 37097470. No mixed groups. A03 and A06 remained loose at 40.
+- c75dc9f peak1–7, 37112118, 37112122, 37112126, 37112130, 37112132, 37112145, 37112114. Controls 37112187, 37112190, 37112197. Recovered A03 and A06. Fourteen of 15 controls retained identical groups, poses and scores. In twins100 the poses differed slightly. All 255 links still close.
+- c75dc9f blind1–5, 37112476, 37112477, 37112479, 37112500, 37112503. Fresh draws 3517813, 294561, 1897343, 2331709, 4115111 using those same ten vessels. At 100 best 99 placed, 97 seated once in five. No cross links in 1,091 proposals, 605 within 5 degrees and 2 mm.
+- verified: sacct -X, every before and after panel or identical digest, and scripts/remote/check_tray_loss.py --require-clean -> 36 clean fits on the final 12 draws. Duplicate seed and the earlier mixed case rejected. Counted physical groups and poses independently from frozen.json and score.json. See artifacts/mixed-tray/missing-trays.csv. Checked 54 control scores -> one digest 359ae2659e2f including the exploratory batch. Pot A 8/8 and 15/15. Original D26 caveat retained.
+- verified: actual extension versus independent search in keep/arrivals -> 27/40, 58/70, 91/100 placed. In the browser S005 kept its note. Six then four loose sherds gained a place. Cut readings matched 2,057 central samples within 1e-7 mm. Read the exported Missing readings CSV, 20/20 rows equal, seven cuts with no median. Compared the two largest openings with physical-full100/along-the-break.png.
+- 37156503 release4 at 3633a61 and 37156773 Windows preview from main at f7dc628 COMPLETED|0:0. No stored trial meshes. Reader holds for the detailed example and Recent trays.
+- verified: sacct -X and both polls, 37156503 logs/s5-release4-37156503.out -> installed wheel 0.4.0 passed 19/19. Fresh installed assembly command, 100 equal poses in eight groups, 187 joins and 560 sections. All 24 rebuilt models byte-identical. Largest readback error 0.00000798 mm or less. Inspected release4/tray.png and eight-groups.png. High detail view and all 25 cases verified by check_tray_examples.py.
+- verified: 37156773 job.json, monitor.log and --resume -> seven matching digests twice. Viewed all 18 thumbnails and four assembled views. Nine placed, nine possible repeat captures. Six client checks passed. The separate sfs_preprocessing checkout could not fast-forward its retired tracking branch 320-fix-pota-base-axis-regression. Left untouched. The assembly checkout fast-forwarded normally.
+- verified: matched every run and job ID in SfSpp/runs/index.tsv to sacct. Filled only unoccupied review fields and read back 79/79. Registry check PASS 79. The wider check_runs_index.py flags 46 prior directories without rows outside this work. check_intent_links.py at closeout flags U3 and U20 outside this ticket.
+
+### Earlier release and development checks
+
+Merged and pushed 73371aa. Job 37075503 Windows preview and reconnect from main COMPLETED|0:0. Verified seven hashes, inspected inventory, repeat comparison and assembled Juglet in the browser.
+
+The initial deep missing-piece check used the cb375e3 search on 40, 70 and 100 scans in nested subsets of A–J, dropping D26. Preselected seeds 593179, 3194293 and 2959121. A missing entry in a released graph cannot establish that a contact is false.
 
 Release 2026-12-17. Sherd Fit in sherd_fit and Windows client in scripts/remote. Frozen trials and physical checks complete. No changes to the upstream registration path. Never use a development cache for a scored run.
 - verified: python -B scripts/remote/check_tray_client.py -> six passed. scripts/remote/check_tray_examples.py -> 22 checked cases. See the separate closeout record below.
@@ -57,6 +75,6 @@ Release 2026-12-17. Sherd Fit in sherd_fit and Windows client in scripts/remote.
 - 37075144 recheckb, 37075145 baselineb, 37075147 reserve1b, 37075158 reserve2b, 37075163 reserve3b, 37075165 reserve4b at cb375e3. All COMPLETED|0:0. The inferred cut separated the erroneous link with no hint. Four new worn double simulations, best 80/80 once, no cross links.
 - verified: sacct and all six polls, inspected every sheet. Compared the groups, transforms, links, loose lists, counts and scores for full100, gap40, gap52, forms6 and extra with c27d54e. All equal. D26 still fails against its nominal reference in gap52. Hash check of all 15 control scores -> 359ae2659e2f.
 - 37075441 s5-proof COMPLETED|0:0. Verified 13 empty-output proofs for the seven holders and six withdrawals by job ID and hash. All 13 receipts accepted. Geometry remained node-local. The small example, preview and test records have named readers.
-- Evidence and replay instructions in docs/notes/2026-12-16-mixed-tray.md. Five jobs outside S5 have no workspace ticket in the cluster registry. Do not claim them for this project.
+- Evidence and replay instructions in docs/notes/2026-12-16-mixed-tray.md. See the 0.4 checks above for registry status.
 
 The dated instruction overrides the normal delegation and second-session route for this work. Same Codex session throughout.
