@@ -63,6 +63,8 @@ article:hover{border-color:#749187}
 .cover span{left:14px;font-weight:600;color:var(--muted);font-size:12px}
 .cover b{right:14px;color:var(--green);font-size:20px;line-height:1}
 .copy{display:flex;flex:1;flex-direction:column;padding:21px}
+.compare{align-self:flex-start;font-size:14px;font-weight:600;margin:0 0 16px}
+#growth{scroll-margin-top:18px}
 .numbers{font-size:12px;letter-spacing:.01em;text-transform:none;margin-bottom:11px}
 .numbers i{padding:0 4px;font-style:normal}
 h3 a{color:inherit}
@@ -135,6 +137,7 @@ for(const [n,button] of selectors.entries())button.onclick=()=>{
     document.querySelector(".primary").href="featured.html#A"+String(n+1).padStart(2,"0");
 };
 const tabs=[...document.querySelectorAll("nav button")];
+document.querySelector('a[href="#growth"]')?.addEventListener("click",()=>tabs[0].click());
 for(const button of tabs)button.onclick=()=>{
     tabs.forEach(b=>b.setAttribute("aria-pressed",b===button));
     let total=0;
