@@ -9,10 +9,10 @@ function sectionColour(id){
     const factor=Math.min(1,103/(rgb[0]*.21+rgb[1]*.72+rgb[2]*.07));
     return "rgb("+rgb.map(v=>Math.round(v*factor)).join(",")+")";
 }
-function openSection(magnification=1){
+function openSection(magnification=1,atCut=null){
     if(!join||!gallery.pairs[join.id])return;
     pairSide=0;pairZoom=magnification;points=[];
-    pairCut=gallery.pairs[join.id].sections.findIndex(s=>s.offset===0);
+    pairCut=atCut??gallery.pairs[join.id].sections.findIndex(s=>s.offset===0);
     displaySection();
     if(!pairbox.open)pairbox.showModal();
 }
@@ -42,8 +42,9 @@ function highlightSample(key){
 }
 function displaySection(){
     const c=join,d=gallery.pairs[c.id],cut=d.sections[pairCut];
-    const pos=group.contacts.indexOf(c), n=group.contacts.length;
-    $("pair-index").textContent=`Assembly ${group.id}   ·   Join ${pos+1} of ${n}`;
+    const list=page==="joins"?joinSequence:group.contacts;
+    const pos=list.indexOf(c), n=list.length;
+    $("pair-index").textContent=`Assembly ${piece[c.a].group}   ·   ${page==="joins"?"List":"Join"} ${pos+1} of ${n}`;
     $("pair-title").textContent=`${c.a} and ${c.b}`;
     $("pair-prev").disabled=pos===0;
     $("pair-next").disabled=pos===n-1;
@@ -125,7 +126,8 @@ function ruler(cut,span){
         const note=`${label} · ${source}${distance} between ${place(a)} and ${place(b)} in mm · pose ${join.pose_id.slice(0,8)}`;
         const old=review.notes[join.id]||"";
         if(!old.split("\n").includes(note))review.notes[join.id]=[old,note].filter(Boolean).join("\n");
-        status(true);inspect();
+        status(true);
+        if(page==="assemblies")inspect();
         text.textContent=`${distance} added to the join note.`;
         $("save-reading").hidden=true;
     };
@@ -197,6 +199,11 @@ function drawSection(cut,span){
     p.restore();
 }
 function stepSection(delta){
+    if(page==="joins"){
+        const next=joinSequence[joinSequence.indexOf(join)+delta];
+        if(next)openFromTable(next,tableColumn);
+        return;
+    }
     const list=group.contacts;
     const next=list[list.indexOf(join)+delta];
     if(!next)return;
@@ -230,7 +237,10 @@ pairbox.addEventListener("keydown",e=>{
         e.preventDefault();stepSection(e.key==="ArrowLeft"?-1:1);
     }
 });
-pairbox.addEventListener("close",()=>document.querySelector(".inspect-section")?.focus({preventScroll:true}));
+pairbox.addEventListener("close",()=>{
+    if(page==="joins")return resumeTable();
+    document.querySelector(".inspect-section")?.focus({preventScroll:true});
+});
 if(startJoin&&group&&group.id===startGroup&&group.contacts.some(c=>c.id===startJoin)){
     showJoin(startJoin);
     openSection(4);

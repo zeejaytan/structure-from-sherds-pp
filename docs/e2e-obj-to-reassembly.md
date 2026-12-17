@@ -26,8 +26,9 @@ Every placed scan appears in exactly one assembly. Unplaced scans have no
 pose. The exporter checks all referenced vertices and triangle indices after
 reading each OBJ and GLB back. The close-ups and cross-sections in
 `review.html` use the original triangles in those same final positions.
-Review the fitted pieces there,
-save any exclusions, then use `--review` in a new run. Keep `placements.json`
+**Joins** ranks the measured cuts across the tray. Each signed median
+requires at least six lines with facing edges. Select the reading to
+inspect its cut. Save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
 From 0.3, saved reviews include the earlier placements for a paired view.
 After a new fit and model export, **Compare fits** holds the largest

@@ -228,6 +228,11 @@ def fit_evidence(root, record):
     require(gaps.keys() == joins.keys() and len(gaps) == len(readings["links"]), "missing join")
     require((folder/"overlap-reference.png").is_file(), "missing section plate")
     close = sum(abs(v) < .25 for v in gaps.values())
+    along = ""
+    if (root/"measured"/"full100.json").is_file():
+        along = '<a href="featured.html#joins">Compare cuts across all assemblies ↗</a>'
+        if (folder/"along-the-break.png").is_file():
+            along += '<a href="physical-full100/along-the-break.png">Where two joins open at one end ↗</a>'
 
     def link(key):
         group = joins[key]
@@ -245,6 +250,7 @@ def fit_evidence(root, record):
           The middle reading was within 0.25 mm of contact at {close} of {len(gaps)} joins.
           Open the two extremes to check them yourself.</p>
           {link(min(gaps, key=gaps.get))}{link(max(gaps, key=gaps.get))}
+          {along}
           <p>The viewer also shows an estimate along the whole join. The two measurements can differ.</p>
         </div>
         <div><h3>Can both pieces fit in that space?</h3>

@@ -107,6 +107,7 @@ function changePage(where){
     });
     if(page==="assemblies"){rail();inspect();paint()}
     if(page==="scans")catalogue();
+    if(page==="joins")joinTable();
     if(page==="review")summary();
     if(page==="changes")compareFits();
     if(innerWidth<=710)window.scrollTo(0,0);
@@ -461,17 +462,21 @@ function summary(){
 }
 
 
+function downloadFile(name,content,type){
+    const url=URL.createObjectURL(new Blob([content],{type}));
+    const a=document.createElement("a");
+    a.href=url;a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 function save(extend=false){
     // Always compare the next fit with this report. Never forward a
     // baseline from an older set of notes opened in this window.
     review.baseline=Object.fromEntries(pieces.map(p=>[p.id,p.group?[p.group,p.pose]:null]));
     review.positions=Object.fromEntries(review.checked.map(id=>[id,contacts[id].pose_id]));
     const saved={...review,inventory:pieces.map(p=>p.file),allow_additions:extend};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)+"\n"],{type:"application/json"}));
-    const a=document.createElement("a");
-    a.href=url;a.download=`${extend?"extend":"review"}-${tray.tray.slice(0,8)}.json`;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    downloadFile(`${extend?"extend":"review"}-${tray.tray.slice(0,8)}.json`,
+                 JSON.stringify(saved,null,2)+"\n","application/json");
     dirty=false;status();toast(extend?"Use the downloaded file with the larger tray.":"Review file requested. Keep it with this tray.");
 }
 function validReview(r){
@@ -503,7 +508,7 @@ function redrawInspector(){
         inspect();
         const next=$("inspector").querySelector(".detail");if(next)next.scrollTop=prev;
     }else if(page==="scans")catalogue();
-    else summary();
+    else if(page==="review")summary();
     status(true);
 }
 function action(name){

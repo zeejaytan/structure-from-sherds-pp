@@ -15,6 +15,7 @@
   </div>
   <nav id="tabs" aria-label="Sections">
     <button data-page="assemblies">Assemblies</button>
+    <button data-page="joins" hidden>Joins</button>
     <button data-page="scans">All sherds</button>
     <button data-page="review">My review <span id="change-count"></span></button>
   </nav>
@@ -67,6 +68,44 @@
   <aside id="inspector" class="inspector" aria-label="Inspection"></aside>
 </main>
 <main class="listing" id="scans" hidden></main>
+<main class="listing" id="joins" hidden>
+  <div class="row">
+    <h2 class="hero">Joins across the tray</h2>
+    <button class="secondary" id="save-cuts"><span data-icon="download"></span>Save cut table</button>
+  </div>
+  <div class="join-tray">
+    <p class="subtle">Each number is the median of at least six lines across one cut. Least and most space compare those medians along the join.
+    Select a reading to see its cut, or the sherd numbers to see the assembly.</p>
+    <div class="row">
+      <div class="filterbox">
+        <select id="join-filter" aria-label="Filter joins">
+          <option value="all">All joins</option>
+          <option value="open">Unchecked</option>
+          <option value="priority">Priority</option>
+          <option value="only">Only link</option>
+          <option value="missing">Missing readings</option>
+          <option value="checked">Checked</option>
+        </select>
+        <input type="search" id="join-search" placeholder="Sherd, assembly or file" aria-label="Find joins by sherd, assembly or filename">
+      </div>
+      <span class="subtle" id="join-count" role="status"></span>
+    </div>
+    <table aria-label="Proposed joins with signed cut readings" aria-describedby="join-guide">
+      <thead><tr>
+        <th scope="col"><button data-order="name">Join</button></th>
+        <th scope="col"><button data-order="impact">Support</button></th>
+        <th scope="col"><button data-order="low">Least space</button></th>
+        <th scope="col"><button data-order="centre">Centre</button></th>
+        <th scope="col"><button data-order="high">Most space</button></th>
+        <th scope="col"><button data-order="count">Cuts read</button></th>
+      </tr></thead>
+      <tbody id="join-rows"></tbody>
+    </table>
+    <p class="empty" id="no-joins" hidden>No matching joins. Try another filter or clear the search.</p>
+    <p class="subtle" id="join-guide">Select a heading to change the order. Overlap is negative. A dash indicates too few readings.
+    The arrows in the section view follow the current list. The saved table includes all cuts in this list.</p>
+  </div>
+</main>
 <main class="listing" id="review" hidden></main>
 <main class="listing" id="changes" hidden></main>
 <main class="listing" id="sheet" hidden></main>
@@ -74,6 +113,7 @@
   <div class="row"><h2>Reading this tray</h2><button class="square" id="dismiss" data-icon="close" aria-label="Close"></button></div>
   <p>The tool proposes groups of touching sherds. Two groups can still belong to one vessel. Missing areas are left open. Colour follows the scan and can repeat.</p>
   <h3>Inspect a join</h3>
+  <p>Use <strong>Joins</strong> to compare cuts across all assemblies. Choose <strong>Least space</strong> to find the largest overlaps, or <strong>Most space</strong> to find the largest gaps. The Support column puts the biggest sections held by just one link first when you sort it. The table is available for measured trays.</p>
   <p>Turn with the arrow keys or drag horizontally. Zoom with the wheel or + and −. Drag to pan when enlarged. Click a piece or choose a join in the list. Escape backs out. The turntable uses fixed views of the actual triangles.</p>
   <p>Choose <strong>Inspect section</strong> at a join to isolate both pieces. Follow the dashed line across the break. The section shows where the scan surfaces meet this plane. Check both sides and compare several cuts when available.</p>
   <p>Where readings are available, <strong>Tightest</strong> and <strong>Widest</strong> highlight the least and most space between the outlines. The median uses at least six of eleven lines across the middle half of the wall. Overlap here means the two outlines cross at that line. Confirm on the scans. A close fit in one cut can still be wrong.</p>
@@ -101,6 +141,7 @@
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
 <script>/*SECTION_SCRIPT*/</script>
+<script>/*JOIN_SCRIPT*/</script>
 <script>/*SHEET_SCRIPT*/</script>
 <script>/*COMPARISON_SCRIPT*/</script>
 </body>

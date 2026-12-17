@@ -95,6 +95,9 @@ class TrayTests(unittest.TestCase):
         self.assertNotIn("/*COMPARISON_SCRIPT*/", html)
         self.assertIn("Compare fits", html)
         self.assertIn("Bench sheet", html)
+        self.assertIn("Joins across the tray", html)
+        self.assertIn("function openFromTable(", html)
+        self.assertNotIn("/*JOIN_SCRIPT*/", html)
         payload = json.loads(html.split('id="payload">', 1)[1].split("</script>", 1)[0])
         contact = data["groups"][0]["contacts"][0]
         self.assertEqual((contact["smaller_side"], contact["larger_side"]), (1, 1))

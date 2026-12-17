@@ -151,6 +151,29 @@ Check marks follow a pair only while its relative position stays the same.
 A revised placement clears the check. **My review** keeps the notes, even
 when the join has gone. Select an ID there to return to a current join or sherd.
 
+### Check a large tray
+
+Open **Joins** to compare every assembly in one table. Select **Most space**
+to put the largest gaps first or **Least space** to see the largest overlaps.
+Each column compares the median at each cut along a join. Select the
+number to see the exact cut. Use the arrows to work down that list, even
+across different vessels. Close the cut to return to the table. Select
+the two sherd numbers to see their position on the vessel.
+
+Search by assembly, filename or sherd number. Two numbers separated by
+a space find a specific pair. Filter by **Only link** to see joins holding
+two sections together. On a wider screen, select **Support** to put the
+largest dependent sections first. **Missing readings** finds joins where
+at least one cut had insufficient evidence. Select the count to see why.
+
+**Save cut table** exports the filtered list, one row per cut. The
+offset is measured along the break from its centre. For each cut, the
+table gives the sample count, median, least and greatest signed distance
+between the outlines, all distances in millimetres. It leaves all three
+distances blank when fewer than six lines are usable. Keep the JSON
+review for your notes and decisions. The cut table is available in
+reports with these measurements.
+
 ### How to read a cut
 
 The cross-section tests eleven parallel lines across the middle half of
