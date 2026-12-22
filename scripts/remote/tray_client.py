@@ -308,6 +308,7 @@ bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ti
     record = dict(job=job, run=name, ticket=owner, title=title, status="submitted",
                   source=source, units=units, rebuild=cfg["rebuild"], preview=preview,
                   mapped=bool(guide), guide=guide, placements_sha256=cfg["placements_sha256"],
+                  require_surface_checks=bool(guide),
                   quality=quality, revision=rev, input_sizes=cfg["input_sizes"])
     _write(dest/"job.json", record)
     progress(f"Job {job} submitted. You can resume it from Recent trays.")
@@ -344,6 +345,20 @@ def _verify_map(folder, record, summary, recipe):
     metadata = summary["mapping"]
     expected = {k for row in study["sections"] if row["choice"] is not None for k in row["members"]}
     poses = {k for k, s in study["scans"].items() if s.get("pose") is not None}
+    if record.get("require_surface_checks"):
+        if not summary.get("surface_checks"):
+            raise RuntimeError("Missing surface checks in the returned study.")
+        sections = {s["id"]: s["members"] for s in study["sections"]}
+        if (sum(map(len, sections.values())) != len(active)
+                or {k for group in sections.values() for k in group} != active):
+            raise RuntimeError("Map sections differ from the measured inventory.")
+        for trial in study["trials"]:
+            sizes = [len(sections[k]) for k in trial["selected"]]
+            n = sum(sizes)
+            pairs = (n*n-sum(x*x for x in sizes))//2
+            if (trial["count"] != n or trial["overlap"]["surface_pairs"] != pairs
+                    or trial["overlap"]["found"]):
+                raise RuntimeError("A layout is missing crossing checks or has an unresolved conflict.")
     alternate = study.get("alternative")
     if bool(alternate) != bool(summary.get("turn_models")):
         raise RuntimeError("Missing or unexpected second layout in the vessel study.")

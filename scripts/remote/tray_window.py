@@ -326,7 +326,7 @@ class Window:
             if record.get("mapped"):
                 text = ("Map  ·  "+record["guide"]["file"])[:40]
             if record.get("complete") and record.get("mapped"):
-                state = "Map"
+                state = "Map" if record.get("surface_checks") else "Earlier"
             elif record.get("complete"):
                 state = "Models" if record["rebuild"] else f"{record['counts']['tray']} scans"
             else:
@@ -379,9 +379,11 @@ class Window:
             self.vessel.configure(state="disabled" if self.busy else "normal")
             if info.get("mapped"):
                 trial = info["mapping"]
-                self.primary.configure(text="Open vessel map")
+                self.primary.configure(text="Open vessel map" if info.get("surface_checks") else "Open earlier map")
                 note = (f"{trial['reference'][:29]}   ·   {100*trial['scale']:g}%\n"
                         f"{trial['count']} of {trial['eligible']} on guide   ·   {trial['ambiguous']} ambiguous")
+                if not info.get("surface_checks"):
+                    note = "Earlier map without the surface crossing check. Use Map to vessel to compare again."
             else:
                 self.revise.configure(state="normal" if not self.busy else "disabled")
             if n["groups"] or info.get("mapped"):

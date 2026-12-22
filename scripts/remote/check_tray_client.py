@@ -137,15 +137,20 @@ class ClientChecks(unittest.TestCase):
         metadata = dict(reference=saved["guide"]["file"], count=1, eligible=1, ambiguous=1,
                         scale=1., sha256="a"*64)
         returned = dict(counts=counts, run=RUN, commit=REV, tray=recipe["tray"], units="m",
-                        mapped=True, mapping=metadata)
+                        mapped=True, surface_checks=True, mapping=metadata)
         study = dict(schema="sherd-fit/vessel-1", tray=recipe["tray"], preferred=0, tolerance_mm=4.,
                      placements_sha256=client._digest(p), eligible=1, scans={"S001": dict(piece, pose=[1])},
-                     trials=[dict(count=1, scale=1., ambiguous_count=1)],
-                     sections=[dict(choice=0, members=["S001"])],
+                     trials=[dict(count=1, scale=1., ambiguous_count=1, selected={"S001": 0},
+                                  overlap=dict(surface_pairs=0, found=[]))],
+                     sections=[dict(id="S001", choice=0, members=["S001"])],
                      reference=dict(file=saved["guide"]["file"], units="cm", sha256="a"*64))
         client._write(dest/"vessel.json", study)
         returned["sha256"] = {f: client._digest(dest/f) for f in client.MAP_FILES if f != "spartan.json"}
         client._verify(dest, client.MAP_FILES, saved, returned)
+        returned["surface_checks"] = False
+        with self.assertRaisesRegex(RuntimeError, "Missing surface checks"):
+            client._verify(dest, client.MAP_FILES, saved, returned)
+        returned["surface_checks"] = True
         returned["mapping"]["count"] = 2
         with self.assertRaisesRegex(RuntimeError, "does not agree"):
             client._verify(dest, client.MAP_FILES, saved, returned)

@@ -90,7 +90,7 @@ def run_job(run, params, workers):
                 info["turn_models"] = str(product/"turns"/"models")
                 info["turn_map"] = dict(scale=option["scale"], count=option["count"],
                                         ambiguous=option["ambiguous_count"])
-            info.update(mapped=True, mapping=dict(reference=study["reference"]["file"],
+            info.update(mapped=True, surface_checks=True, mapping=dict(reference=study["reference"]["file"],
                         sha256=study["reference"]["sha256"], count=trial["count"],
                         eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))
         dump(keep/"spartan.json", info)
