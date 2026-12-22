@@ -63,6 +63,31 @@ class MeasureTest(unittest.TestCase):
         self.assertAlmostEqual(v["volume_mm3"], 42*30*6)
         self.assertFalse(measures(Mesh(m.v, m.f[2:]))["closed"])
 
+    def test_upper_estimate_includes_each_active_scan_once(self):
+        from sherd_fit.vessel_clay import clay_check
+        box = trimesh.creation.box(extents=[2., 4., 3.])
+        whole = Mesh(box.vertices, box.faces)
+        # Missing triangles, same full extents and an unrelated scanner origin.
+        open_part = Mesh(box.vertices + [3.e6, 2.e6, 1.e6], box.faces[2:])
+        trials = [dict(scale=s, volume_mm3=48.*s**3) for s in (.9, 1., 1.1)]
+        guide = dict(closed=True, volume_mm3=48.)
+        active = {"S001": whole, "S002": open_part}
+        result = clay_check(active, guide, trials)
+        self.assertAlmostEqual(result["total_mm3"], 48.)
+        self.assertEqual([x["exceeds_enclosures"] for x in result["sizes"]], [False, False, True])
+        guide["closed"] = False
+        self.assertTrue(all(x["exceeds_enclosures"] is None for x in clay_check(active, guide, trials)["sizes"]))
+
+    def test_flat_piece_does_not_produce_a_false_shortage(self):
+        from sherd_fit.vessel_clay import clay_check
+        box = trimesh.creation.box()
+        flat = Mesh(box.vertices*[1., 1., 0.], box.faces)
+        report = clay_check({"S001": flat, "S002": Mesh(box.vertices, box.faces)},
+                            dict(closed=True, volume_mm3=400.), [dict(scale=1., volume_mm3=400.)])
+        self.assertIsNone(report["total_mm3"])
+        self.assertEqual(report["unavailable"], ["S001"])
+        self.assertIsNone(report["sizes"][0]["exceeds_enclosures"])
+
     def test_held_rigid_in_a_bigger_shell(self):
         with TemporaryDirectory() as tmp:
             ref, group, truth, part = make_control(Path(tmp), scale=1.2)
@@ -142,10 +167,12 @@ class LayoutTest(unittest.TestCase):
         group = SimpleNamespace(key="S001", parts=[SimpleNamespace(test=samples)])
         start = dict(selected={"S001": 0}, offers={"S001": [dict(pose=np.eye(4).tolist())]})
         shifts = [dict(poses={"S001": rigid(np.eye(3), [d, 0., 0.]).tolist()}) for d in (1., 15.)]
+        shifts.append(dict(poses={"S001": rigid(np.eye(3), [0., 4., 3.]).tolist()}))
         shifts.append(dict(poses={}))
         record = summarize([group], start, shifts)
         self.assertEqual(record["consistent_count"], 0)
-        self.assertEqual(record["groups"]["S001"], dict(seen=2, returned=1, rms_mm=[1., 15., None]))
+        self.assertEqual(record["groups"]["S001"], dict(seen=3, returned=2, rms_mm=[1., 15., 5., None],
+                                                       z_rms_mm=[0., 0., 3., None]))
 
     def test_open_surface_crossing_vetoes_a_layout_and_tries_another_pose(self):
         from types import SimpleNamespace
@@ -262,6 +289,28 @@ class MapProductTest(unittest.TestCase):
             self.assertTrue((out/"preview.png").is_file())
             self.assertEqual(len((out/"map.csv").read_text().splitlines()), 2)
             self.assertEqual(len((out/"sizes.csv").read_text().splitlines()), 3)
+
+    def test_empty_layout_still_shows_a_guide(self):
+        from sherd_fit.mapping import map_vessel
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, _, _ = self._tray(root)
+            # A small flat *open* patch cannot accommodate the curved sherd.
+            guide = trimesh.Trimesh(vertices=[[0., 0., 0.], [3., 0., 0.], [0., 3., 0.]],
+                                    faces=[[0, 1, 2]], process=False)
+            guide.export(root/"open.ply")
+            out = root/"study"
+            map_vessel(src, out, placements=root/"placements.json", reference=root/"open.ply",
+                       reference_units="mm", sizes="100", quality="quick", tolerance=.5,
+                       progress=lambda _: None)
+            report = json.loads((out/"vessel.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["trials"][0]["count"], 0)
+            self.assertEqual(report["stability"], {})
+            self.assertIsNone(report["turn_check"]["preferred"])
+            self.assertIsNone(report["clay"]["sizes"][0]["exceeds_enclosures"])
+            self.assertTrue((out/"models/Study.glb").exists())
+            self.assertFalse((out/"models/Surviving.obj").exists())
+            self.assertTrue((out/"preview.png").exists())
 
     def test_refuse_wrong_inventory_or_same_piece(self):
         from sherd_fit.mapping import map_vessel

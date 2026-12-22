@@ -31,7 +31,8 @@ def _displacement(group, first, second):
     """RMS of physical point displacement, including any change in orientation."""
     points = combine([p.test for p in group.parts]).points
     delta = move(np.asarray(first), points) - move(np.asarray(second), points)
-    return float(np.sqrt(np.mean(np.sum(delta**2, axis=1))))
+    return (float(np.sqrt(np.mean(np.sum(delta**2, axis=1)))),
+            float(np.sqrt(np.mean(delta[:, 2]**2))))
 
 
 def summarize(groups, original, repeats):
@@ -40,16 +41,18 @@ def summarize(groups, original, repeats):
     near = 0
     for group in groups:
         key = group.key
-        shifts = []
+        shifts, vertical = [], []
         seen = sum(key in r["poses"] for r in repeats)
         if key in baseline:
             for r in repeats:
                 other = r["poses"].get(key)
-                shifts.append(_displacement(group, baseline[key], other) if other is not None else None)
+                move_mm, z_mm = _displacement(group, baseline[key], other) if other is not None else (None, None)
+                shifts.append(move_mm)
+                vertical.append(z_mm)
         returned = sum(x is not None and x <= TOLERANCE_MM for x in shifts)
         if key in baseline and returned == len(repeats):
             near += len(group.parts)
-        readings[key] = dict(seen=seen, returned=returned, rms_mm=shifts)
+        readings[key] = dict(seen=seen, returned=returned, rms_mm=shifts, z_rms_mm=vertical)
     return dict(repeats=repeats, groups=readings, radius_mm=TOLERANCE_MM, consistent_count=near)
 
 

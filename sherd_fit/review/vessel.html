@@ -46,6 +46,7 @@
   </div>
   <div id="directions"><b>Changes in wall direction</b><p id="turn-reading"></p><p id="turn-sections"></p></div>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p><p id="layout-check"></p></div>
+  <div id="clay"><b>Could the scans fill this shape?</b><p id="clay-reading"></p><p id="clay-assumption"></p></div>
   <div id="cross" hidden><h3>Through the wall</h3><p id="crossnote"></p><img id="cut" alt="Intersection of the sherds and guide with a vertical plane"></div>
  </div>
  <aside>
@@ -77,13 +78,14 @@
     <thead id="repeat-head"></thead>
     <tbody id="repeat-rows"></tbody>
   </table></div>
+  <p>Each repeat shows movement in 3D and the part of that movement along the guide’s Z axis. Interpret Z as height only when the guide is upright. Movement around a vessel can leave the wall at a similar height.</p>
   <p>Distances compare the same wall points in two poses, including rotation. We square the distance each point travelled, average those values, then take the square root. This root mean square distance is in millimetres. A dash means at least one layout omitted that section.</p>
  </section>
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
   <p class="comparison" id="material"></p>
-  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th>Above scan limit?</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
  </section>
  <footer><span id="exclude"></span><span id="version"></span></footer>
@@ -97,6 +99,9 @@
  <p>Scan colours help distinguish neighbours. Blue-grey is the guide and amber shows parts marked as reconstructed by its author. The entire reference remains hypothetical, including unmarked parts. The overlay shows sherds through the guide so no distant wall is hidden. The cut reveals when material lies above or below it.</p>
  <p>Wall check shows visible points from the actual measurement. Green passes the distance and direction check. Gold passes on an area the author marked as reconstructed. Red falls outside the check. Grey is unsampled or hidden. The colours are not a diagnosis of the cause.</p>
  <p>The two extra checks hold every section still. One uses a 2 mm tolerance. The other removes credit for every match on a marked part of the guide. Both keep all the sampled wall in the denominator and reapply the same section rules. Unmarked areas can also be wrong.</p>
+ <h3>Could all this material fill the proposed shape?</h3>
+ <p>We wrap each active scan separately in its smallest convex enclosure. This includes the empty space across hollows. We add those volumes, counting each scan once, including loose sherds and groups held for review. This gives a generous upper limit if every physical piece lies inside its scan’s enclosure. Incomplete scans can violate that assumption.</p>
+ <p>A closed, consistently oriented guide allows a comparison to its solid clay volume. The space the vessel could hold is excluded. This assumes the model represents a valid solid, without self-intersections. A shortfall applies only to the precise guide, scale and thickness shown. The result never changes a placement or estimates a missing percentage.</p>
  <h3>Why compare wall turns?</h3>
  <p>Flat sherds can fit many places and different vessels. Wall fit favours total agreement, including these broad areas. Wall turns compares the same layouts using only pairs of points on one rigid section or loose sherd. The two buttons can favour different sizes. Both readings are exploratory.</p>
  <p id="turn-method"></p>

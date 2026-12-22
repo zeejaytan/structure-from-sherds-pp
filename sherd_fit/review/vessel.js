@@ -6,7 +6,7 @@ const press=(id,yes)=>$(id).setAttribute("aria-pressed",String(yes));
 const pct=f=>(100*f).toFixed(1)+"%";
 const percent=f=>Number((100*f).toFixed(3))+"%";
 const dim=v=>v.map(x=>(x/10).toFixed(1)).join(" × ")+" cm";
-const cc=mm=>Math.round(mm/1000).toLocaleString("en-AU")+" cm³";
+const cc=mm=>(mm>0&&mm<1000?"<1":Math.round(mm/1000).toLocaleString("en-AU"))+" cm³";
 const number=id=>id.slice(1).replace(/^0(?=\d\d$)/,"");
 const ids=unit=>unit.members.map(number).join("  ·  ");
 const node=(tag,txt,cls)=>{
@@ -58,10 +58,24 @@ put("sources","The scan unit is "+R.input_units+" and the model unit is "+ref.un
   ". Distances are in millimetres. The model is scaled uniformly about its centre, including thickness. See vessel.json for positions, map.csv for scan readings and sizes.csv for all sizes.");
 put("checks","Within existing sections, "+R.internal.tested+" pairs were eligible for the solid test. "+
   R.internal.skipped+" pairs lacked two suitable closed surfaces. "+warn.concat(suspect.map(caution)).join(" "));
-put("material","Approximate clay volume in "+R.eligible+" active scans is "+cc(R.scan_volume_mm3)+
-  ". "+R.unclosed+" fail the closed-solid check. The original guide has "+
-  (ref.closed?cc(ref.volume_mm3)+" of clay.":"an open or inconsistent surface, so its volume is unavailable.")+
-  " The model’s thickness changes with scale. Missing material and local differences can change the comparison.");
+const clay=R.clay;
+const limit=clay.total_mm3;
+const problem=!clay.guide_usable?"This guide lacks a reliable closed volume.":limit===null?
+  "An enclosure could not be measured for "+clay.unavailable.map(number).join(", ")+".":"";
+put("material",R.eligible+" active scans give a rough clay estimate of "+cc(R.scan_volume_mm3)+
+  ". "+R.unclosed+" failed the closed-solid check. "+
+  (problem?problem:"Enclosing each scan separately, including hollow spaces, gives a generous limit of "+cc(limit)+
+  ". A guide above that limit requires more clay than the scans can enclose. This assumes each scan captures the full extent of its sherd and the guide is a valid solid. The model’s thickness changes with scale."));
+function inventory(t){
+  const exceeds=clay.sizes[chosen].exceeds_enclosures;
+  $("clay").classList.toggle("short",exceeds===true);
+  put("clay-reading",problem||("The guide at "+percent(t.scale)+" needs "+cc(t.volume_mm3)+
+    " of clay. The combined convex enclosures of all "+R.eligible+" active scans hold "+cc(limit)+
+    ", including empty space across hollows."));
+  put("clay-assumption",problem?"Check units and the original surfaces before drawing conclusions.":
+    exceeds?"If each enclosure contains the full sherd, there is too little clay for this exact solid model. A thinner wall, different shape or smaller size can change the result.":
+    "The guide is within the generous limit. This cannot establish completeness or a common vessel.");
+}
 put("score-note","Wall fit favours agreement in a simultaneous layout. "+
   (R.comparable.length?"Other sizes within 5% of its score are "+R.comparable.map(percent).join(", ")+". ":"")+
   (R.scale_edge?"The highest score is at the end of the tested range. ":"")+
@@ -92,6 +106,7 @@ function setPage(sizes,repeats=false){
 }
 function stats(){
   const t=trial();
+  inventory(t);
   put("scale",percent(t.scale));
   put("dimensions",dim(t.extent_mm));
   put("mapped",t.count+" / "+R.eligible);
@@ -148,7 +163,8 @@ function stats(){
     if(i===best)tr.classList.add("suggested");
     const values=[sizeText(i)+(i===best?" · wall fit":"")+(i===turn?" · turns":"")+(i===native?" · original":""),
       dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),reading(v.turns.fraction),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
-      marked?v.sensitivity.without_marked.count:"Unmarked",ref.closed?cc(v.volume_mm3):"Open mesh"];
+      marked?v.sensitivity.without_marked.count:"Unmarked",clay.guide_usable?cc(v.volume_mm3):"Unavailable",
+      clay.sizes[i].exceeds_enclosures===null?"—":clay.sizes[i].exceeds_enclosures?"Yes":"No"];
     values.forEach((val,n)=>{
       const td=node("td",String(val));
       if(n===4){
@@ -282,7 +298,10 @@ function repeatView(){
       node("td",here?row.returned+" / "+total:"—"));
     for(let j=0;j<total;j++){
       const v=row.rms_mm[j];
-      tr.append(node("td",v==null?"—":v.toFixed(Math.abs(v-reading.radius_mm)<.1?2:1)+" mm",v!=null&&v>reading.radius_mm?"warn":""));
+      const td=node("td",v==null?"—":v.toFixed(Math.abs(v-reading.radius_mm)<.1?3:1)+" mm",v!=null&&v>reading.radius_mm?"warn":"");
+      const z=row.z_rms_mm[j];
+      if(z!=null)td.append(node("span","Z · "+z.toFixed(1)+" mm"));
+      tr.append(td);
     }
     $("repeat-rows").append(tr);
   }

@@ -15,6 +15,7 @@ from . import __version__
 from .geometry import Mesh, move
 from .intake import digest, paths_in
 from .vessel import prepare_skin, read_vessel, sections
+from .vessel_clay import clay_check
 from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
@@ -227,6 +228,7 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 comparable=[t["scale"] for t in others],
                 scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
                 tolerance_mm=tolerance, trials=results, turn_check=turns, alternative=alternative,
+                clay=clay_check(tray.meshes, vessel.info, trials),
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
                 seconds=round(seconds, 3))
@@ -349,14 +351,17 @@ def _tables(folder, report):
                          "supported_scan_fraction", "close_scan_fraction", "guide_footprint_fraction",
                          "guide_volume_cm3", "score", "optimisation", "share_of_support_on_flagged_faces",
                          "mapped_without_flagged_support", "mapped_at_2mm", "turn_pair_support",
-                         "turn_pair_support_unmarked", "turn_pair_support_2mm"])
-        for t in report["trials"]:
+                         "turn_pair_support_unmarked", "turn_pair_support_2mm",
+                         "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls"])
+        limit = report["clay"]["total_mm3"]
+        for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
                              t["observed_support"], t["close_support"], t["footprint"]["fraction"],
-                             t["volume_mm3"]/1000. if report["reference"]["closed"] else "",
+                             t["volume_mm3"]/1000. if report["clay"]["guide_usable"] else "",
                              t["objective"], t["optimisation"], t["sensitivity"]["marked_share"],
                              t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"],
-                             t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"]])
+                             t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"],
+                             limit/1000. if limit is not None else "", test["exceeds_enclosures"]])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -394,6 +399,11 @@ placements.json is the unchanged assembly used as input. Only vessel.json
 contains the new positions, as millimetre transforms applied to the original
 scans after unit conversion. map.csv accounts for every scan. sizes.csv
 compares model sizes. Fractions run from 0 to 1. Missing regions remain open.
+
+The clay check compares a solid guide against a generous upper estimate
+using the convex hull of each active scan. It assumes each scan captures
+the full extent of its sherd. Blank comparisons are unavailable. The
+check cannot measure the fraction of pottery missing or establish origin.
 
 In models/ the guide is hypothetical and separate from measured material.
 Guide.obj and Surviving.obj share millimetres and the same reference frame.
