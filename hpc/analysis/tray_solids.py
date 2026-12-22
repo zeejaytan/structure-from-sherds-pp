@@ -18,12 +18,11 @@ import trimesh
 
 from .tray_crosscheck import crosscheck
 from .tray_replay import original_tray
-from .tray_sections import _basis, _coarse, _depth, _interior, _section
+from .tray_sections import _basis, _section
+from sherd_fit.overlap import RADIUS, _coarse, witness
 from sherd_fit.geometry import Mesh, move
 from sherd_fit.record import dump
 
-
-RADIUS = .35  # mm, the pre-existing reference diagnostic's threshold
 
 
 @lru_cache(maxsize=10)
@@ -33,35 +32,6 @@ def _solid(path, transform):
     surface = trimesh.Trimesh(mesh.v, mesh.f, process=False)
     closed = bool(surface.is_watertight and surface.is_winding_consistent)
     return mesh, _coarse(mesh), closed
-
-
-def witness(left, right):
-    a, x, ca = left
-    b, y, cb = right
-    if not (ca and cb):
-        return {"status": "open or inconsistent"}
-    # A common ball needs at least this span along each world axis.
-    lo = np.maximum(a.v.min(axis=0), b.v.min(axis=0))
-    hi = np.minimum(a.v.max(axis=0), b.v.max(axis=0))
-    if np.any(hi-lo < 2*RADIUS):
-        return {"status": "bounds"}
-    depths = (2.4, 1.5, .8, .55, .4)
-    proposals = [*_interior(x, y, depths), *_interior(y, x, depths)]
-    best = None
-    for _, p in proposals:
-        if np.any(p < lo+RADIUS) or np.any(p > hi-RADIUS):
-            continue
-        hits = []
-        radius = best["radius_mm"] if best else RADIUS
-        for mesh in (a, b):
-            hit = _depth(mesh, p)
-            if abs(abs(hit["winding"])-1.) > .001 or hit["distance"] < radius:
-                break
-            hits.append(hit)
-        if len(hits) == 2:
-            best = dict(status="inside", point=p.tolist(), surfaces=hits,
-                        radius_mm=min(h["distance"] for h in hits))
-    return best or {"status": "no witness"}
 
 
 def _check(spec):

@@ -203,7 +203,9 @@ def sections(data, parts):
             rng = np.random.default_rng(917)
             draws = []
             for p in group:
-                count = max(64, int(5700*p.area/area))
+                # A broad floor can hide a badly missed lip. Give each
+                # member a vote while retaining area weighting in reports.
+                count = max(64, int(5700*(.5*p.area/area + .5/len(group))))
                 draws.append(p.train.take(rng.choice(len(p.train), count)))
             source = combine(draws)
             source.points -= centre

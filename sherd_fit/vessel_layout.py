@@ -1,0 +1,215 @@
+"""Choose one reference size and a non-competing set of rigid placements.
+
+The objective is supported *observed* area. Reference area is never a
+target. A missing floor or wall does not incur a cost. Interior conflicts
+in a rigid unit put that unit on hold, without silently breaking a join.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
+from itertools import combinations
+
+import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import coo_matrix
+from scipy.spatial import cKDTree
+
+from .geometry import Mesh, dot, move
+from .overlap import _coarse, witness
+from .vessel import combine, sample_vessel
+from .vessel_search import quality
+
+
+@dataclass
+class Occupancy:
+    points: np.ndarray
+    clearance: np.ndarray
+    tree: cKDTree
+    low: np.ndarray
+    high: np.ndarray
+
+    @classmethod
+    def at(cls, group, row):
+        pose = np.asarray(row["pose"])
+        middle = move(pose, np.vstack([part.core for part in group.parts]))
+        radii = np.hstack([p.thickness for p in group.parts])*.30
+        return cls(middle, radii, cKDTree(middle), (middle-radii[:, None]).min(axis=0),
+                   (middle+radii[:, None]).max(axis=0))
+
+
+def competing(a, b):
+    """Keep two units from claiming the same wall. A screen, not a proof."""
+    if (a.low > b.high).any() or (b.low > a.high).any():
+        return False
+    if len(b.points) < len(a.points):
+        a, b = b, a
+    use = np.all((a.points >= b.low-a.clearance[:, None])
+                 & (a.points <= b.high+a.clearance[:, None]), axis=1)
+    if not use.any():
+        return False
+    d, i = b.tree.query(a.points[use])
+    return np.count_nonzero(d < b.clearance[i]+a.clearance[use]) >= 3
+
+
+def packing(group_ids, benefit, incompatible):
+    """Maximum-weight independent set with a finite time limit.
+
+    A deterministic feasible solution is retained if HiGHS times out.
+    The reported status distinguishes a bound from a proven optimum on
+    this finite list. Neither is a claim about all possible movements.
+    """
+    if not benefit:
+        return [], "empty"
+    same = defaultdict(list)
+    for i, key in enumerate(group_ids):
+        same[key].append(i)
+    rows = [*same.values(), *sorted(incompatible)]
+    r = np.repeat(np.arange(len(rows)), [len(x) for x in rows])
+    j = np.concatenate(rows)
+    matrix = coo_matrix((np.ones(len(j)), (r, j)), shape=(len(rows), len(benefit))).tocsc()
+    solution = milp(-np.asarray(benefit), integrality=np.ones(len(benefit)),
+                    bounds=Bounds(0., 1.), constraints=LinearConstraint(matrix, 0., 1.),
+                    options={"time_limit": 3., "mip_rel_gap": 0.})
+    if solution.x is not None and np.all(matrix @ (solution.x > .5) <= 1.):
+        return np.flatnonzero(solution.x > .5).tolist(), ("optimal" if solution.success else "limited")
+    chosen = []
+    taken = set()
+    for i in np.argsort(-np.array(benefit), kind="stable"):
+        if group_ids[i] in taken or (i, i) in incompatible:
+            continue
+        if not any((min(i, j), max(i, j)) in incompatible for j in chosen):
+            chosen.append(int(i))
+            taken.add(group_ids[i])
+    return chosen, "greedy"
+
+
+def paired_witnesses(placed, cross_only):
+    """Use the same closed-mesh test as the assembly benchmark.
+
+    Each item has a scan, its rigid unit, the final mesh and a closure flag.
+    The last two counts make it explicit when a test could not be made.
+    """
+    coarse = {}
+    hits, skipped, checked = [], 0, 0
+    for (i, a, left, ca), (j, b, right, cb) in combinations(placed, 2):
+        if (a != b) != cross_only:
+            continue
+        if not (ca and cb):
+            skipped += 1
+            continue
+        checked += 1
+        if (np.any(left.v.max(axis=0) < right.v.min(axis=0))
+                or np.any(right.v.max(axis=0) < left.v.min(axis=0))):
+            continue
+        if i not in coarse:
+            coarse[i] = _coarse(left)
+        if j not in coarse:
+            coarse[j] = _coarse(right)
+        hit = witness((left, coarse[i], True), (right, coarse[j], True))
+        if hit["status"] == "inside":
+            hits.append(dict(first=i, second=j, units=[a, b], **hit))
+    return dict(found=hits, tested=checked, skipped=skipped)
+
+
+def qualified(row):
+    """A display rule. Never convert a support fraction into confidence."""
+    return row["support"] >= 2./3. and row["weakest"] >= .5
+
+
+def candidates(groups, offers, held):
+    unit_ids, occupancy, alternatives, benefit = [], [], [], []
+    for g in groups:
+        if g.key in held:
+            continue
+        count = 0
+        for i, r in enumerate(offers[g.key]):
+            if not qualified(r):
+                continue
+            unit_ids.append(g.key)
+            alternatives.append(i)
+            occupancy.append(Occupancy.at(g, r))
+            benefit.append(g.area*quality(r))
+            count += 1
+            if count == 6:
+                break
+    conflict = set()
+    for i, j in combinations(range(len(unit_ids)), 2):
+        if unit_ids[i] != unit_ids[j] and competing(occupancy[i], occupancy[j]):
+            conflict.add((i, j))
+    return unit_ids, alternatives, benefit, conflict
+
+
+def place(groups, offers, held, solids):
+    """Select a layout. Exclude demonstrated cross-unit overlaps and refit."""
+    ids, alternatives, benefit, conflict = candidates(groups, offers, held)
+    screens = len(conflict)
+    vetoes = []
+    blocked = set()
+    for attempt in range(7):
+        included, status = packing(ids, benefit, conflict)
+        chosen = {ids[i]: alternatives[i] for i in included}
+        picked = {ids[i]: i for i in included}
+        check = []
+        for g in groups:
+            if g.key not in chosen:
+                continue
+            transform = np.asarray(offers[g.key][chosen[g.key]]["pose"])
+            for p in g.parts:
+                if p.stats["closed"]:
+                    mesh = solids[p.key]
+                    world = Mesh(move(transform, mesh.v), mesh.f)
+                else:
+                    world = None
+                check.append((p.key, g.key, world, p.stats["closed"]))
+        test = paired_witnesses(check, True)
+        if not test["found"]:
+            break
+        for hit in test["found"]:
+            a, b = sorted(picked[k] for k in hit["units"])
+            vetoes.append(dict(choices=[alternatives[picked[k]] for k in hit["units"]], **hit))
+            conflict.add((a, b))
+        if attempt >= 4:
+            # Fall back to the remaining conflict-free subset. Do not
+            # export a placement known to contain a witnessed collision.
+            for hit in test["found"]:
+                drop = min(hit["units"], key=lambda k: benefit[picked[k]])
+                blocked.add(drop)
+            conflict.update((i, i) for i, k in enumerate(ids) if k in blocked)
+    if test["found"]:
+        raise RuntimeError("could not resolve conflicting positions. No model was exported")
+    total = sum(g.area for g in groups)
+    return dict(selected=chosen, optimisation=status, screens=screens,
+                overlap=test, vetoes=vetoes, objective=sum(benefit[i] for i in included)/max(total, 1.))
+
+
+def footprint(vessel, scale, groups, offers, selected, tolerance):
+    """One count per reference sample. Nothing is filled across a gap."""
+    reference, face = sample_vessel(vessel, 75000, 80565)
+    skin = []
+    for group in groups:
+        if group.key in selected:
+            pose = np.asarray(offers[group.key][selected[group.key]]["pose"])
+            skin.extend(p.train.transformed(pose) for p in group.parts)
+    mask = np.zeros(len(reference), bool)
+    if skin:
+        surface = combine(skin)
+        d, k = cKDTree(surface.points).query(reference.points*scale)
+        mask = (d <= tolerance) & (dot(reference.normals, surface.normals[k]) >= np.cos(np.deg2rad(35)))
+    guessed = vessel.flagged[face]
+    return dict(fraction=float(mask.mean()), close_to_guesses=float((mask & guessed).mean()),
+                samples=len(mask), covered=int(mask.sum()))
+
+
+def outcome(key, offers, layout, held):
+    poses = offers[key]
+    if key in held:
+        return "overlap"
+    if not poses:
+        return "insufficient"
+    if key not in layout["selected"]:
+        return "competing" if any(qualified(r) for r in poses) else "weak"
+    selected = layout["selected"][key]
+    value = quality(poses[selected])
+    if any(qualified(x) and quality(x) >= value-.06 for i, x in enumerate(poses) if i != selected):
+        return "ambiguous"
+    return "proposed"

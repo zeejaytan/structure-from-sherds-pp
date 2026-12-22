@@ -80,3 +80,34 @@ class MeasureTest(unittest.TestCase):
             ref, group, _, _ = make_control(Path(tmp), flat=True)
             rows = search(ReferenceIndex(ref), group, 1., 2.)
             self.assertGreaterEqual(sum(r["support"] > .9 for r in rows), 2)
+
+class LayoutTest(unittest.TestCase):
+    def test_one_size_for_all_and_native_comparator(self):
+        from sherd_fit.mapping import sizes_to_scales
+        self.assertEqual(sizes_to_scales("85,85,125"), [.85, 1., 1.25])
+        self.assertEqual(sizes_to_scales([100]), [1.])
+        for value in ("", "0", "NaN", "-1", "inf", "501", "a", []):
+            with self.assertRaises(ValueError):
+                sizes_to_scales(value)
+
+    def test_packing_beats_greedy(self):
+        from sherd_fit.vessel_layout import packing
+        chosen, _ = packing(["A01", "A01", "A02", "S010"], [10, 6, 5, 4], {(0, 2), (0, 3)})
+        self.assertEqual(set(chosen), {1, 2, 3})
+        self.assertEqual(packing([], [], set()), ([], "empty"))
+
+    def test_crossing_and_open_solids(self):
+        from sherd_fit.vessel_layout import paired_witnesses
+        box = trimesh.creation.box([18, 12, 9])
+        m, n = (Mesh(box.vertices+[x, 0., 0.], box.faces) for x in [0., 15.])
+        items = [("S001", "A01", m, True), ("S002", "A01", n, True),
+                 ("S003", "A02", None, False)]
+        check = paired_witnesses(items, False)
+        self.assertEqual(len(check["found"]), 1)
+        self.assertGreater(check["found"][0]["radius_mm"], .35)
+        self.assertEqual(paired_witnesses(items, True)["skipped"], 2)
+
+    def test_a_wide_base_cannot_hide_a_missed_rim(self):
+        from sherd_fit.vessel_layout import qualified
+        self.assertFalse(qualified(dict(support=.86, weakest=.03)))
+        self.assertTrue(qualified(dict(support=.86, weakest=.52)))
