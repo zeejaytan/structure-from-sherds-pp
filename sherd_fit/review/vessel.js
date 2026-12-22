@@ -65,14 +65,14 @@ put("score-note","Wall fit favours agreement in a simultaneous layout. "+
   (R.scale_edge?"The highest score is at the end of the tested range. ":"")+
   "A different form can explain a local departure. A size marked here is a working hypothesis.");
 const check=R.turn_check;
-$("turns").hidden=turn===null;
+$("turns").hidden=turn===null||turn===best;
 put("turn-method","For each section we sample "+check.draws.toLocaleString("en-AU")+" pairs, weighted by wall area. We keep points at least "+
   check.min_mm+" mm apart whose surface directions differ by more than "+check.angle_deg+
   "°, even allowing either face of the wall. These account for "+pct(check.prevalence)+
   " of the area-weighted draws. Unplaced sections still count towards that total.");
 put("extra-export",R.alternative?"Wall fit at "+sizeText(best)+" uses map.csv and models/. Wall turns at "+
   sizeText(turn)+" uses turns.csv and turns/models/. Both are recorded in vessel.json.":"The detailed layout uses map.csv and models/.");
-put("chosen","Wall fit · "+sizeText(best));
+put("chosen",(turn===best?"Wall fit & turns · ":"Wall fit · ")+sizeText(best));
 if(turn!==null)put("turns","Wall turns · "+sizeText(turn));
 const excluded=Object.entries(R.scans).filter(([,s])=>!s.section);
 put("exclude",excluded.length?"Outside this study  ·  "+excluded.map(([k,s])=>number(k)+" ("+s.status+")").join(", "):
@@ -80,11 +80,13 @@ put("exclude",excluded.length?"Outside this study  ·  "+excluded.map(([k,s])=>n
 $("stage").style.setProperty("--wide",G.dims[0]+"/"+G.dims[1]);
 $("legend-guess").hidden=!marked;
 
-function setPage(sizes){
+function setPage(sizes,repeats=false){
+  $("repeat-page").hidden=!repeats;
+  press("repeat-tab",repeats);
   $("sizes").hidden=!sizes;
-  $("map").hidden=sizes;
+  $("map").hidden=sizes||repeats;
   press("size-tab",sizes);
-  press("main-tab",!sizes);
+  press("main-tab",!sizes&&!repeats);
 }
 function stats(){
   const t=trial();
@@ -97,6 +99,9 @@ function stats(){
   put("area",pct(t.footprint.fraction));
   put("unused",pct(1-t.footprint.fraction)+" left open");
   const notes=[];
+  const recheck=R.stability?.[String(chosen)];
+  $("repeat-tab").hidden=!recheck;
+  if(recheck)notes.push(recheck.consistent_count+" of "+t.count+" stayed within "+recheck.radius_mm+" mm in all "+recheck.repeats.length+" repeats.");
   press("chosen",chosen===best);
   press("turns",chosen===turn);
   press("native",chosen===native&&chosen!==best&&chosen!==turn);
@@ -171,7 +176,7 @@ function chooseUnit(key){
 function list(){
   const t=trial();
   $("list").replaceChildren();
-  put("detailnote",inspectable()?"Choose a row to see that piece or section on its own.":"Rows open individual trials at the Wall fit size of "+sizeText(best)+".");
+  put("detailnote",inspectable()?"Choose a row to see that piece or section on its own.":"Rows open individual trials at the wall fit size of "+sizeText(best)+".");
   for(const mapped of [true,false]){
     const sections=rows().filter(p=>(p.id in t.selected)===mapped);
     if(!sections.length)continue;
@@ -208,6 +213,12 @@ function details(){
   });
   put("choice-note",pct(row.support)+" of this section’s wall agrees. "+
     (part.choice===choice?"This position is in the layout.":"This position is shown separately. It may overlap another section."));
+  const repeated=R.stability?.[String(chosen)],entry=repeated?.groups[part.id];
+  $("part-repeat").hidden=!entry;
+  if(entry){
+    put("part-repeat",(part.choice===null?"On guide in "+entry.seen:"Same placement in "+entry.returned)+
+      " of "+repeated.repeats.length+" repeats ›");
+  }
   $("measure").replaceChildren();
   for(const k of part.members){
     const v=row.members[k],flag=v.fraction<.5;
@@ -228,13 +239,93 @@ function details(){
 }
 function scaleBar(){
   const width=$("stage").getBoundingClientRect().width;
-  const px=magnify*G.cameras[view][2]/trial().scale*width/G.dims[0];
+  const px=magnify*(frame().views[view]?.ppm||G.cameras[view][2])/trial().scale*width/G.dims[0];
   if(!(px>0))return;
   const unit=Math.pow(10,Math.floor(Math.log10(width*.16/px)));
   const length=([5,2,1].find(n=>n*unit*px<=width*.16)||1)*unit;
   $("bar").firstElementChild.style.width=length*px+"px";
   $("bar").lastElementChild.textContent=Number(length.toPrecision(4))+" mm";
 }
+function repeatView(){
+  const id=inspectable()?chosen:best;
+  const reading=R.stability[String(id)];
+  if(!reading)return;
+  setPage(false,true);
+  const total=reading.repeats.length;
+  put("repeat-title","Repeat check · "+sizeText(id));
+  put("repeat-explain","The search was repeated "+total+" times with the same sherds, joins, model and size. Only the order of the model triangles and sampled wall points changed. "+
+    reading.consistent_count+" of "+R.trials[id].count+" mapped sherds stayed within "+reading.radius_mm+
+    " mm in every repeat. Similar or repeating features can give different positions. Repetition alone cannot confirm them.");
+  const names=R.sections.filter(s=>(s.id in R.trials[id].selected)||reading.groups[s.id].seen);
+  const select=$("follow");
+  select.replaceChildren(new Option("All visible numbers",""));
+  for(const item of names) select.append(new Option(partTitle(item),item.id));
+  select.value=part&&names.some(x=>x.id===part.id)?part.id:"";
+  const heads=node("tr");
+  for(const v of ["Section","First map","On guide","Same place",...reading.repeats.map((r,i)=>"Repeat "+(i+1))])heads.append(node("th",v));
+  $("repeat-head").replaceChildren(heads);
+  $("repeat-rows").replaceChildren();
+  const marks=[];
+  for(const item of names){
+    const key=item.id,row=reading.groups[key],here=key in R.trials[id].selected;
+    const tr=node("tr"),cell=node("td"),b=node("button",partTitle(item));
+    b.onclick=()=>{select.value=key;select.onchange();$("follow").scrollIntoView({block:"nearest"})};
+    cell.append(b);tr.append(cell);
+    marks.push([key,tr]);
+    tr.append(node("td",here?"Yes":"No"),node("td",row.seen+" / "+total),
+      node("td",here?row.returned+" / "+total:"—"));
+    for(let j=0;j<total;j++){
+      const v=row.rms_mm[j];
+      tr.append(node("td",v==null?"—":v.toFixed(1)+" mm",v!=null&&v>reading.radius_mm?"warn":""));
+    }
+    $("repeat-rows").append(tr);
+  }
+  const items=["size"+id,...reading.repeats.map((_,i)=>"repeat"+id+"-"+i)];
+  const trials=[R.trials[id],...reading.repeats];
+  const scenes=[];
+  $("replicas").replaceChildren();
+  items.forEach((key,j)=>{
+    const f=G.frames[key].views.plan;
+    const block=node("figure"),stage=node("div",undefined,"replica");
+    stage.style.aspectRatio=G.dims[0]+"/"+G.dims[1];
+    const guide=node("img");
+    guide.src=f?.background||G.backgrounds.plan;
+    guide.alt="";
+    stage.append(guide);
+    if(f){
+      const clay=node("img");
+      clay.alt="Top view of sherd positions";
+      clay.src=f.image;stage.append(clay);
+    }
+    const caption=node("figcaption");
+    block.append(stage,caption);
+    scenes.push({f,stage,caption});
+    $("replicas").append(block);
+  });
+  select.onchange=()=>{
+    const follow=select.value;
+    for(const [key,tr] of marks)tr.classList.toggle("current",key===follow);
+    scenes.forEach(({f,stage,caption},j)=>{
+      stage.querySelectorAll("span").forEach(el=>el.remove());
+      const present=follow in (trials[j].poses||trials[j].selected);
+      let shown=0;
+      for(const [id,x,y] of f?.labels||[]){
+        if(follow && R.scans[id].section!==follow)continue;
+        const badge=node("span",number(id),follow?"tracked":"");
+        badge.style.left=100*x/G.dims[0]+"%";
+        badge.style.top=100*y/G.dims[1]+"%";
+        stage.append(badge);
+        shown++;
+      }
+      caption.textContent=(j?"Repeat "+j:"First map")+" · "+trials[j].count+" sherds"+
+        (!follow?"":!present?" · Absent":!shown?" · Hidden in this view":" · Present");
+    });
+    put("repeat-reading",follow?partTitle(lookup[follow])+" · "+ids(lookup[follow])+
+      ". Only its visible numbers are highlighted.":"Numbers follow the visible sherds. Pick a row to follow that section in all the views.");
+  };
+  select.onchange();
+}
+
 function draw(){
   const shots=screens(),photo=frame().views[view],both=layer==="both";
   const test=layer==="evidence";
@@ -258,7 +349,7 @@ function draw(){
   for(const id of ["background","foreground","dots"]){
     $(id).style.transform="translate("+100*left+"%,"+100*top+"%) scale("+magnify+")";
   }
-  $("background").src=G.backgrounds[view];
+  $("background").src=photo?.background||G.backgrounds[view];
   $("background").hidden=layer==="only"||test;
   if(photo)$("foreground").src=photo.image;
   $("foreground").hidden=!photo||layer==="guide";
@@ -288,7 +379,7 @@ function draw(){
       zone.append(b);
     }
   }
-  put("projection",(photo&&photo.clipped&&layer!=="guide"?"Some material is outside this view. ":"")+
+  put("projection",(photo?.ppm?"View widened to include projecting clay. ":"")+
     (test?"Dots are sampled on the visible wall. Grey areas have no visible reading.":both?"Sherds show through the guide. See the cut on each section to check depth.":
       layer==="only"?"Scans only. Empty areas have been left open.":"The whole guide is hypothetical.")+
     " Drag or use the arrows to change view.");
@@ -341,7 +432,8 @@ $("turns").onclick=()=>{if(turn!==null)size(turn)};
 $("native").onclick=()=>size(native);
 $("back").onclick=()=>size(chosen);
 $("size-tab").onclick=()=>setPage(true);
-$("main-tab").onclick=$("back-map").onclick=()=>{setPage(false);scaleBar()};
+$("repeat-tab").onclick=$("part-repeat").onclick=repeatView;
+$("main-tab").onclick=$("back-map").onclick=$("map-return").onclick=()=>{setPage(false);scaleBar()};
 $("help").onclick=()=>$("method").showModal();
 document.querySelector(".close").onclick=e=>{e.preventDefault();$("method").close()};
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});

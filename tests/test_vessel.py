@@ -75,6 +75,22 @@ class MeasureTest(unittest.TestCase):
             self.assertGreater(rows[0]["support"], .92)
             self.assertLess(np.quantile(error, .95), 1.5)
 
+    def test_a_local_feature_can_differ(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ref, group, truth, part = make_control(root, scale=1.2)
+            drawing = trimesh.load(root/"vessel.ply", process=False)
+            x, y = drawing.vertices[:, :2].T*12.
+            drawing.vertices[:, 2] += 14.*np.exp(-((x-5.)**2+(y-10.)**2)/120.)/12.
+            drawing.export(root/"different.ply")
+            changed = read_vessel(root/"different.ply", "cm")
+            truth[:3, 3] -= 1.2*(changed.centre-ref.centre)
+            row = search(ReferenceIndex(changed), group, 1.2, 2.)[0]
+            error = np.linalg.norm(move(np.array(row["pose"]), part.vertices)-move(truth, part.vertices), axis=1)
+            self.assertLess(np.quantile(error, .95), 1.5)
+            self.assertGreater(row["support"], .75)
+            self.assertLess(row["support"], .95)
+
     def test_an_unmarked_plane_has_alternatives(self):
         with TemporaryDirectory() as tmp:
             ref, group, _, _ = make_control(Path(tmp), flat=True)
@@ -117,6 +133,19 @@ class LayoutTest(unittest.TestCase):
         self.assertGreater(len(_pairs(group)[1]), 30000)
         points[1] = [1., 0., 6.]
         self.assertEqual(len(_pairs(group)[1]), 0)
+
+    def test_repeat_distinguishes_a_return_a_shift_and_an_absence(self):
+        from types import SimpleNamespace
+        from sherd_fit.vessel import Samples
+        from sherd_fit.vessel_recheck import summarize
+        samples = Samples(np.array([[10., 0., 0.], [20., 0., 0.]]), np.ones((2, 3)))
+        group = SimpleNamespace(key="S001", parts=[SimpleNamespace(test=samples)])
+        start = dict(selected={"S001": 0}, offers={"S001": [dict(pose=np.eye(4).tolist())]})
+        shifts = [dict(poses={"S001": rigid(np.eye(3), [d, 0., 0.]).tolist()}) for d in (1., 15.)]
+        shifts.append(dict(poses={}))
+        record = summarize([group], start, shifts)
+        self.assertEqual(record["consistent_count"], 0)
+        self.assertEqual(record["groups"]["S001"], dict(seen=2, returned=1, rms_mm=[1., 15., None]))
 
     def test_packing_beats_greedy(self):
         from sherd_fit.vessel_layout import packing
@@ -196,6 +225,8 @@ class MapProductTest(unittest.TestCase):
             self.assertNotIn("/*PAYLOAD*/", page)
             self.assertIn("data:image/", page)
             self.assertIn(':S001-0"', page)
+            self.assertIn('"repeat1-3"', page)
+            self.assertEqual(len(report["stability"]["1"]["repeats"]), 4)
             self.assertIn('"dots":"data:image/png;base64,', page)
             self.assertEqual(selected["sensitivity"]["without_marked"]["count"], 1)
             self.assertIn(b'"alphaMode":"BLEND"', (out/"models/Study.glb").read_bytes())

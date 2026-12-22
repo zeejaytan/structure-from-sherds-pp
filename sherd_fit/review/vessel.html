@@ -11,7 +11,7 @@
 <header>
  <div class="brand"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>Sherd Fit</div>
  <span class="crumb">Vessel study</span>
- <nav><button id="main-tab" aria-pressed="true">Map</button><button id="size-tab" aria-pressed="false">Compare sizes</button><button id="help">Method</button></nav>
+ <nav><button id="main-tab" aria-pressed="true">Map</button><button id="size-tab" aria-pressed="false">Compare sizes</button><button id="repeat-tab" aria-pressed="false" hidden>Repeat check</button><button id="help">Method</button></nav>
 </header>
 <main>
  <div class="intro"><div><div class="eyebrow" id="source"></div><h1 id="heading"></h1></div>
@@ -59,10 +59,25 @@
    <div class="eyebrow">Individual positions</div>
    <div class="seg" id="choices"></div>
    <p id="choice-note"></p>
+   <button id="part-repeat" hidden></button>
    <div class="readings" id="measure"></div>
    <p class="soft" id="inspect-tip"></p>
   </div>
  </aside>
+ </section>
+ <section id="repeat-page" hidden>
+  <div class="sizeintro"><div><span class="eyebrow">Same scans · same dimensions</span><h2 id="repeat-title"></h2></div>
+    <button id="map-return">Return to map</button>
+  </div>
+  <p id="repeat-explain"></p>
+  <label for="follow">Follow a section <select id="follow"></select></label>
+  <div id="replicas"></div>
+  <p id="repeat-reading"></p>
+  <div class="tablewrap"><table>
+    <thead id="repeat-head"></thead>
+    <tbody id="repeat-rows"></tbody>
+  </table></div>
+  <p>Distances compare the same wall points in two poses, including rotation. We square the distance each point travelled, average those values, then take the square root. This root mean square distance is in millimetres. A dash means at least one layout omitted that section.</p>
  </section>
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>

@@ -18,6 +18,7 @@ from .vessel import prepare_skin, read_vessel, sections
 from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
+from .vessel_recheck import recheck
 from .vessel_turns import direction_check
 from .workbench import _check_placements
 
@@ -383,6 +384,8 @@ def instructions(report):
 
 Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
 {note}Pick a section to see alternative positions, wall checks and a cut.
+Open Repeat check to see whether the same geometry leads to the same
+positions. A repeatable position alone cannot establish a join.
 {t['count']} of {report['eligible']} active sherds are shown in one possible layout.
 {t['ambiguous_count']} of those have competing positions. A physical join
 cannot be confirmed by this comparison. No scan or original join was changed.
@@ -431,12 +434,14 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         trials = compare_vessel(tray, vessel, scales, tolerance, workers, progress)
         record = report_record(tray, vessel, trials, tolerance, time.monotonic()-started)
         record["placements_sha256"] = saved
+        record["stability"] = recheck(tray, vessel, trials, record, workers, progress)
         export_studies(source, folder, data, vessel, record, workers, glb, progress)
         gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress, tray.groups)
         (folder/"placements.json").write_bytes(placements.read_bytes())
         if digest(reference) != vessel.info["sha256"] or digest(folder/"placements.json") != saved:
             raise ValueError("reference or saved placements changed during the comparison")
         _check_source(source, data)
+        record["elapsed_seconds"] = round(time.monotonic()-started, 3)
         dump(folder/"vessel.json", record)
         _tables(folder, record)
         write_page(folder, record, gallery)

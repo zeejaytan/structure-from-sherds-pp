@@ -111,3 +111,18 @@ dialog .close{float:right;margin-left:12px}
 #directions p{color:var(--quiet);margin-top:4px}
 #turns[aria-pressed=true]{background:#164e58;border-color:#164e58}
 @media(max-width:450px){.actions button{font-size:12px;padding:6px 9px}.actions{gap:5px}}
+
+#repeat-page{background:var(--paper);border:1px solid var(--line);padding:20px;border-radius:11px}
+#repeat-page p{color:var(--quiet);margin:10px 0 16px;line-height:1.6;max-width:90ch}
+#repeat-page label{gap:12px;font-weight:600;color:var(--ink)}
+#follow{font:inherit;padding:7px 10px;background:white;color:inherit;border:1px solid var(--line);border-radius:5px}
+#replicas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-top:14px}
+#replicas figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+#replicas figure:first-child{border-color:var(--green)}
+#replicas figcaption{padding:9px 12px;font-size:13px;font-weight:600}
+.replica{position:relative;isolation:isolate}
+.replica img{width:100%;height:100%;position:absolute;inset:0}
+.replica span{position:absolute;transform:translate(-50%,-50%);background:#fffdf4ee;color:var(--ink);padding:1px 3px;border-radius:50%;font-size:10px;box-shadow:0 1px 4px #3335;font-weight:700}
+.replica span.tracked{background:#003e37;color:white;outline:1.5px solid white;font-size:13px}
+#repeat-rows td{min-width:0}
+@media(max-width:600px){nav{gap:2px}nav button{font-size:12px;padding:6px 7px}#repeat-page{padding:12px}}

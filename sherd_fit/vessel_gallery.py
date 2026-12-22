@@ -153,8 +153,8 @@ def _init(vessel, meshes, cfg, dims, views, index, surfaces, tolerance):
 def _frames(job):
     vessel, meshes, cfg, dims, cameras, index, surfaces, tolerance = _state
     key, scale, positions, angles, detail, checks = job
-    observed = _samples(index, checks, surfaces, scale, tolerance)
-    if list(checks) != list(positions):
+    observed = _samples(index, checks, surfaces, scale, tolerance) if checks else []
+    if checks and list(checks) != list(positions):
         raise RuntimeError("sample labels do not follow the order of rendered meshes")
     result = {}
     scene = [(meshes[k], np.array(positions[k]), cfg[k]["colour"]) for k in positions]
@@ -165,18 +165,29 @@ def _frames(job):
         points = np.vstack([move(t, mesh.v) for mesh, t, _ in scene])
     for k in angles:
         az, el, ppm, focus = cameras[k]
-        meta = dict(want_depth=True)
+        meta = dict(want_depth=bool(observed))
         if scene:
+            # A wall can extend beyond a hypothetical rim. Widen both
+            # registered layers, retaining a margin for the numbers.
+            basis = camera(az, el)
+            offset = (points/scale - np.array(focus)) @ basis[:2].T
+            spread = np.maximum(np.max(np.abs(offset), axis=0), .01)
+            limit = float(.45*np.min(dims/spread))
+            extra = {}
+            if limit < ppm:
+                ppm = limit
+                extra = dict(ppm=ppm, background=_draw_guide(vessel, dims, az, el, ppm, focus))
             rgb, _ = render(scene, dims, az, el, BACKGROUND, scale=ppm/scale,
                             focus=np.array(focus)*scale, samples=1, capture=meta)
             mask = meta["labels"]
             # Save the projected bounds to zoom in without changing the pose.
-            xy = points @ meta["projection"][:, :3].T + meta["projection"][:, 3]
-            clipped = bool((xy < 0).any() or (xy >= np.asarray(dims)).any())
+            xy = offset*ppm + np.asarray(dims)/2
+            if (xy < 0).any() or (xy >= np.asarray(dims)).any():
+                raise RuntimeError(f"incomplete projection for {key} in view {k}")
             layers[k] = dict(image=_rgba(rgb, mask), labels=_anchors(mask, list(positions)),
-                             dots=_dots(observed, meta, camera(az, el)[2], ppm/scale),
+                             dots=_dots(observed, meta, basis[2], ppm/scale) if observed else None,
                              bounds=[(xy.min(0)/dims).tolist(), (xy.max(0)/dims).tolist()],
-                             clipped=clipped)
+                             **extra)
         else:
             layers[k] = None
     result["views"] = layers
@@ -185,12 +196,15 @@ def _frames(job):
 
 def _background(task):
     vessel, _, _, dims, cameras = _state[:5]
-    az, el, ppm, focus = cameras[task]
+    return task, _draw_guide(vessel, dims, *cameras[task])
+
+
+def _draw_guide(vessel, dims, az, el, ppm, focus):
     model = vessel.mesh
     scene = [(Mesh(model.v, model.f[indices]), np.eye(4), colour) for indices, colour in (
         (~vessel.flagged, "#aab9bd"), (vessel.flagged, "#efc48a")) if indices.any()]
     img = render(scene, dims, az, el, BACKGROUND, scale=ppm, focus=np.array(focus), samples=2)[0]
-    return task, _encode(img)
+    return _encode(img)
 
 
 def _cameras(vessel, quality, dims):
@@ -251,6 +265,14 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
                 jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True,
                              _checks(row, row["offers"][j])))
 
+    for i, check in record.get("stability", {}).items():
+        for j, test in enumerate(check["repeats"]):
+            positions = {}
+            for row in record["sections"]:
+                pose = test["poses"].get(row["id"])
+                if pose is not None:
+                    positions.update(_poses(row, {"pose": pose}, cfg))
+            jobs.append((f"repeat{i}-{j}", trials[int(i)]["scale"], positions, ["plan"], False, None))
     progress(f"Drawing {len(trials)} layouts, alternatives and cuts through the original triangles")
     surfaces = {p.key: p.test for group in groups for p in group.parts}
     args = vessel, meshes, cfg, dims, cameras, ReferenceIndex(vessel), surfaces, record["tolerance_mm"]
@@ -284,8 +306,8 @@ def write_page(folder, record, gallery):
     key = f"size{record['preferred']}"
     def layer(uri):
         return Image.open(BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGBA")
-    image = layer(gallery["backgrounds"]["angle"])
     foreground = gallery["frames"][key]["views"]["angle"]
+    image = layer((foreground or {}).get("background", gallery["backgrounds"]["angle"]))
     if foreground:
         image.alpha_composite(layer(foreground["image"]))
     image.thumbnail((102, 79), Image.Resampling.LANCZOS)

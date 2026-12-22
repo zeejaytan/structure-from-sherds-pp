@@ -1,0 +1,76 @@
+"""Challenge a map with unchanged geometry in a different enumeration order."""
+
+from dataclasses import replace
+
+import numpy as np
+
+from .geometry import Mesh, move
+from .vessel import combine
+
+
+REPEATS = 4
+TOLERANCE_MM = 8.
+
+
+def _reordered(tray, vessel, seed):
+    # The guide face enumeration changes the sampling. Permute the training
+    # draws as well, leaving the independent wall-check points untouched.
+    rng = np.random.default_rng(seed)
+    order = rng.permutation(len(vessel.mesh.f))
+    shuffled = replace(vessel, mesh=Mesh(vessel.mesh.v, vessel.mesh.f[order]),
+                       flagged=vessel.flagged[order], normals=vessel.normals[order])
+    groups = [replace(g, train=g.train.take(rng.permutation(len(g.train)))) for g in tray.groups]
+    return replace(tray, groups=groups), shuffled
+
+
+def _positions(trial):
+    return {k: trial["offers"][k][i]["pose"] for k, i in trial["selected"].items()}
+
+
+def _displacement(group, first, second):
+    """RMS of physical point displacement, including any change in orientation."""
+    points = combine([p.test for p in group.parts]).points
+    delta = move(np.asarray(first), points) - move(np.asarray(second), points)
+    return float(np.sqrt(np.mean(np.sum(delta**2, axis=1))))
+
+
+def summarize(groups, original, repeats):
+    baseline = _positions(original)
+    readings = {}
+    near = 0
+    for group in groups:
+        key = group.key
+        shifts = []
+        seen = sum(key in r["poses"] for r in repeats)
+        if key in baseline:
+            for r in repeats:
+                other = r["poses"].get(key)
+                shifts.append(_displacement(group, baseline[key], other) if other is not None else None)
+        returned = sum(x is not None and x <= TOLERANCE_MM for x in shifts)
+        if key in baseline and returned == len(repeats):
+            near += len(group.parts)
+        readings[key] = dict(seen=seen, returned=returned, rms_mm=shifts)
+    return dict(repeats=repeats, groups=readings, radius_mm=TOLERANCE_MM, consistent_count=near)
+
+
+def recheck(tray, vessel, trials, report, workers, progress):
+    """Re-run the whole pose search at up to two sizes. Do not tune the map."""
+    from .mapping import compare_vessel
+
+    indices = [report["preferred"]]
+    if report["alternative"]:
+        indices.append(report["alternative"]["preferred"])
+    indices = [i for i in indices if trials[i]["count"]]
+    if not indices:
+        return {}
+    sizes = [trials[i]["scale"] for i in indices]
+    repeats = {i: [] for i in indices}
+    for j in range(1, REPEATS+1):
+        seed = 90110+j
+        progress(f"Checking repeat placement {j}/{REPEATS} with the same geometry")
+        shuffled, model = _reordered(tray, vessel, seed)
+        runs = compare_vessel(shuffled, model, sizes, report["tolerance_mm"], workers, progress)
+        for i, run in zip(indices, runs):
+            repeats[i].append(dict(seed=seed, count=run["count"], support=run["observed_support"],
+                                   poses=_positions(run)))
+    return {str(i): summarize(tray.groups, trials[i], repeats[i]) for i in indices}
