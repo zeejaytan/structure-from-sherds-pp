@@ -1,0 +1,282 @@
+"use strict";
+const {record:R,gallery:G}=JSON.parse(document.getElementById("payload").textContent);
+const $=id=>document.getElementById(id);
+const put=(id,t)=>{$(id).textContent=t};
+const press=(id,yes)=>$(id).setAttribute("aria-pressed",String(yes));
+const pct=f=>(100*f).toFixed(1)+"%";
+const percent=f=>Number((100*f).toFixed(3))+"%";
+const dim=v=>v.map(x=>(x/10).toFixed(1)).join(" × ")+" cm";
+const cc=mm=>Math.round(mm/1000).toLocaleString("en-AU")+" cm³";
+const number=id=>id.slice(1).replace(/^0(?=\d\d$)/,"");
+const ids=unit=>unit.members.map(number).join("  ·  ");
+const node=(tag,txt,cls)=>{
+  const el=document.createElement(tag);
+  if(txt!==undefined) el.textContent=txt;
+  if(cls) el.className=cls;
+  return el;
+};
+const names={proposed:"Possible position",ambiguous:"Several positions",overlap:"Review overlap",
+  competing:"Competing for space",weak:"Different shape",insufficient:"Too little wall"};
+const reasons={
+  proposed:"One position stood out in this search. Other placements may still be possible.",
+  ambiguous:"Several distinct positions give similar local agreement. Neighbours can rule some of them out.",
+  overlap:"Two scans already intersect inside this section. It is shown separately and excluded from the layout.",
+  competing:"There were possible positions, but other sections claimed that space.",
+  weak:"No position met the wall comparison rule. A local design difference, the size or a proposed join could explain this.",
+  insufficient:"The scan did not supply enough paired wall samples for this comparison."
+};
+const lookup=Object.fromEntries(R.sections.map(s=>[s.id,s]));
+const best=R.preferred;
+const native=R.trials.findIndex(t=>t.scale===1);
+const ref=R.reference;
+const marked=ref.has_flags;
+let chosen=best,part=null,choice=0,view="angle",layer="both",down=null;
+const trial=()=>R.trials[chosen];
+const frame=()=>G.frames[part ? part.id+"-"+choice : "size"+chosen];
+const screens=()=>["angle",...Object.keys(frame().views).filter(k=>/^r\d+$/.test(k)),...G.basic.slice(1)];
+const shortNames={angle:"Angle",plan:"Top",base:"Base",side:"Side",end:"End"};
+const partTitle=p=>p.id.startsWith("A") ? "Section "+p.id : "Sherd "+number(p.id);
+const sizeText=i=>percent(R.trials[i].scale);
+const warn=R.internal.found.map(x=>number(x.first)+" and "+number(x.second)+" overlap by a shared volume containing a "+(2*x.radius_mm).toFixed(2)+" mm ball.");
+document.title=ref.file+" · Sherd Fit";
+put("heading",ref.file);
+put("source",R.title+"   /   Conservator’s guide");
+put("version","Sherd Fit "+R.version+"   ·   Offline vessel study");
+put("criteria","We sample the two surviving faces of the wall. Support requires a point within "+
+  R.tolerance_mm.toFixed(1)+" mm of the model surface and surface directions within 35°. The closer check uses 2 mm. These thresholds describe agreement. Measurement accuracy is unknown. Wall support counts the share of all measured wall area in the active inventory that the chosen layout explains.");
+put("samples","The footprint estimates the share of the reference surface near a similarly oriented scan wall. Each of "+
+  R.trials[best].footprint.samples.toLocaleString("en-AU")+" samples counts once, even when two pieces are close. This includes the inside and outside. It is not a measurement of how much of the original vessel survived.");
+put("sources","The scan unit is "+R.input_units+" and the model unit is "+ref.units+
+  ". Distances are in millimetres. The model is scaled uniformly about its centre, including thickness. See vessel.json for positions, map.csv for scan readings and sizes.csv for all sizes.");
+put("checks","Within existing sections, "+R.internal.tested+" pairs were eligible for the solid test. "+
+  R.internal.skipped+" pairs lacked two suitable closed surfaces. "+warn.join(" "));
+put("material","Approximate clay volume in "+R.eligible+" active scans is "+cc(R.scan_volume_mm3)+
+  ". "+R.unclosed+" fail the closed-solid check. The original guide has "+
+  (ref.closed?cc(ref.volume_mm3)+" of clay.":"an open or inconsistent surface, so its volume is unavailable.")+
+  " The model’s thickness changes with scale. Missing material and local differences can change the comparison.");
+put("score-note","The suggested size favours wall agreement and a simultaneous layout. "+
+  (R.comparable.length?"Other sizes within 5% of its score are "+R.comparable.map(percent).join(", ")+". ":"")+
+  (R.scale_edge?"The highest score is at the end of the tested range. ":"")+
+  "A different form can explain a local departure. A size marked here is a working hypothesis.");
+const excluded=Object.entries(R.scans).filter(([,s])=>!s.section);
+put("exclude",excluded.length?"Outside this study  ·  "+excluded.map(([k,s])=>number(k)+" ("+s.status+")").join(", "):
+  "The study includes every active file. No original positions were changed.");
+$("stage").style.setProperty("--wide",G.dims[0]+"/"+G.dims[1]);
+$("legend-guess").hidden=!marked;
+
+function setPage(sizes){
+  $("sizes").hidden=!sizes;
+  $("map").hidden=sizes;
+  press("size-tab",sizes);
+  press("main-tab",!sizes);
+}
+function stats(){
+  const t=trial();
+  put("scale",percent(t.scale));
+  put("dimensions",dim(t.extent_mm));
+  put("mapped",t.count+" / "+R.eligible);
+  put("uncertain",t.ambiguous_count+" with alternative positions");
+  put("supported",pct(t.observed_support));
+  put("close",pct(t.close_support)+" within 2 mm");
+  put("area",pct(t.footprint.fraction));
+  put("unused",pct(1-t.footprint.fraction)+" left open");
+  const notes=[];
+  if(chosen!==best) notes.push("Comparison size. Return to "+sizeText(best)+" to inspect individual positions.");
+  else if(R.comparable.length) notes.push("Similar support at "+R.comparable.map(percent).join(", ")+".");
+  if(chosen===best && R.scale_edge) notes.push("Best score at a range limit.");
+  const off=Object.values(t.departures).flat();
+  if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
+  if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
+  if(!notes.length) notes.push("A possible layout. Uncovered areas remain open.");
+  put("alert",notes.join(" "));
+  $("rows").replaceChildren();
+  R.trials.forEach((v,i)=>{
+    const tr=node("tr");
+    if(i===chosen)tr.classList.add("current");
+    if(i===best)tr.classList.add("suggested");
+    const values=[sizeText(i)+(i===best?" · suggested":"")+(i===native?" · original":""),
+      dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),pct(v.footprint.fraction),ref.closed?cc(v.volume_mm3):"Open mesh"];
+    values.forEach((val,n)=>{
+      const td=node("td",String(val));
+      if(n===4){
+        const bar=node("i");
+        bar.style.width=100*v.observed_support+"%";
+        td.append(bar);
+      }
+      tr.append(td);
+    });
+    const cell=node("td"), b=node("button","View");
+    b.setAttribute("aria-label","View size "+sizeText(i));
+    b.onclick=()=>{size(i);window.scrollTo(0,0)};
+    cell.append(b);tr.append(cell);$("rows").append(tr);
+  });
+}
+function chooseUnit(key){
+  if(chosen!==best) size(best);
+  const p=lookup[key];
+  if(!p) return;
+  if(!p.offers.length){
+    put("detailnote",partTitle(p)+". "+reasons.insufficient);
+    return;
+  }
+  part=p; choice=G.proposals[p.id][0];layer="both";
+  if(!screens().includes(view))view="angle";
+  refresh();
+  if(window.innerWidth<981)$("map").scrollIntoView({block:"start"});
+}
+function list(){
+  const t=trial();
+  $("list").replaceChildren();
+  put("detailnote",chosen===best?"Choose a row to see that piece or section on its own.":"Rows open individual trials at the suggested size of "+sizeText(best)+".");
+  for(const mapped of [true,false]){
+    const sections=R.sections.filter(p=>(p.id in t.selected)===mapped);
+    if(!sections.length)continue;
+    $("list").append(node("div",mapped?"On the guide":"Inspect separately","list-heading"));
+    sections.forEach(p=>{
+      const b=node("button",undefined,"unit");
+      b.onclick=()=>chooseUnit(p.id);
+      const title=node("div");
+      title.append(node("b",partTitle(p)));
+      if(p.members.length>1)title.append(node("span",ids(p)));
+      const state=t.states[p.id], bad=t.departures[p.id];
+      const status=node("span",bad?"Local difference":names[state], "state"+(bad||state==="overlap"?" warn":""));
+      b.append(title,status,node("strong","›"));
+      $("list").append(b);
+    });
+  }
+}
+
+function details(){
+  $("all").hidden=Boolean(part);
+  $("detail").hidden=!part;
+  const cut=frame().section;
+  $("cross").hidden=!cut;
+  if(!part) return;
+  const row=part.offers[choice];
+  put("part-title",partTitle(part)+" · "+names[part.status]);
+  put("part-state",reasons[part.status]);
+  $("choices").replaceChildren();
+  G.proposals[part.id].forEach((i,n)=>{
+    const btn=node("button",String(n+1)+(part.choice===i?" · mapped":""));
+    btn.setAttribute("aria-pressed",String(i===choice));
+    btn.onclick=()=>{choice=i;refresh()};
+    $("choices").append(btn);
+  });
+  put("choice-note",pct(row.support)+" of this section’s wall agrees. "+
+    (part.choice===choice?"This position is in the layout.":"This position is shown separately. It may overlap another section."));
+  $("measure").replaceChildren();
+  for(const k of part.members){
+    const v=row.members[k],flag=v.fraction<.5;
+    const block=node("div");
+    block.append(node("b","Sherd "+number(k)),node("b",pct(v.fraction),flag?"warn":""));
+    if(flag)block.append(node("span","Local difference","warn"));
+    block.append(node("span",pct(v.close)+" within 2 mm. Half the sampled wall lies within "+v.distance_mm.toFixed(1)+
+      " mm and 90% within "+v.p90_mm.toFixed(1)+" mm of the guide."));
+    if(marked&&v.on_guess>0)block.append(node("span",pct(v.on_guess)+" agrees on reconstructed parts of the guide."));
+    $("measure").append(block);
+  }
+  if(cut){
+    $("cut").src=cut.image;
+    put("crossnote","Green traces the scan. Grey and amber trace the guide. Each square spans "+cut.grid+
+      " mm. This vertical cut passes near the middle of the section and can miss some of its sherds.");
+  }
+  put("inspect-tip","Distances use sampled points on either face of the wall. A scan can be close and still face the wrong way. The four figures above refer to the complete layout.");
+}
+function scaleBar(){
+  const width=$("stage").getBoundingClientRect().width;
+  const px=G.cameras[view][2]/trial().scale*width/G.dims[0];
+  if(!(px>0))return;
+  const unit=Math.pow(10,Math.floor(Math.log10(width*.16/px)));
+  const length=([5,2,1].find(n=>n*unit*px<=width*.16)||1)*unit;
+  $("bar").firstElementChild.style.width=length*px+"px";
+  $("bar").lastElementChild.textContent=Number(length.toPrecision(4))+" mm";
+}
+function draw(){
+  const shots=screens(),photo=frame().views[view],both=layer==="both";
+  $("background").src=G.backgrounds[view];
+  $("background").hidden=layer==="only";
+  if(photo)$("foreground").src=photo.image;
+  $("foreground").hidden=!photo||layer==="guide";
+  $("empty").hidden=Boolean(photo)||layer==="guide";
+  for(const x of ["both","only","guide"])press(x,x===layer);
+  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(view===b.dataset.view)));
+  put("counter",(shots.indexOf(view)+1)+" / "+shots.length);
+  const angle=shortNames[view]||Number(G.cameras[view][0].toFixed(1))+"°";
+  put("mode",part?(part.choice===choice?"In layout":"Separate trial"):"Possible layout");
+  put("view-title",(part?partTitle(part):sizeText(chosen))+"  ·  "+angle);
+  const differences=new Set(part?part.members.filter(k=>part.offers[choice].members[k].fraction<.5):
+    Object.values(trial().departures).flat());
+  const zone=$("numbers");
+  zone.replaceChildren();
+  if(photo&&layer!=="guide"&&$("labels").checked){
+    for(const [k,x,y] of photo.labels){
+      const id=R.scans[k].section;
+      const b=node("button",number(k),differences.has(k)?"diff":"");
+      b.style.left=100*x/G.dims[0]+"%";
+      b.style.top=100*y/G.dims[1]+"%";
+      b.title=R.scans[k].file+" · "+partTitle(lookup[id])+(differences.has(k)?" · Local difference":"");
+      b.setAttribute("aria-label",b.title);
+      b.onclick=()=>{
+        if(!part)chooseUnit(id);
+        else $("measure").children[part.members.indexOf(k)].scrollIntoView({block:"nearest"});
+      };
+      zone.append(b);
+    }
+  }
+  put("projection",(photo&&photo.clipped&&layer!=="guide"?"Some material is outside this view. ":"")+
+    (both?"Sherds show through the guide. See the cut on each section to check depth.":
+      layer==="only"?"Scans only. Empty areas have been left open.":"The whole guide is hypothetical.")+
+    " Drag or use the arrows to change view.");
+  scaleBar();
+}
+function refresh(){
+  setPage(false);
+  stats();
+  if(!part)list();
+  details();
+  draw();
+}
+function size(i){
+  chosen=i;
+  part=null;
+  if(!screens().includes(view))view="angle";
+  layer="both";
+  refresh();
+}
+function turn(step){
+  const shots=screens();
+  view=shots[(shots.indexOf(view)+step+shots.length)%shots.length];
+  draw();
+}
+$("stage").style.maxWidth=(68*G.dims[0]/G.dims[1])+"vh";
+$("stage").onkeydown=e=>{
+  if(["ArrowLeft","ArrowRight"].includes(e.key)){
+    e.preventDefault();turn(e.key==="ArrowLeft"?-1:1);
+  }
+};
+$("stage").onpointerdown=e=>{
+  if(e.target.closest("button"))return;
+  down=e.clientX;
+  $("stage").setPointerCapture(e.pointerId);
+};
+$("stage").onpointermove=e=>{
+  if(down!==null&&Math.abs(e.clientX-down)>38){
+    turn(e.clientX>down?1:-1);
+    down=e.clientX;
+  }
+};
+$("stage").onlostpointercapture=$("stage").onpointercancel=$("stage").onpointerup=()=>{down=null};
+$("labels").onchange=draw;
+$("prev").onclick=()=>turn(-1);
+$("next").onclick=()=>turn(1);
+$("chosen").onclick=()=>size(best);
+$("native").onclick=()=>size(native);
+$("back").onclick=()=>size(chosen);
+$("size-tab").onclick=()=>setPage(true);
+$("main-tab").onclick=$("back-map").onclick=()=>{setPage(false);scaleBar()};
+$("help").onclick=()=>$("method").showModal();
+document.querySelector(".close").onclick=e=>{e.preventDefault();$("method").close()};
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});
+for(const x of ["both","only","guide"])$(x).onclick=()=>{layer=x;draw()};
+window.addEventListener("resize",scaleBar);
+size(best);

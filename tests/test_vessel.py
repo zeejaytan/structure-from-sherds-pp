@@ -81,6 +81,7 @@ class MeasureTest(unittest.TestCase):
             rows = search(ReferenceIndex(ref), group, 1., 2.)
             self.assertGreaterEqual(sum(r["support"] > .9 for r in rows), 2)
 
+
 class LayoutTest(unittest.TestCase):
     def test_one_size_for_all_and_native_comparator(self):
         from sherd_fit.mapping import sizes_to_scales
@@ -120,3 +121,73 @@ class LayoutTest(unittest.TestCase):
         self.assertFalse(qualified(row))
         row["members"]["S002"]["fraction"] = .45
         self.assertFalse(compatible(row))
+
+
+class MapProductTest(unittest.TestCase):
+    def _tray(self, root):
+        from sherd_fit.engine import inventory_id
+        from sherd_fit.intake import digest
+        src = root/"scans"
+        src.mkdir()
+        _, _, truth, part = make_control(root, scale=1.2)
+        shard = src/"part.ply"
+        shard.write_bytes((root/"part.ply").read_bytes())
+        fingerprint = digest(shard)
+        data = dict(schema="sherd-fit/tray-1", title="A tray </script> & a test",
+                    input_units="mm", mm_per_unit=1, tray=inventory_id([(shard.name, fingerprint)], "mm"),
+                    pieces=[dict(id="S001", file=shard.name, sha256=fingerprint, colour="#942c16",
+                                 group=None, status="loose", pose=None)], groups=[])
+        (root/"placements.json").write_text(json.dumps(data), encoding="utf-8")
+        return src, truth, part
+
+    def test_cli_to_verified_models_and_offline_review(self):
+        from sherd_fit.cli import main
+        from sherd_fit.intake import digest
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, truth, part = self._tray(root)
+            before = (root/"placements.json").read_bytes()
+            out = root/"study"
+            rc = main(["map", str(src), "--out", str(out), "--placements", str(root/"placements.json"),
+                       "--reference", str(root/"vessel.ply"), "--reference-units", "cm",
+                       "--workers", "2", "--quality", "quick", "--tolerance-mm", "2", "--sizes", "120"])
+            self.assertEqual(rc, 0)
+            self.assertEqual((out/"placements.json").read_bytes(), before)
+            report = json.loads((out/"vessel.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["placements_sha256"], digest(root/"placements.json"))
+            self.assertEqual(report["reference"]["sha256"], digest(root/"vessel.ply"))
+            self.assertEqual(report["preferred"], 1)
+            selected = report["trials"][report["preferred"]]
+            self.assertEqual(selected["count"], 1)
+            self.assertGreater(selected["observed_support"], .92)
+            self.assertLess(selected["footprint"]["fraction"], .45)
+            pose = checked_pose(report["scans"]["S001"]["pose"], "S001")
+            error = np.linalg.norm(move(pose, part.vertices)-move(truth, part.vertices), axis=1)
+            self.assertLess(np.quantile(error, .95), 1.5)
+            page = (out/"review.html").read_text(encoding="utf-8")
+            self.assertNotIn("A tray </script>", page)
+            self.assertNotIn("/*PAYLOAD*/", page)
+            self.assertIn("data:image/", page)
+            self.assertIn('"S001-0"', page)
+            self.assertIn('"section":{"image":', page)
+            self.assertTrue(all((out/f).is_file() for f in report["models"]))
+            self.assertIn("models/Study.glb", report["models"])
+            self.assertTrue((out/"preview.png").is_file())
+            self.assertEqual(len((out/"map.csv").read_text().splitlines()), 2)
+            self.assertEqual(len((out/"sizes.csv").read_text().splitlines()), 3)
+
+    def test_refuse_wrong_inventory_or_same_piece(self):
+        from sherd_fit.mapping import map_vessel
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, _, _ = self._tray(root)
+            out = root/"study"
+            args = dict(placements=root/"placements.json", reference_units="mm")
+            with self.assertRaisesRegex(ValueError, "outside"):
+                map_vessel(src, out, reference=src/"part.ply", **args)
+            with self.assertRaisesRegex(ValueError, "duplicates"):
+                map_vessel(src, out, reference=root/"part.ply", **args)
+            (src/"other.ply").write_bytes((root/"part.ply").read_bytes())
+            with self.assertRaisesRegex(ValueError, "differ"):
+                map_vessel(src, out, reference=root/"vessel.ply", **args)
+            self.assertFalse(out.exists())

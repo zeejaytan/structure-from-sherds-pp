@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sherd Fit · Vessel study</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>Sherd Fit</div>
+ <span class="crumb">Vessel study</span>
+ <nav><button id="main-tab" aria-pressed="true">Map</button><button id="size-tab" aria-pressed="false">Compare sizes</button><button id="help">Method</button></nav>
+</header>
+<main>
+ <div class="intro"><div><div class="eyebrow" id="source"></div><h1 id="heading"></h1></div>
+ <div class="actions"><button id="native">Original size</button><button class="primary" id="chosen">Suggested size</button></div></div>
+ <section class="numbers" aria-label="Current comparison">
+  <div><small>Reference size</small><strong id="scale"></strong><span id="dimensions"></span></div>
+  <div><small>Sherds on guide</small><strong id="mapped"></strong><span id="uncertain"></span></div>
+  <div><small>Observed wall supported</small><strong id="supported"></strong><span id="close"></span></div>
+  <div><small>Guide footprint</small><strong id="area"></strong><span id="unused"></span></div>
+ </section>
+ <p id="alert" role="status"></p>
+ <section id="map">
+ <div class="viewer">
+  <div class="viewerHead"><div><span class="eyebrow" id="mode">SURVIVING MATERIAL</span><h2 id="view-title"></h2></div>
+   <div class="seg"><button id="both">Overlay</button><button id="only">Sherds</button><button id="guide">Guide</button></div></div>
+  <div id="stage" tabindex="0" aria-label="Rendered projection. Use arrow keys to change view">
+   <img id="background" alt="Scaled reference model">
+   <img id="foreground" alt="Surviving sherds in the proposed positions">
+   <div id="numbers"></div>
+   <div id="bar"><div></div><span></span></div>
+   <div id="empty" hidden>No section passed the layout checks at this size.</div>
+  </div>
+  <div class="toolrow">
+   <div id="angles" class="seg"><button data-view="angle">Angle</button><button data-view="plan">Top</button><button data-view="side">Side</button><button data-view="end">End</button><button data-view="base">Base</button></div>
+   <div class="switches"><button id="prev" title="Previous view" aria-label="Previous view">←</button><span id="counter"></span><button id="next" title="Next view" aria-label="Next view">→</button></div>
+   <label><input type="checkbox" id="labels" checked> Numbers</label>
+  </div>
+  <div class="legend"><span><i class="cool"></i>Guide</span><span id="legend-guess"><i class="warm"></i>Reconstructed on guide</span><span><i class="rust"></i>Local difference</span><span class="soft" id="projection"></span></div>
+  <div id="cross" hidden><h3>Through the wall</h3><p id="crossnote"></p><img id="cut" alt="Intersection of the sherds and guide with a vertical plane"></div>
+ </div>
+ <aside>
+  <div id="all">
+    <div class="sidehead"><h2>Inspect a section</h2><p id="detailnote"></p></div>
+    <div id="list"></div>
+  </div>
+  <div id="detail" hidden>
+   <button class="back" id="back">← All sections</button>
+   <h2 id="part-title"></h2><p id="part-state"></p>
+   <div class="eyebrow">Individual positions</div>
+   <div class="seg" id="choices"></div>
+   <p id="choice-note"></p>
+   <div class="readings" id="measure"></div>
+   <p class="soft" id="inspect-tip"></p>
+  </div>
+ </aside>
+ </section>
+ <section id="sizes" hidden>
+  <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
+  <button id="back-map">Return to map</button></div>
+  <p class="comparison" id="material"></p>
+  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Footprint</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p id="score-note"></p>
+ </section>
+ <footer><span id="exclude"></span><span id="version"></span></footer>
+</main>
+<dialog id="method"><form method="dialog"><button class="close" type="submit">Close</button></form>
+ <div class="eyebrow">READ THE COMPARISON</div><h2>A guide, with room for differences</h2>
+ <p>The scan-to-scan joins were proposed before this step. Each section can rotate and move as a unit. Loose sherds can be positioned independently. No sherd changes shape or scale. A different rim, scoop, handle or floor slope can explain a mismatch.</p>
+ <h3>Where does the shape agree?</h3><p id="criteria"></p>
+ <p>A layout can include a section when two thirds of its sampled wall is supported and a majority of its sherds each reach half. Numbers with a red outline mark sherds below half. A section in the “Inspect separately” list still has a place in the original fit.</p>
+ <h3>What the colours mean</h3>
+ <p>Scan colours help distinguish neighbours. Blue-grey is the guide and amber shows parts marked as reconstructed by its author. The entire reference remains hypothetical, including unmarked parts. The overlay shows sherds through the guide so no distant wall is hidden. The cut reveals when material lies above or below it.</p>
+ <h3>What counts towards coverage?</h3><p id="samples"></p>
+ <p>Only one position per group is included. Regions with no sherd stay empty. Reference size is ranked by how much observed wall is supported, with a penalty for poorly matching members. A larger footprint alone does not improve the score. A score is not a probability.</p>
+ <h3>How certain is a position?</h3>
+ <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout avoids competing claims on the same clay. A positive solid overlap puts an existing group on hold. Incomplete scans can conceal other overlaps.</p>
+ <p id="checks"></p>
+ <h3>Files and dimensions</h3><p id="sources"></p>
+</dialog>
+<script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

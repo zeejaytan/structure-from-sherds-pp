@@ -198,3 +198,158 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
                 seconds=round(seconds, 3))
+
+
+def _export(source, folder, data, vessel, report, workers, glb, progress):
+    """Measured triangles and the scaled hypothesis are separate objects."""
+    from .models import _TO_GLTF, _verify, _obj_header, write_models
+    import trimesh
+    chosen = report["trials"][report["preferred"]]
+    placed = [dict(p, pose=report["scans"][p["id"]]["pose"]) for p in data["pieces"]
+              if "pose" in report["scans"][p["id"]]]
+    expected = [p["id"] for p in placed]
+    if len(expected) != chosen["count"]:
+        raise RuntimeError("mapped scan count does not match the selected positions")
+    if expected:
+        pieces = dict(pieces=placed, mm_per_unit=data["mm_per_unit"],
+                      groups=[dict(id="Surviving", members=expected)])
+        write_models(source, folder, pieces, workers, glb, progress)
+        report["models"] = pieces["groups"][0]["models"]
+    else:
+        report["models"] = []
+    dest = folder/"models"
+    dest.mkdir(exist_ok=True)
+    mesh = Mesh(vessel.mesh.v*chosen["scale"], vessel.mesh.f)
+    with (dest/"Guide.obj").open("w", encoding="ascii", newline="\n") as obj, \
+            (dest/"Guide.mtl").open("w", encoding="ascii", newline="\n") as mat:
+        obj.write("# Hypothetical guide, in mm. No measured sherds here.\n")
+        obj.write("mtllib Guide.mtl\no Reference_guide\n")
+        _obj_header(mat, "Model", (166, 183, 190))
+        _obj_header(mat, "Reconstructed", (233, 166, 78))
+        np.savetxt(obj, mesh.v, fmt="v %.9f %.9f %.9f")
+        # Preserve face order and therefore the original PLY flag indexing.
+        flags = vessel.flagged
+        changes = np.r_[0, np.where(flags[1:] != flags[:-1])[0]+1, len(flags)]
+        for a, b in zip(changes, changes[1:]):
+            obj.write("usemtl Reconstructed\n" if flags[a] else "usemtl Model\n")
+            np.savetxt(obj, mesh.f[a:b]+1, fmt="f %d %d %d")
+    report["models"] += ["models/Guide.obj", "models/Guide.mtl"]
+    if glb:
+        scene = (trimesh.load(dest/"Surviving.glb", force="scene", process=False)
+                 if expected else trimesh.Scene())
+        model = trimesh.Trimesh(vertices=(mesh.v @ _TO_GLTF.T)*.001, faces=mesh.f, process=False)
+        model.visual.face_colors = np.where(vessel.flagged[:, None],
+                                            [234, 171, 85, 97], [146, 171, 180, 80]).astype(np.uint8)
+        scene.add_geometry(model, node_name="Reference_guide", geom_name="Reference_guide")
+        scene.export(dest/"Study.glb")
+        checked = trimesh.load(dest/"Study.glb", force="scene", process=False)
+        if set(checked.graph.nodes_geometry) != set([*expected, "Reference_guide"]):
+            raise RuntimeError("missing or repeated object in the reference study")
+        for key in checked.graph.nodes_geometry:
+            t, name = checked.graph[key]
+            geometry = checked.geometry[name]
+            vertices = move(t, np.asarray(geometry.vertices)) @ _TO_GLTF * 1000.
+            if key == "Reference_guide":
+                reference = mesh
+            else:
+                scan = report["scans"][key]
+                raw = Mesh.read(Path(source)/scan["file"], data["mm_per_unit"])
+                reference = Mesh(move(np.asarray(scan["pose"]), raw.v), raw.f)
+            if (not np.array_equal(geometry.faces, reference.f) or len(vertices) != len(reference.v)
+                    or np.max(np.abs(vertices - reference.v)) > .002):
+                raise RuntimeError(f"study export changed the triangles of {key}")
+        report["models"].append("models/Study.glb")
+    report["guide_error_mm"] = _verify(dest, {"Reference_guide": mesh}, "Guide", False)
+    progress("Verified the study against the source meshes")
+
+
+def _tables(folder, report):
+    import csv
+    rows = {r["id"]: r for r in report["sections"]}
+    with (folder/"map.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["scan", "section", "status", "in_layout", "local_difference", "wall_support",
+                         "within_2mm", "median_distance_mm", "p90_distance_mm", "on_flagged_surface"])
+        for key, scan in report["scans"].items():
+            row = rows.get(scan.get("section"))
+            if not row:
+                writer.writerow([key, "", scan["status"], False]+[""]*6)
+                continue
+            idx = row["choice"]
+            values = []
+            if idx is not None:
+                part = row["offers"][idx]["members"][key]
+                values = [part["fraction"] < .5, part["fraction"], part["close"], part["distance_mm"],
+                          part["p90_mm"], part["on_guess"]]
+            writer.writerow([key, row["id"], row["status"], idx is not None]+(values or [""]*6))
+    with (folder/"sizes.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["size_percent", "x_mm", "y_mm", "z_mm", "mapped", "ambiguous",
+                         "supported_scan_fraction", "close_scan_fraction", "guide_footprint_fraction",
+                         "guide_volume_cm3", "score", "optimisation"])
+        for t in report["trials"]:
+            writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
+                             t["observed_support"], t["close_support"], t["footprint"]["fraction"],
+                             t["volume_mm3"]/1000., t["objective"], t["optimisation"]])
+
+
+def instructions(report):
+    t = report["trials"][report["preferred"]]
+    return f"""SHERD FIT    /    VESSEL STUDY
+
+Open review.html offline. Change size to compare the trials. On the suggested
+size, pick a section for competing positions, wall distances and a cut.
+{t['count']} of {report['eligible']} active sherds are shown in one possible layout.
+{t['ambiguous_count']} of those have competing positions. A physical join
+cannot be confirmed by this comparison. No scan or original join was changed.
+
+placements.json is the unchanged assembly used as input. Only vessel.json
+contains the new positions, as millimetre transforms applied to the original
+scans after unit conversion. map.csv accounts for every scan. sizes.csv
+compares model sizes. Fractions run from 0 to 1. Missing regions remain open.
+
+In models/ the guide is hypothetical and separate from measured material.
+Guide.obj and Surviving.obj share millimetres and the same reference frame.
+Study.glb combines separate objects in metres when GLB export was requested.
+If no section qualifies only the guide is present. No surface was invented
+to connect sherds. Original scans are required to repeat the comparison.
+"""
+
+
+def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEFAULT_SIZES,
+               tolerance=4., workers=1, quality="standard", glb=True, progress=print):
+    """Apply a guide after assembly. Input order, review and geometry stay intact."""
+    from .record import dump
+    from .vessel_gallery import build_gallery, write_page
+    from .workbench import _destination, _staging, _check_source
+    source = Path(source)
+    out = _destination(source, out)
+    reference, placements = Path(reference), Path(placements)
+    if workers < 1 or quality not in ("quick", "standard", "fine") or not .25 <= tolerance <= 15.:
+        raise ValueError("invalid workers, report quality or distance tolerance")
+    scales = sizes_to_scales(sizes)
+    if any(reference.resolve() == f.resolve() for f in paths_in(source)):
+        raise ValueError("keep the vessel guide outside the sherd inventory")
+    started = time.monotonic()
+    saved = digest(placements)
+    data = load_placement(source, placements)
+    vessel = read_vessel(reference, reference_units)
+    if any(p["sha256"] == vessel.info["sha256"] for p in data["pieces"]):
+        raise ValueError("the reference duplicates a scan in the tray")
+    with _staging(out, progress) as folder:
+        tray = prepare_tray(source, data, workers, progress)
+        trials = compare_vessel(tray, vessel, scales, tolerance, workers, progress)
+        record = report_record(tray, vessel, trials, tolerance, time.monotonic()-started)
+        record["placements_sha256"] = saved
+        _export(source, folder, data, vessel, record, workers, glb, progress)
+        gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress)
+        (folder/"placements.json").write_bytes(placements.read_bytes())
+        if digest(reference) != vessel.info["sha256"] or digest(folder/"placements.json") != saved:
+            raise ValueError("reference or saved placements changed during the comparison")
+        _check_source(source, data)
+        dump(folder/"vessel.json", record)
+        _tables(folder, record)
+        write_page(folder, record, gallery)
+        (folder/"START-HERE.txt").write_text(instructions(record), encoding="utf-8")
+    progress(f"Open {out/'review.html'}")
+    return record

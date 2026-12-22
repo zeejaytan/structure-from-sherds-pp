@@ -16,7 +16,8 @@ def arguments():
     modes = parser.add_subparsers(dest="command", required=True)
     fit = modes.add_parser("assemble", help="find separate assemblies and unmatched scans")
     rebuild = modes.add_parser("rebuild", help="recreate models from placements without fitting again")
-    for sub in (fit, rebuild):
+    mapping = modes.add_parser("map", help="place existing sections and loose sherds on a vessel hypothesis")
+    for sub in (fit, rebuild, mapping):
         sub.add_argument("source", type=Path, help="folder of scans, one OBJ, PLY or STL per sherd")
         sub.add_argument("--out", type=Path, required=True, help="new result directory")
         sub.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1),
@@ -26,9 +27,18 @@ def arguments():
                      help="length unit shared by every input mesh")
     fit.add_argument("--review", type=Path, help="apply a review JSON saved for the same tray")
     fit.add_argument("--title", help="tray name in the inspection report")
-    fit.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard",
-                     help="report resolution only, default standard")
-    rebuild.add_argument("--placements", type=Path, required=True, help="original placements.json")
+    for sub in (fit, mapping):
+        sub.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard",
+                         help="report resolution only, default standard")
+    for sub in (rebuild, mapping):
+        sub.add_argument("--placements", type=Path, required=True, help="original placements.json")
+    mapping.add_argument("--reference", type=Path, required=True, help="vessel mesh outside the scan folder")
+    mapping.add_argument("--reference-units", choices=("mm", "cm", "m", "in"), required=True,
+                         help="length unit of the reference mesh")
+    mapping.add_argument("--sizes", default="80,90,100,110,120",
+                         help="comma-separated model sizes in percent, always including the original size")
+    mapping.add_argument("--tolerance-mm", type=float, dest="tolerance", default=4.,
+                         help="measured wall distance for comparison in mm (default 4)")
     return parser
 
 
@@ -43,7 +53,10 @@ def main(argv=None):
         os.environ[name] = "1"
     from .workbench import assemble, rebuild
     try:
-        action = assemble if command == "assemble" else rebuild
+        if command == "map":
+            from .mapping import map_vessel as action
+        else:
+            action = assemble if command == "assemble" else rebuild
         action(**args, progress=lambda msg: print(msg, flush=True))
     except (ValueError, OSError, RuntimeError) as exc:
         print(f"sherd-fit: {exc}", file=sys.stderr)
