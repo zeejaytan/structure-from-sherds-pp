@@ -30,9 +30,30 @@ def run_job(run, params, workers):
         print(message, flush=True)
         (run/"logs/progress.txt").write_text(message+"\n", encoding="utf8")
 
+    guide = config.get("guide")
+    if config.get("placements_sha256") and digest(folder/"placements.json") != config["placements_sha256"]:
+        raise ValueError("The uploaded placements have changed. Select the assembly again.")
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         product = (Path(tmp) if preview else run/"out")/"fit"
-        if config.get("rebuild"):
+        if guide:
+            from sherd_fit.mapping import map_vessel, instructions as study_instructions
+            if config.get("rebuild") or config.get("review") or preview:
+                raise ValueError("a comparison requires a saved assembly and a separate guide")
+            ref = Path(guide["path"])
+            if (not ref.is_absolute() or not ref.is_file()
+                    or (guide.get("sha256") and digest(ref) != guide["sha256"])):
+                raise ValueError("The guide is missing or has changed. Select the reference again.")
+            record = json.loads((folder/"placements.json").read_text(encoding="utf-8-sig"))
+            if config["units"] != record["input_units"]:
+                raise ValueError("Use the original scan units for this assembly.")
+            update("Checking the original assembly and the vessel guide")
+            study = map_vessel(source, product, placements=folder/"placements.json", reference=ref,
+                               reference_units=guide["units"], reference_name=guide["file"],
+                               sizes=guide["sizes"], tolerance=guide["tolerance_mm"],
+                               workers=workers, quality=config["quality"], progress=update)
+            if guide.get("sha256") and study["reference"]["sha256"] != guide["sha256"]:
+                raise ValueError("The uploaded guide changed during comparison.")
+        elif config.get("rebuild"):
             update("Checking the source scans against the saved placements")
             record = rebuild(source, product, placements=folder/"placements.json",
                              workers=workers, progress=update)
@@ -44,17 +65,28 @@ def run_job(run, params, workers):
                               delivery="preview" if preview else "models",
                               workers=workers, progress=update)
         for name in ("review.html", "preview.png", "placements.json", "inventory.csv",
-                     "joins.csv", "review.json"):
+                     "joins.csv", "review.json", "vessel.json", "map.csv", "sizes.csv"):
             file = product/name
             if file.is_file():
                 (keep/name).write_bytes(file.read_bytes())
-        models = None if preview or not record["groups"] else str(product/"models")
-        if not config.get("rebuild"):
+        models = None if preview or not (guide or record["groups"]) else str(product/"models")
+        if guide:
+            text = study_instructions(study) + f"\nThe model files remain on Spartan in\n{models}\n"
+            (keep/"START-HERE.txt").write_text(text, encoding="utf8")
+        elif not config.get("rebuild"):
             (keep/"START-HERE.txt").write_text(instructions(record, models=models), encoding="utf8")
         hashes = {p.name: digest(p) for p in keep.iterdir() if p.is_file() and p.name != "spartan.json"}
         info = dict(title=record["title"], run=run.name, input=str(source), sha256=hashes,
                     units=record["input_units"], models=models, preview=preview,
                     counts=record["counts"], tray=record["tray"], thumbnail=not config.get("rebuild"),
                     commit=json.loads((run/"run.json").read_text())["commit"])
+        if guide:
+            trial = study["trials"][study["preferred"]]
+            info.update(mapped=True, mapping=dict(reference=study["reference"]["file"],
+                        sha256=study["reference"]["sha256"], count=trial["count"],
+                        eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))
         dump(keep/"spartan.json", info)
-        update(f"Finished. {info['counts']['placed']} of {info['counts']['tray']} scans placed")
+        if guide:
+            update(f"Finished. {trial['count']} of {study['eligible']} active sherds on the guide")
+        else:
+            update(f"Finished. {info['counts']['placed']} of {info['counts']['tray']} scans placed")

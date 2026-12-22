@@ -91,6 +91,65 @@ class ClientChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "do not agree"):
             client._verify(self.folder, files, record, summary)
 
+    def test_local_guide_stays_outside_scan_inventory(self):
+        path = self.folder/"a guide α.stl"
+        path.write_bytes(b"mock input")
+        selected = client.selection([path])
+        row = client.reference_request(path, True, "cm", "80,120", 4., "/input", selected)
+        self.assertEqual(row["path"], "/input/guide.stl")
+        self.assertEqual(row["file"], path.name)
+        self.assertEqual(row["sizes"], [80., 100., 120.])
+        self.assertEqual(row["sha256"], client._digest(path))
+        path.write_bytes(b"changed input")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            client.reference_request(path, True, "cm", "100", 4., "/input", selected)
+        for name in ("local.ply", "/project/folder", "/x.ply\n", "/x.something"):
+            with self.assertRaises(ValueError):
+                client.reference_request(name, False, "cm", "100", 4., "/input")
+        for units, sizes, tol in [(None, "100", 4.), ("m", "1.3", 4.), ("mm", "100", float("nan"))]:
+            with self.assertRaises(ValueError):
+                client.reference_request("/project/model.obj", False, units, sizes, tol, "/input")
+
+    def test_map_reuses_original_receipt_but_verifies_its_own_positions(self):
+        from types import SimpleNamespace
+        p = self.folder/"placements.json"
+        piece = dict(id="S001", sha256="f"*64, status="loose", group=None)
+        counts = dict(tray=1, groups=0, placed=0, joins=0, loose=1, repeats=0)
+        recipe = dict(schema="sherd-fit/tray-1", tray="b"*64, title="Trial", input_units="m",
+                      counts=counts, pieces=[piece], groups=[])
+        client._write(p, recipe)
+        guide = "/project/Guide 1; a drawing.ply"
+        with patch.object(client, "_poll_command"), patch.object(client, "ARTIFACTS", self.folder), \
+                patch.object(client, "call", return_value=REV), patch.object(client, "remote") as setup, \
+                patch.object(client, "_upload") as send, patch.object(client, "_receipt",
+                return_value=(RUN, "1234")) as submit, patch.object(client.uuid, "uuid4",
+                return_value=SimpleNamespace(hex="0123456789"*3+"01")):
+            dest = client.submit("/project/scans", units="m", placements=p, reference=guide,
+                                 reference_units="cm", sizes="100", progress=lambda msg: None)
+        self.assertEqual(send.call_count, 1)
+        self.assertNotIn(guide, submit.call_args.args[0])
+        self.assertEqual(json.loads(setup.call_args.args[1])["guide"]["path"], guide)
+        saved = json.loads((dest/"job.json").read_text(encoding="utf8"))
+        self.assertTrue(saved["mapped"])
+        self.assertFalse(saved["rebuild"])
+        for name in client.MAP_FILES:
+            (dest/name).write_bytes(p.read_bytes() if name == "placements.json" else b"a"*2000)
+        metadata = dict(reference=saved["guide"]["file"], count=1, eligible=1, ambiguous=1,
+                        scale=1., sha256="a"*64)
+        returned = dict(counts=counts, run=RUN, commit=REV, tray=recipe["tray"], units="m",
+                        mapped=True, mapping=metadata)
+        study = dict(schema="sherd-fit/vessel-1", tray=recipe["tray"], preferred=0, tolerance_mm=4.,
+                     placements_sha256=client._digest(p), eligible=1, scans={"S001": dict(piece, pose=[1])},
+                     trials=[dict(count=1, scale=1., ambiguous_count=1)],
+                     sections=[dict(choice=0, members=["S001"])],
+                     reference=dict(file=saved["guide"]["file"], units="cm", sha256="a"*64))
+        client._write(dest/"vessel.json", study)
+        returned["sha256"] = {f: client._digest(dest/f) for f in client.MAP_FILES if f != "spartan.json"}
+        client._verify(dest, client.MAP_FILES, saved, returned)
+        returned["mapping"]["count"] = 2
+        with self.assertRaisesRegex(RuntimeError, "does not agree"):
+            client._verify(dest, client.MAP_FILES, saved, returned)
+
     def test_receipt_paths(self):
         client._write(self.folder/"job.json", dict(run=RUN, job="1; echo invalid"))
         with patch.object(client, "_poll_command") as poll:

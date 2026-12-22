@@ -241,6 +241,8 @@ class Window:
         self.card["summary"].pack(fill="x", pady=(4, 9))
         self.primary = button(card, "Open review", self.open_selected, main=True)
         self.primary.pack(fill="x")
+        self.vessel = button(card, "Map to vessel…", self.map_selected, small=True)
+        self.vessel.pack(fill="x", pady=(7, 0))
         row = frame(card)
         row.pack(fill="x", pady=(8, 0))
         self.revise = button(row, "Revise…", self.revise_selected, small=True)
@@ -321,7 +323,11 @@ class Window:
         self.recent = {dest.name: (dest, info) for dest, info in client.history()}
         for key, (dest, record) in self.recent.items():
             text = record["title"][:40]
-            if record.get("complete"):
+            if record.get("mapped"):
+                text = ("Map  ·  "+record["guide"]["file"])[:40]
+            if record.get("complete") and record.get("mapped"):
+                state = "Map"
+            elif record.get("complete"):
                 state = "Models" if record["rebuild"] else f"{record['counts']['tray']} scans"
             else:
                 state = "Collect" if record["status"] == "COMPLETED|0:0" else "Check job"
@@ -338,7 +344,7 @@ class Window:
         selected = self._selected()
         self.preview_image.pack_forget()
         self.card["summary"].configure(wraplength=316)
-        for b in (self.files, self.primary, self.revise, self.models):
+        for b in (self.files, self.primary, self.revise, self.models, self.vessel):
             b.configure(state="disabled")
         if not selected:
             self.card["title"].configure(text="No trays yet")
@@ -370,8 +376,15 @@ class Window:
             elif info.get("models"):
                 note += "\nOBJ and GLB on Spartan"
             self.primary.configure(text="Copy model path" if info["rebuild"] else "Open review", state="normal")
-            self.revise.configure(state="normal" if not self.busy else "disabled")
-            if n["groups"]:
+            self.vessel.configure(state="disabled" if self.busy else "normal")
+            if info.get("mapped"):
+                trial = info["mapping"]
+                self.primary.configure(text="Open vessel map")
+                note = (f"{trial['reference'][:29]}   ·   {100*trial['scale']:g}%\n"
+                        f"{trial['count']} of {trial['eligible']} on guide   ·   {trial['ambiguous']} ambiguous")
+            else:
+                self.revise.configure(state="normal" if not self.busy else "disabled")
+            if n["groups"] or info.get("mapped"):
                 self.models.configure(text="3D files" if info.get("models") else "Make models",
                                       state="normal" if not self.busy else "disabled")
         else:
@@ -439,7 +452,139 @@ class Window:
         label(dialog, "OBJ with MTL in millimetres   ·   GLB in metres", ink=MUTED).pack(anchor="w", pady=8)
         label(dialog, info["models"], wraplength=490).pack(fill="x", pady=10)
         button(dialog, "Copy model path", lambda: self.copy(info["models"]), main=True).pack(fill="x")
+        if info.get("mapped"):
+            label(dialog, "Study.glb keeps the proposed guide and the measured sherds separate. "
+                  "Surviving.obj only contains mapped scans and is absent if none could be placed.",
+                  10, MUTED, wraplength=490).pack(fill="x", pady=(10, 0))
+            return
         button(dialog, "Make another copy", lambda: self.rebuild(dialog, dest, info), small=True).pack(pady=(10, 0))
+
+    def map_selected(self):
+        """Choose a new hypothesis for the saved, unmodified assembly."""
+        if self.busy or not self._selected():
+            return
+        from sherd_fit.vessel_options import sizes_to_scales
+        dest, info = self._selected()
+        path = dest/"placements.json"
+        if not path.is_file():
+            messagebox.showerror("Missing assembly", "Collect this tray again to recover its placements.json.")
+            return
+        pop = tk.Toplevel(self.root)
+        pop.title("Map to vessel")
+        pop.configure(bg=WHITE, padx=23, pady=19)
+        pop.transient(self.root)
+        pop.grab_set()
+        pop.bind("<Escape>", lambda _: pop.destroy())
+        label(pop, "Map to a vessel guide", 17, bold=True, face="Georgia").pack(anchor="w")
+        label(pop, info["title"][:56]+"   ·   Scans in "+info["units"], 10, GREEN, True).pack(anchor="w", pady=(4, 8))
+        label(pop, "Keep the joins and sherd sizes fixed. Try different model sizes, leaving gaps for "
+              "missing material. A handle, rim or slope can differ from the drawing.",
+              10, MUTED, wraplength=500).pack(fill="x")
+        remote = tk.BooleanVar(value=False)
+        field = tk.StringVar()
+        units = tk.StringVar()
+        tolerance = tk.StringVar(value="4")
+        levels = tk.StringVar(value="80,90,100,110,120")
+        presets = {"Original": "100", "80–120%": "80,90,100,110,120",
+                   "60–160%": ",".join(str(n) for n in range(60, 161, 5))}
+        paths = {False: "", True: ""}
+        origin = frame(pop)
+        origin.pack(fill="x", pady=(17, 5))
+        label(origin, "Vessel model", 10, bold=True).pack(side="left")
+        hint = label(pop, "", 9, MUTED)
+        line = frame(pop)
+        line.pack(fill="x")
+        box = entry(line, field)
+
+        def browse():
+            name = filedialog.askopenfilename(parent=pop, title="Choose the vessel guide",
+                                              filetypes=[("Vessel meshes", "*.obj *.ply *.stl")])
+            if name:
+                field.set(name)
+                box.field.xview_moveto(1.)
+
+        pick = button(line, "Browse…", browse, small=True)
+        box.pack(fill="x", expand=True, side="left")
+        hint.pack(fill="x", pady=(4, 11))
+
+        def switch():
+            on_cluster = remote.get()
+            paths[not on_cluster] = field.get()
+            field.set(paths[on_cluster])
+            if on_cluster:
+                pick.pack_forget()
+                hint.configure(text="Enter the full path to one OBJ, PLY or STL on Spartan.")
+            else:
+                pick.pack(side="right", padx=(8, 0))
+                hint.configure(text="Only this model and the saved assembly will be copied to Spartan.")
+            box.field.focus_set()
+
+        tk.Checkbutton(origin, text="Already on Spartan", variable=remote, bg=WHITE, fg=GREEN,
+                       activebackground=WHITE, font=(FONT, 9, "bold"), command=switch).pack(side="right")
+        switch()
+        options = frame(pop)
+        options.pack(fill="x")
+        unit_box = choice(options, "Model units", units, UNITS)
+        unit_box.set("Choose units")
+        col = frame(options)
+        col.pack(side="left", fill="x", expand=True)
+        label(col, "Wall tolerance in mm", 10, bold=True).pack(anchor="w", pady=(0, 5))
+        entry(col, tolerance).pack(fill="x")
+        bar = frame(pop)
+        bar.pack(fill="x", pady=(16, 6))
+        label(bar, "Model sizes in %", 10, bold=True).pack(side="left")
+        for name, value in reversed(list(presets.items())):
+            button(bar, name, lambda v=value: levels.set(v), small=True).pack(side="right", padx=(6, 0))
+        entry(pop, levels).pack(fill="x")
+        label(pop, "Enter up to 21 sizes between 25% and 400%. The original size is always included.",
+              9, MUTED, wraplength=485).pack(fill="x", pady=(5, 13))
+        actions = frame(pop)
+        actions.pack(fill="x")
+
+        def start():
+            ref = field.get().strip().strip('"')
+            local = not remote.get()
+            try:
+                if not ref:
+                    raise ValueError("Choose the reference model.")
+                if units.get() not in UNITS:
+                    raise ValueError("Select model units. They can differ from the scans.")
+                size_list = levels.get().strip()
+                count = len(sizes_to_scales(size_list))
+                try:
+                    limit = float(tolerance.get())
+                except ValueError:
+                    limit = 0.
+                if not .25 <= limit <= 15.:
+                    raise ValueError("Use a wall tolerance from 0.25 to 15 mm.")
+                model = Path(ref)
+                if local and (not model.is_file() or model.is_symlink()):
+                    raise ValueError("Choose a regular vessel file on this computer.")
+                if not local and not ref.startswith("/"):
+                    raise ValueError("Enter a full Spartan path, starting with /.")
+                if model.suffix.lower() not in client.SCAN_FORMATS:
+                    raise ValueError("Choose one OBJ, PLY or STL model.")
+                confirmed = client.selection([model]) if local else None
+                if local:
+                    mb = confirmed[model.name][0]/1e6
+                    if not messagebox.askokcancel("Copy reference to Spartan",
+                            f"Copy {model.name} ({mb:.1f} MB) and this tray’s placements.json to Spartan "
+                            f"for one study with {count} model {'size' if count == 1 else 'sizes'}?", parent=pop):
+                        return
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Check the vessel guide", str(exc), parent=pop)
+                return
+            options = dict(source=info["source"], title=info["title"], units=info["units"],
+                           placements=path, quality=info.get("quality", "standard"), reference=ref,
+                           reference_local=local, confirmed_reference=confirmed, reference_units=UNITS[units.get()],
+                           sizes=size_list, tolerance=limit)
+            pop.destroy()
+            self._start(options=options)
+
+        button(actions, "Cancel", pop.destroy).pack(side="left")
+        button(actions, "Compare on Spartan", start, main=True).pack(side="right")
+        pop.update_idletasks()
+        pop.minsize(pop.winfo_reqwidth(), pop.winfo_reqheight())
 
     def rebuild(self, dialog, dest, info):
         dialog.destroy()
@@ -542,7 +687,10 @@ class Window:
                  "neighbours. An assembly may be incomplete or separate from another part of the same pot."),
                 ("4    Keep your work", "Choose Save review before closing the report. To apply your "
                  "decisions, select its tray here, choose Revise and open the saved JSON. Keep the "
-                 "same source scans, filenames and units. The earlier result stays available.")]:
+                 "same source scans, filenames and units. The earlier result stays available."),
+                ("5    Compare a vessel guide", "Select a finished tray and choose Map to vessel. "
+                 "Supply the guide separately with its own units. Compare sizes, alternative positions and "
+                 "wall cuts. The map cannot establish a shared origin or confirm a join.")]:
             label(pop, title, 11, GREEN, bold=True).pack(anchor="w", pady=(14, 3))
             label(pop, note, 10, MUTED, wraplength=485).pack(anchor="w")
         button(pop, "Close", pop.destroy, main=True).pack(fill="x", pady=(19, 0))

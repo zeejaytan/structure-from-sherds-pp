@@ -16,26 +16,12 @@ from .geometry import Mesh, move
 from .intake import digest, paths_in
 from .vessel import prepare_skin, read_vessel, sections
 from .vessel_layout import footprint, outcome, paired_witnesses, place, qualified
+from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
 from .workbench import _check_placements
 
 
-DEFAULT_SIZES = (80, 90, 100, 110, 120)
 STATES = {"loose", "insufficient edge", "placed", "possible repeat", "set aside"}
-
-
-def sizes_to_scales(sizes):
-    """Accept percentages and retain the authored size as a comparison."""
-    if isinstance(sizes, str):
-        sizes = sizes.split(",")
-    try:
-        numbers = [float(value) for value in sizes]
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError("enter model sizes as percentages, for example 80,90,100,110,120") from error
-    if (not numbers or not all(25 <= v <= 400 for v in numbers)
-            or len(set(numbers) | {100}) > 21):
-        raise ValueError("choose up to 21 sizes including 100%, from 25 to 400 percent")
-    return [v/100 for v in sorted(set(numbers) | {100.})]
 
 
 def load_placement(source, placements):
@@ -317,7 +303,8 @@ to connect sherds. Original scans are required to repeat the comparison.
 
 
 def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEFAULT_SIZES,
-               tolerance=4., workers=1, quality="standard", glb=True, progress=print):
+               tolerance=4., workers=1, quality="standard", glb=True, progress=print,
+               reference_name=None):
     """Apply a guide after assembly. Input order, review and geometry stay intact."""
     from .record import dump
     from .vessel_gallery import build_gallery, write_page
@@ -334,6 +321,11 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
     saved = digest(placements)
     data = load_placement(source, placements)
     vessel = read_vessel(reference, reference_units)
+    if reference_name is not None:
+        if (not isinstance(reference_name, str) or not reference_name.strip()
+                or any(c in reference_name for c in "/\\\n\r\x00")):
+            raise ValueError("invalid display name for reference")
+        vessel.info["file"] = reference_name
     if any(p["sha256"] == vessel.info["sha256"] for p in data["pieces"]):
         raise ValueError("the reference duplicates a scan in the tray")
     with _staging(out, progress) as folder:

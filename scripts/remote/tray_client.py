@@ -17,6 +17,8 @@ import time
 import uuid
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 ARTIFACTS = REPO/"artifacts"/"sherd-fit"
 PROJECT = "/data/gpfs/projects/punim2657"
 AREA = PROJECT + "/SfSpp"
@@ -27,6 +29,8 @@ HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SCAN_FORMATS = {".obj", ".ply", ".stl"}
 TICKET = re.compile(r"(?:[A-Za-z0-9_-]+/)?\.scratch/[A-Za-z0-9_-]+/issues/[A-Za-z0-9_-]+\.md")
 RUN = re.compile(r"\d{8}-\d{4}_[a-f0-9]{7}_fit-[a-f0-9]{10}")
+MAP_FILES = ("spartan.json", "START-HERE.txt", "review.html", "placements.json",
+             "map.csv", "sizes.csv", "vessel.json")
 FILES = ("spartan.json", "START-HERE.txt", "review.html", "placements.json",
          "inventory.csv", "joins.csv", "review.json")
 
@@ -117,6 +121,14 @@ def history():
                     and isinstance(record["status"], str) and isinstance(record["rebuild"], bool)
                     and record["units"] in ("mm", "cm", "m", "in")):
                 continue
+            if record.get("mapped"):
+                if record["rebuild"] or not isinstance(record["guide"]["file"], str):
+                    continue
+                if record.get("complete"):
+                    m = record["mapping"]
+                    if (not isinstance(m["reference"], str) or not isinstance(m["scale"], (int, float))
+                            or not all(isinstance(m[k], int) for k in ("count", "eligible", "ambiguous"))):
+                        continue
             time.strptime(path.parent.name[:13], "%Y%m%d-%H%M")
             if record.get("complete") and (not isinstance(record["tray"], str)
                     or not all(isinstance(record["counts"][k], int)
@@ -174,8 +186,38 @@ def _receipt(command, rev, tag, progress):
     raise RuntimeError(f"No confirmed job for {tag}. Check the run index before retrying.\n{issue}")
 
 
+def reference_request(reference, local, units, sizes, tolerance, inbox, confirmed=None):
+    """Only the fixed upload name is used on the wire. A remote path stays in JSON."""
+    from sherd_fit.vessel_options import sizes_to_scales
+    if units not in ("mm", "cm", "m", "in"):
+        raise ValueError("Choose the length unit of the reference mesh separately.")
+    if not .25 <= tolerance <= 15.:
+        raise ValueError("Use a wall tolerance from 0.25 to 15 mm.")
+    scales = sizes_to_scales(sizes)
+    path = Path(reference) if local else PurePosixPath(reference)
+    if (not path.name or path.suffix.lower() not in SCAN_FORMATS
+            or any(c in str(reference) for c in "\n\r\0") or "\\" in path.name):
+        raise ValueError("Choose one OBJ, PLY or STL vessel model.")
+    fingerprint = None
+    if local:
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("Choose a regular model file on this computer.")
+        if confirmed is not None and confirmed != selection([path]):
+            raise ValueError("The selected guide has changed. Choose it again.")
+        fingerprint = _digest(path)
+        location = inbox+"/guide"+path.suffix.lower()
+    else:
+        if not path.is_absolute():
+            raise ValueError("Enter the full Spartan path to the guide, starting with /.")
+        location = str(path)
+    return dict(file=path.name, path=location, sha256=fingerprint, units=units,
+                sizes=[round(v*100, 8) for v in scales], tolerance_mm=tolerance)
+
+
 def submit(source, *, units="mm", title="", quality="standard", local=False, confirmed=None,
-           review=None, placements=None, preview=False, ticket="", progress=print):
+           review=None, placements=None, preview=False, ticket="", progress=print,
+           reference=None, reference_units=None, reference_local=False, confirmed_reference=None,
+           sizes="80,90,100,110,120", tolerance=4.):
     """No raw paths, review text or scan names enter an SSH command."""
     _poll_command("0")
     token = uuid.uuid4().hex
@@ -186,19 +228,34 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
     owner = ticket or "maintenance/sherd-fit-"+token[:10]
     if units not in ("mm", "cm", "m", "in") or quality not in ("quick", "standard", "fine"):
         raise ValueError("Check the scan units and report quality.")
+    if reference is not None and not str(reference).strip():
+        raise ValueError("Choose one vessel guide.")
+    if reference and not placements:
+        raise ValueError("A vessel study needs the original placements.json.")
+    if not reference and (reference_units or reference_local or confirmed_reference
+                          or sizes != "80,90,100,110,120" or tolerance != 4.):
+        raise ValueError("Select a reference file for a vessel study.")
     if placements and (review or preview):
-        raise ValueError("Use either a review for a new fit or placements to recover models.")
+        raise ValueError("Use a saved assembly separately from a new fit or a preview.")
     if review:
         _document(review, "review-1")
     if placements:
         saved = _document(placements, "tray-1")
-        if saved.get("input_units") != units or not saved.get("groups"):
-            raise ValueError("Use the saved scan units and placements containing an assembly.")
+        if saved.get("input_units") != units or not saved.get("pieces") or (
+                not reference and not saved.get("groups")):
+            raise ValueError("Check the saved scan units and assembly. A rebuild needs at least one group.")
     scans = scan_list(source) if local else []
     expected = selection(scans)
     if confirmed is not None and confirmed != expected:
         raise ValueError("The selected scans changed. Check the folder and try again.")
     inbox = AREA+"/inputs/sherd-fit/"+token
+    guide = None
+    if reference:
+        guide = reference_request(reference, reference_local, reference_units, sizes, tolerance,
+                                  inbox, confirmed_reference)
+        if local and reference_local and Path(reference).resolve() in {p.resolve() for p in scans}:
+            raise ValueError("Keep the guide separate from the original scan folder.")
+        title = title.strip() or saved["title"]
     if local:
         title = title.strip() or Path(source).name
         source = inbox+"/scans"
@@ -206,7 +263,8 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         raise ValueError("Enter an absolute Spartan folder, starting with /.")
     title = title.strip() or PurePosixPath(source).name or "Tray"
     cfg = dict(source=str(source), title=title, units=units, quality=quality,
-               preview=bool(preview), review=bool(review), rebuild=bool(placements),
+               preview=bool(preview), review=bool(review), rebuild=bool(placements and not guide),
+               guide=guide, placements_sha256=_digest(Path(placements)) if placements else None,
                input_sizes={name: size for name, (size, _) in expected.items()})
     rev = call(["git", "-C", str(REPO), "rev-parse", "HEAD"])
     if not re.fullmatch("[a-f0-9]{40}", rev):
@@ -219,6 +277,11 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         _upload(Path(review), inbox+"/review.json")
     if placements:
         _upload(Path(placements), inbox+"/placements.json")
+    if guide and reference_local:
+        progress("Transferring the selected reference mesh")
+        _upload(Path(reference), guide["path"])
+        if _digest(Path(reference)) != guide["sha256"]:
+            raise ValueError("The guide changed during transfer. No study was submitted.")
     k = 0
     for chunk in _chunks(scans):
         progress(f"Transferring files {k+1} to {k+len(chunk)} of {len(scans)}")
@@ -227,7 +290,7 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         k += len(chunk)
     if scans and expected != selection(scan_list(scans[0].parent)):
         raise ValueError("The scan folder changed during transfer. No fit was submitted.")
-    progress("Submitting the assembly to Spartan")
+    progress("Submitting the vessel study to Spartan" if guide else "Submitting the assembly to Spartan")
     # Use the exact script from the pushed laptop revision, never a mutable
     # branch tip after queuing. No edits are made in the Spartan checkout.
     command = f"""set -eu
@@ -243,7 +306,8 @@ bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ti
     dest = ARTIFACTS/name
     dest.mkdir(parents=True, exist_ok=False)
     record = dict(job=job, run=name, ticket=owner, title=title, status="submitted",
-                  source=source, units=units, rebuild=bool(placements), preview=preview,
+                  source=source, units=units, rebuild=cfg["rebuild"], preview=preview,
+                  mapped=bool(guide), guide=guide, placements_sha256=cfg["placements_sha256"],
                   quality=quality, revision=rev, input_sizes=cfg["input_sizes"])
     _write(dest/"job.json", record)
     progress(f"Job {job} submitted. You can resume it from Recent trays.")
@@ -270,6 +334,31 @@ def _digest(path):
     return checksum.hexdigest()
 
 
+def _verify_map(folder, record, summary, recipe):
+    study = _document(folder/"vessel.json", "vessel-1")
+    selection = study["trials"][study["preferred"]]
+    reference = study["reference"]
+    guide = record["guide"]
+    listed = {p["id"]: p for p in recipe["pieces"]}
+    active = {k for k, p in listed.items() if p["status"] not in ("possible repeat", "set aside")}
+    metadata = summary["mapping"]
+    expected = {k for row in study["sections"] if row["choice"] is not None for k in row["members"]}
+    poses = {k for k, s in study["scans"].items() if s.get("pose") is not None}
+    if (study["placements_sha256"] != _digest(folder/"placements.json")
+            or study["placements_sha256"] != record["placements_sha256"]
+            or study["tray"] != recipe["tray"] or set(study["scans"]) != set(listed)
+            or any(study["scans"][k]["sha256"] != p["sha256"] for k, p in listed.items())
+            or study["eligible"] != len(active) or expected != poses or not poses <= active
+            or selection["count"] != len(poses) or study["tolerance_mm"] != guide["tolerance_mm"]
+            or [round(t["scale"]*100, 8) for t in study["trials"]] != guide["sizes"]
+            or reference["units"] != guide["units"] or reference["file"] != guide["file"]
+            or (guide["sha256"] and reference["sha256"] != guide["sha256"])
+            or metadata["reference"] != reference["file"] or metadata["sha256"] != reference["sha256"]
+            or metadata["count"] != selection["count"] or metadata["eligible"] != study["eligible"]
+            or metadata["scale"] != selection["scale"] or metadata["ambiguous"] != selection["ambiguous_count"]):
+        raise RuntimeError("The vessel map does not agree with the saved assembly or guide.")
+
+
 def _verify(folder, files, record, summary):
     hashes = summary.get("sha256", {})
     if record.get("revision") or hashes:
@@ -294,12 +383,18 @@ def _verify(folder, files, record, summary):
             or (record.get("input_sizes") and
                 {p["file"] for p in pieces.values()} != set(record["input_sizes"]))):
         raise RuntimeError("The returned records do not agree. Resume to fetch them again.")
+    if bool(summary.get("mapped")) != bool(record.get("mapped")):
+        raise RuntimeError("The returned product does not match this request.")
+    if record.get("mapped"):
+        _verify_map(folder, record, summary, recipe)
     if not record["rebuild"] and (folder/"review.html").stat().st_size < 1024:
         raise RuntimeError("The report was incomplete. Resume to fetch it again.")
 
 
 def _receive(dest, run, record):
     files = ("spartan.json", "placements.json") if record["rebuild"] else FILES
+    if record.get("mapped"):
+        files = MAP_FILES
     if not record["rebuild"] and record.get("revision"):
         files += ("preview.png",)
     incoming = dest/".incoming"
@@ -311,7 +406,7 @@ def _receive(dest, run, record):
             _get(run, incoming, ("preview.png",))
             files += ("preview.png",)
         _verify(incoming, files, record, summary)
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise RuntimeError("Unreadable result record. Resume to fetch it again.") from exc
     for f in files:
         (incoming/f).replace(dest/f)
@@ -366,7 +461,12 @@ def main(argv=None):
     parser.add_argument("--title", default="")
     parser.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard")
     parser.add_argument("--review", type=Path, help="saved review on this computer")
-    parser.add_argument("--placements", type=Path, help="rebuild from placements.json")
+    parser.add_argument("--placements", type=Path, help="original placements.json for a rebuild or map")
+    parser.add_argument("--reference", help="vessel mesh on Spartan or on this computer with --reference-local")
+    parser.add_argument("--reference-local", action="store_true", help="copy this one guide to Spartan")
+    parser.add_argument("--reference-units", choices=("mm", "cm", "m", "in"))
+    parser.add_argument("--sizes", default="80,90,100,110,120", help="reference sizes in percent")
+    parser.add_argument("--tolerance-mm", type=float, dest="tolerance", default=4.)
     parser.add_argument("--ticket", default="", help="active code ticket, if applicable")
     parser.add_argument("--preview", action="store_true", help="keep records only, discard temporary models")
     parser.add_argument("--resume", type=Path, help="resume watching or retrieving an existing job folder")
