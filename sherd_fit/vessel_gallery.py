@@ -226,7 +226,8 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
     cameras = _cameras(vessel, quality, dims)
     basic = ["angle", "plan", "side", "end", "base"]
     jobs = []
-    preferred = record["preferred"]
+    detailed = [record] + ([record["alternative"]] if record["alternative"] else [])
+    full = {r["preferred"] for r in detailed}
     for i, trial in enumerate(trials):
         positions, checks = {}, {}
         for row in record["sections"]:
@@ -235,18 +236,20 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
                 pose = trial["offers"][key][trial["selected"][key]]
                 positions.update(_poses(row, pose, cfg))
                 checks.update(_checks(row, pose))
-        angles = list(cameras) if i == preferred else basic
+        angles = list(cameras) if i in full else basic
         jobs.append((f"size{i}", trial["scale"], positions, angles, False, checks))
     proposals = {}
-    for row in record["sections"]:
-        key = row["id"]
-        first = row["choice"] if row["choice"] is not None else 0
-        order = sorted(range(len(row["offers"])), key=lambda i: (i != first, i))
-        proposals[key] = order[:3]
-        for j in proposals[key]:
-            poses = _poses(row, row["offers"][j], cfg)
-            jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True,
-                         _checks(row, row["offers"][j])))
+    for entry in detailed:
+        preferred = entry["preferred"]
+        for row in entry["sections"]:
+            key = f'{preferred}:{row["id"]}'
+            first = row["choice"] if row["choice"] is not None else 0
+            order = sorted(range(len(row["offers"])), key=lambda i: (i != first, i))
+            proposals[key] = order[:3]
+            for j in proposals[key]:
+                poses = _poses(row, row["offers"][j], cfg)
+                jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True,
+                             _checks(row, row["offers"][j])))
 
     progress(f"Drawing {len(trials)} layouts, alternatives and cuts through the original triangles")
     surfaces = {p.key: p.test for group in groups for p in group.parts}

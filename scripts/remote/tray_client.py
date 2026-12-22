@@ -344,6 +344,21 @@ def _verify_map(folder, record, summary, recipe):
     metadata = summary["mapping"]
     expected = {k for row in study["sections"] if row["choice"] is not None for k in row["members"]}
     poses = {k for k, s in study["scans"].items() if s.get("pose") is not None}
+    alternate = study.get("alternative")
+    if bool(alternate) != bool(summary.get("turn_models")):
+        raise RuntimeError("Missing or unexpected second layout in the vessel study.")
+    if alternate:
+        turn = study["trials"][alternate["preferred"]]
+        included = {k for row in alternate["sections"] if row["choice"] is not None for k in row["members"]}
+        actual = {k for k, s in alternate["scans"].items() if s.get("pose") is not None}
+        if (alternate["preferred"] != study["turn_check"]["preferred"] or included != actual
+                or not included <= active or set(alternate["scans"]) != set(listed)
+                or any(alternate["scans"][k]["sha256"] != p["sha256"] for k, p in listed.items())
+                or len(actual) != turn["count"] or summary["turn_map"]["scale"] != turn["scale"]
+                or summary["turn_map"]["count"] != turn["count"]
+                or summary["turn_map"]["ambiguous"] != turn["ambiguous_count"]
+                or not (folder/"turns.csv").is_file()):
+            raise RuntimeError("The second layout differs from the saved map.")
     if (study["placements_sha256"] != _digest(folder/"placements.json")
             or study["placements_sha256"] != record["placements_sha256"]
             or study["tray"] != recipe["tray"] or set(study["scans"]) != set(listed)
@@ -405,6 +420,9 @@ def _receive(dest, run, record):
         if summary.get("thumbnail") and "preview.png" not in files:
             _get(run, incoming, ("preview.png",))
             files += ("preview.png",)
+        if record.get("mapped") and summary.get("turn_models"):
+            _get(run, incoming, ("turns.csv",))
+            files += ("turns.csv",)
         _verify(incoming, files, record, summary)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise RuntimeError("Unreadable result record. Resume to fetch it again.") from exc

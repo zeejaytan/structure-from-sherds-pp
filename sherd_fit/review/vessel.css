@@ -106,3 +106,8 @@ dialog .close{float:right;margin-left:12px}
 #sensitivity p{color:var(--quiet);margin-top:5px}
 #zoom{font-size:13px;padding:5px 10px;min-height:32px}
 @media(max-width:450px){.viewerHead>.seg{display:grid;grid-template-columns:repeat(4,auto);width:100%}.viewerHead>.seg button{padding:6px 4px}.toolrow .seg button{padding:6px 8px}}
+
+#directions{border-top:1px solid var(--line);padding:15px 20px;font-size:14px;background:#f1f6f3}
+#directions p{color:var(--quiet);margin-top:4px}
+#turns[aria-pressed=true]{background:#164e58;border-color:#164e58}
+@media(max-width:450px){.actions button{font-size:12px;padding:6px 9px}.actions{gap:5px}}

@@ -453,6 +453,8 @@ class Window:
         label(dialog, info["models"], wraplength=490).pack(fill="x", pady=10)
         button(dialog, "Copy model path", lambda: self.copy(info["models"]), main=True).pack(fill="x")
         if info.get("mapped"):
+            if info.get("turn_models"):
+                button(dialog, "Copy wall turns path", lambda: self.copy(info["turn_models"])).pack(fill="x", pady=7)
             label(dialog, "Study.glb keeps the proposed guide and the measured sherds separate. "
                   "Surviving.obj only contains mapped scans and is absent if none could be placed.",
                   10, MUTED, wraplength=490).pack(fill="x", pady=(10, 0))

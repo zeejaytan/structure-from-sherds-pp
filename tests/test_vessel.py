@@ -104,6 +104,20 @@ class LayoutTest(unittest.TestCase):
         empty = sensitivity(dict(selected={}, on_guess=0., observed_support=0.))
         self.assertIsNone(empty["marked_share"])
 
+    def test_direction_check_rejects_two_parallel_sides(self):
+        from types import SimpleNamespace
+        from sherd_fit.vessel import Samples
+        from sherd_fit.vessel_turns import _pairs
+        points = np.array([[0., 0, 0], [35., 0, 6.]])
+        normals = np.array([[0., 0, 1.], [0., 0, -1.]])
+        parts = [SimpleNamespace(test=Samples(points, normals), area=2.)]
+        group = SimpleNamespace(parts=parts, area=2.)
+        self.assertEqual(len(_pairs(group)[1]), 0)
+        normals[1] = [1., 0., 0.]
+        self.assertGreater(len(_pairs(group)[1]), 30000)
+        points[1] = [1., 0., 6.]
+        self.assertEqual(len(_pairs(group)[1]), 0)
+
     def test_packing_beats_greedy(self):
         from sherd_fit.vessel_layout import packing
         chosen, _ = packing(["A01", "A01", "A02", "S010"], [10, 6, 5, 4], {(0, 2), (0, 3)})
@@ -181,7 +195,7 @@ class MapProductTest(unittest.TestCase):
             self.assertNotIn("A tray </script>", page)
             self.assertNotIn("/*PAYLOAD*/", page)
             self.assertIn("data:image/", page)
-            self.assertIn('"S001-0"', page)
+            self.assertIn(':S001-0"', page)
             self.assertIn('"dots":"data:image/png;base64,', page)
             self.assertEqual(selected["sensitivity"]["without_marked"]["count"], 1)
             self.assertIn(b'"alphaMode":"BLEND"', (out/"models/Study.glb").read_bytes())

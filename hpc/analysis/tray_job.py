@@ -65,13 +65,15 @@ def run_job(run, params, workers):
                               delivery="preview" if preview else "models",
                               workers=workers, progress=update)
         for name in ("review.html", "preview.png", "placements.json", "inventory.csv",
-                     "joins.csv", "review.json", "vessel.json", "map.csv", "sizes.csv"):
+                     "joins.csv", "review.json", "vessel.json", "map.csv", "sizes.csv", "turns.csv"):
             file = product/name
             if file.is_file():
                 (keep/name).write_bytes(file.read_bytes())
         models = None if preview or not (guide or record["groups"]) else str(product/"models")
         if guide:
             text = study_instructions(study) + f"\nThe model files remain on Spartan in\n{models}\n"
+            if study["alternative"]:
+                text += f"Wall turns models are in\n{product/'turns'/'models'}\n"
             (keep/"START-HERE.txt").write_text(text, encoding="utf8")
         elif not config.get("rebuild"):
             (keep/"START-HERE.txt").write_text(instructions(record, models=models), encoding="utf8")
@@ -82,6 +84,12 @@ def run_job(run, params, workers):
                     commit=json.loads((run/"run.json").read_text())["commit"])
         if guide:
             trial = study["trials"][study["preferred"]]
+            alternate = study["alternative"]
+            if alternate:
+                option = study["trials"][alternate["preferred"]]
+                info["turn_models"] = str(product/"turns"/"models")
+                info["turn_map"] = dict(scale=option["scale"], count=option["count"],
+                                        ambiguous=option["ambiguous_count"])
             info.update(mapped=True, mapping=dict(reference=study["reference"]["file"],
                         sha256=study["reference"]["sha256"], count=trial["count"],
                         eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))

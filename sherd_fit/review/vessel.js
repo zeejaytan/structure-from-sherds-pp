@@ -27,13 +27,18 @@ const reasons={
 };
 const lookup=Object.fromEntries(R.sections.map(s=>[s.id,s]));
 const best=R.preferred;
+const turn=R.turn_check.preferred;
+const inspectable=()=>chosen===best||chosen===turn;
+const rows=()=>chosen===R.alternative?.preferred?R.alternative.sections:R.sections;
+const keyFor=id=>chosen+":"+id;
+const reading=x=>x===null?"—":pct(x);
 const native=R.trials.findIndex(t=>t.scale===1);
 const ref=R.reference;
 const marked=ref.has_flags;
 let zoomed=false,magnify=1;
 let chosen=best,part=null,choice=0,view="angle",layer="both",down=null;
 const trial=()=>R.trials[chosen];
-const frame=()=>G.frames[part ? part.id+"-"+choice : "size"+chosen];
+const frame=()=>G.frames[part ? keyFor(part.id)+"-"+choice : "size"+chosen];
 const screens=()=>["angle",...Object.keys(frame().views).filter(k=>/^r\d+$/.test(k)),...G.basic.slice(1)];
 const shortNames={angle:"Angle",plan:"Top",base:"Base",side:"Side",end:"End"};
 const partTitle=p=>p.id.startsWith("A") ? "Section "+p.id : "Sherd "+number(p.id);
@@ -55,10 +60,20 @@ put("material","Approximate clay volume in "+R.eligible+" active scans is "+cc(R
   ". "+R.unclosed+" fail the closed-solid check. The original guide has "+
   (ref.closed?cc(ref.volume_mm3)+" of clay.":"an open or inconsistent surface, so its volume is unavailable.")+
   " The model’s thickness changes with scale. Missing material and local differences can change the comparison.");
-put("score-note","The suggested size favours wall agreement and a simultaneous layout. "+
+put("score-note","Wall fit favours agreement in a simultaneous layout. "+
   (R.comparable.length?"Other sizes within 5% of its score are "+R.comparable.map(percent).join(", ")+". ":"")+
   (R.scale_edge?"The highest score is at the end of the tested range. ":"")+
   "A different form can explain a local departure. A size marked here is a working hypothesis.");
+const check=R.turn_check;
+$("turns").hidden=turn===null;
+put("turn-method","For each section we sample "+check.draws.toLocaleString("en-AU")+" pairs, weighted by wall area. We keep points at least "+
+  check.min_mm+" mm apart whose surface directions differ by more than "+check.angle_deg+
+  "°, even allowing either face of the wall. These account for "+pct(check.prevalence)+
+  " of the area-weighted draws. Unplaced sections still count towards that total.");
+put("extra-export",R.alternative?"Wall fit at "+sizeText(best)+" uses map.csv and models/. Wall turns at "+
+  sizeText(turn)+" uses turns.csv and turns/models/. Both are recorded in vessel.json.":"The detailed layout uses map.csv and models/.");
+put("chosen","Wall fit · "+sizeText(best));
+if(turn!==null)put("turns","Wall turns · "+sizeText(turn));
 const excluded=Object.entries(R.scans).filter(([,s])=>!s.section);
 put("exclude",excluded.length?"Outside this study  ·  "+excluded.map(([k,s])=>number(k)+" ("+s.status+")").join(", "):
   "The study includes every active file. No original positions were changed.");
@@ -82,16 +97,32 @@ function stats(){
   put("area",pct(t.footprint.fraction));
   put("unused",pct(1-t.footprint.fraction)+" left open");
   const notes=[];
-  if(chosen!==best) notes.push("Comparison size. Return to "+sizeText(best)+" to inspect individual positions.");
+  press("chosen",chosen===best);
+  press("turns",chosen===turn);
+  press("native",chosen===native&&chosen!==best&&chosen!==turn);
+  if(!inspectable()) notes.push("Comparison size. Open Wall fit"+(turn!==null?" or Wall turns":"")+" to inspect individual positions.");
   else if(!t.count) notes.push("No positions qualified. Inspect individual trials or compare a different guide.");
-  else if(R.comparable.length) notes.push("Similar support at "+R.comparable.map(percent).join(", ")+".");
-  if(chosen===best && R.scale_edge) notes.push("Best score at a range limit.");
+  else if(chosen===turn && turn!==best){
+    notes.push("This size best follows changes in direction.");
+    if(R.turn_check.comparable.length)notes.push("Similar readings at "+R.turn_check.comparable.map(percent).join(", ")+".");
+  }else if(R.comparable.length) notes.push("Similar wall support at "+R.comparable.map(percent).join(", ")+".");
+  if((chosen===best&&R.scale_edge)||(chosen===turn&&R.trials.length>1&&(turn===0||turn===R.trials.length-1)))notes.push("Highest score at a range limit.");
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   if(!notes.length) notes.push("A possible layout. Uncovered areas remain open.");
   put("alert",notes.join(" "));
-  const check=t.sensitivity;
+  const check=t.sensitivity,tw=t.turns;
+  $("directions").hidden=tw.fraction===null;
+  if(tw.fraction!==null){
+    put("turn-reading",pct(tw.fraction)+" of the sampled pairs that turn agree at both ends. "+
+      (marked?pct(tw.unmarked)+" agree with both ends outside marked reconstruction. ":"")+
+      pct(tw.close)+" agree at 2 mm.");
+    const contributors=Object.entries(tw.sections).sort((a,b)=>b[1].share-a[1].share)
+      .filter(([,r])=>r.share>=.005).map(([id])=>partTitle(lookup[id]));
+    put("turn-sections",(contributors.length?"Main contributions from "+contributors.join(", ")+". ":"")+
+      "These pairs make up "+pct(R.turn_check.prevalence)+" of the area-weighted sample before fitting. See Method.");
+  }
   $("sensitivity").hidden=!t.count;
   $("flag-check").hidden=!marked;
   if(marked&&t.count){
@@ -105,8 +136,8 @@ function stats(){
     const tr=node("tr");
     if(i===chosen)tr.classList.add("current");
     if(i===best)tr.classList.add("suggested");
-    const values=[sizeText(i)+(i===best?" · suggested":"")+(i===native?" · original":""),
-      dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
+    const values=[sizeText(i)+(i===best?" · wall fit":"")+(i===turn?" · turns":"")+(i===native?" · original":""),
+      dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),reading(v.turns.fraction),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
       marked?v.sensitivity.without_marked.count:"Unmarked",ref.closed?cc(v.volume_mm3):"Open mesh"];
     values.forEach((val,n)=>{
       const td=node("td",String(val));
@@ -124,15 +155,15 @@ function stats(){
   });
 }
 function chooseUnit(key){
-  if(chosen!==best) size(best);
-  const p=lookup[key];
+  if(!inspectable())size(best);
+  const p=rows().find(x=>x.id===key);
   if(!p) return;
   if(!p.offers.length){
     put("detailnote",partTitle(p)+". "+reasons.insufficient);
     return;
   }
   zoomed=true;
-  part=p; choice=G.proposals[p.id][0];layer="both";
+  part=p; choice=G.proposals[keyFor(p.id)][0];layer="both";
   if(!screens().includes(view))view="angle";
   refresh();
   if(window.innerWidth<981)$("map").scrollIntoView({block:"start"});
@@ -140,9 +171,9 @@ function chooseUnit(key){
 function list(){
   const t=trial();
   $("list").replaceChildren();
-  put("detailnote",chosen===best?"Choose a row to see that piece or section on its own.":"Rows open individual trials at the suggested size of "+sizeText(best)+".");
+  put("detailnote",inspectable()?"Choose a row to see that piece or section on its own.":"Rows open individual trials at the Wall fit size of "+sizeText(best)+".");
   for(const mapped of [true,false]){
-    const sections=R.sections.filter(p=>(p.id in t.selected)===mapped);
+    const sections=rows().filter(p=>(p.id in t.selected)===mapped);
     if(!sections.length)continue;
     $("list").append(node("div",mapped?"On the guide":"Inspect separately","list-heading"));
     sections.forEach(p=>{
@@ -169,7 +200,7 @@ function details(){
   put("part-title",partTitle(part)+" · "+names[part.status]);
   put("part-state",reasons[part.status]);
   $("choices").replaceChildren();
-  G.proposals[part.id].forEach((i,n)=>{
+  G.proposals[keyFor(part.id)].forEach((i,n)=>{
     const btn=node("button",String(n+1)+(part.choice===i?" · mapped":""));
     btn.setAttribute("aria-pressed",String(i===choice));
     btn.onclick=()=>{choice=i;refresh()};
@@ -278,7 +309,7 @@ function size(i){
   layer="both";
   refresh();
 }
-function turn(step){
+function rotate(step){
   const shots=screens();
   view=shots[(shots.indexOf(view)+step+shots.length)%shots.length];
   draw();
@@ -286,7 +317,7 @@ function turn(step){
 $("stage").style.maxWidth=(68*G.dims[0]/G.dims[1])+"vh";
 $("stage").onkeydown=e=>{
   if(["ArrowLeft","ArrowRight"].includes(e.key)){
-    e.preventDefault();turn(e.key==="ArrowLeft"?-1:1);
+    e.preventDefault();rotate(e.key==="ArrowLeft"?-1:1);
   }
 };
 $("stage").onpointerdown=e=>{
@@ -296,16 +327,17 @@ $("stage").onpointerdown=e=>{
 };
 $("stage").onpointermove=e=>{
   if(down!==null&&Math.abs(e.clientX-down)>38){
-    turn(e.clientX>down?1:-1);
+    rotate(e.clientX>down?1:-1);
     down=e.clientX;
   }
 };
 $("stage").onlostpointercapture=$("stage").onpointercancel=$("stage").onpointerup=()=>{down=null};
 $("labels").onchange=draw;
 $("zoom").onclick=()=>{zoomed=!zoomed;draw()};
-$("prev").onclick=()=>turn(-1);
-$("next").onclick=()=>turn(1);
+$("prev").onclick=()=>rotate(-1);
+$("next").onclick=()=>rotate(1);
 $("chosen").onclick=()=>size(best);
+$("turns").onclick=()=>{if(turn!==null)size(turn)};
 $("native").onclick=()=>size(native);
 $("back").onclick=()=>size(chosen);
 $("size-tab").onclick=()=>setPage(true);
@@ -315,4 +347,4 @@ document.querySelector(".close").onclick=e=>{e.preventDefault();$("method").clos
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});
 for(const x of ["both","only","guide","evidence"])$(x).onclick=()=>{layer=x;draw()};
 window.addEventListener("resize",scaleBar);
-size(best);
+size(location.hash==="#turns"&&turn!==null?turn:best);

@@ -15,7 +15,7 @@
 </header>
 <main>
  <div class="intro"><div><div class="eyebrow" id="source"></div><h1 id="heading"></h1></div>
- <div class="actions"><button id="native">Original size</button><button class="primary" id="chosen">Suggested size</button></div></div>
+ <div class="actions"><button id="native">Original size</button><button id="chosen">Wall fit</button><button id="turns">Wall turns</button></div></div>
  <section class="numbers" aria-label="Current comparison">
   <div><small>Reference size</small><strong id="scale"></strong><span id="dimensions"></span></div>
   <div><small>Sherds on guide</small><strong id="mapped"></strong><span id="uncertain"></span></div>
@@ -44,6 +44,7 @@
     <div id="sample-key" hidden><span><i class="match"></i>Agrees</span><span id="marked-key"><i class="drawn"></i>Agrees on reconstruction</span><span><i class="miss"></i>Outside check</span></div>
     <span class="soft" id="projection"></span>
   </div>
+  <div id="directions"><b>Changes in wall direction</b><p id="turn-reading"></p><p id="turn-sections"></p></div>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p></div>
   <div id="cross" hidden><h3>Through the wall</h3><p id="crossnote"></p><img id="cut" alt="Intersection of the sherds and guide with a vertical plane"></div>
  </div>
@@ -67,7 +68,7 @@
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
   <p class="comparison" id="material"></p>
-  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
  </section>
  <footer><span id="exclude"></span><span id="version"></span></footer>
@@ -81,12 +82,16 @@
  <p>Scan colours help distinguish neighbours. Blue-grey is the guide and amber shows parts marked as reconstructed by its author. The entire reference remains hypothetical, including unmarked parts. The overlay shows sherds through the guide so no distant wall is hidden. The cut reveals when material lies above or below it.</p>
  <p>Wall check shows visible points from the actual measurement. Green passes the distance and direction check. Gold passes on an area the author marked as reconstructed. Red falls outside the check. Grey is unsampled or hidden. The colours are not a diagnosis of the cause.</p>
  <p>The two extra checks hold every section still. One uses a 2 mm tolerance. The other removes credit for every match on a marked part of the guide. Both keep all the sampled wall in the denominator and reapply the same section rules. Unmarked areas can also be wrong.</p>
+ <h3>Why compare wall turns?</h3>
+ <p>Flat sherds can fit many places and different vessels. Wall fit favours total agreement, including these broad areas. Wall turns compares the same layouts using only pairs of points on one rigid section or loose sherd. The two buttons can favour different sizes. Both readings are exploratory.</p>
+ <p id="turn-method"></p>
+ <p>Each end must agree separately. Two sides of one plane cannot meet that test for such a pair. A model edge, a break, scan noise or a mistaken join can also produce a turn. A high percentage on very few pairs gives little evidence. The samples are reused and do not count independent features.</p>
  <h3>What counts towards coverage?</h3><p id="samples"></p>
  <p>Only one position per group is included. Regions with no sherd stay empty. Reference size is ranked by how much observed wall is supported, with a penalty for poorly matching members. A larger footprint alone does not improve the score. The score ranks the trials. It cannot provide a probability of a match.</p>
  <h3>How certain is a position?</h3>
  <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout screens for competing claims on the same clay. A positive solid overlap puts an existing group on hold. Incomplete scans can conceal other overlaps.</p>
  <p id="checks"></p>
- <h3>Files and dimensions</h3><p id="sources"></p>
+ <h3>Files and dimensions</h3><p id="sources"></p><p id="extra-export"></p>
 </dialog>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>

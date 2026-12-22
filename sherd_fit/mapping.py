@@ -18,6 +18,7 @@ from .vessel import prepare_skin, read_vessel, sections
 from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
+from .vessel_turns import direction_check
 from .workbench import _check_placements
 
 
@@ -175,13 +176,8 @@ def sensitivity(trial):
     return result
 
 
-def report_record(tray, vessel, trials, tolerance, seconds):
+def _layout(tray, trial):
     data = tray.record
-    # Prefer the native scale in an exact tie. Empty space incurs no penalty.
-    best = max(range(len(trials)), key=lambda i: (trials[i]["objective"], -abs(trials[i]["scale"]-1.)))
-    trial = trials[best]
-    others = [x for i, x in enumerate(trials) if i != best and trial["objective"] > 0
-              and x["objective"] >= .95*trial["objective"]]
     layout = []
     for g in tray.groups:
         alternatives = trial["offers"][g.key]
@@ -201,6 +197,27 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 if item["pose"] is not None:
                     transform = transform @ np.asarray(item["pose"])
                 p["pose"] = transform.tolist()
+    return layout, scans
+
+
+def report_record(tray, vessel, trials, tolerance, seconds):
+    data = tray.record
+    # Prefer the native scale in an exact tie. Empty space incurs no penalty.
+    best = max(range(len(trials)), key=lambda i: (trials[i]["objective"], -abs(trials[i]["scale"]-1.)))
+    trial = trials[best]
+    others = [x for i, x in enumerate(trials) if i != best and trial["objective"] > 0
+              and x["objective"] >= .95*trial["objective"]]
+    turns, checks = direction_check(tray.groups, vessel, trials, tolerance)
+    layout, scans = _layout(tray, trial)
+    alternative = None
+    if turns["preferred"] not in (best, None):
+        index = turns["preferred"]
+        second, poses = _layout(tray, trials[index])
+        alternative = dict(preferred=index, sections=second, scans=poses)
+    results = []
+    for t, check in zip(trials, checks):
+        result = {k: v for k, v in t.items() if k != "offers"}
+        results.append(dict(result, sensitivity=sensitivity(t), turns=check))
     return dict(schema="sherd-fit/vessel-1", version=__version__, title=data["title"], tray=data["tray"],
                 input_units=data["input_units"], mm_per_unit=data["mm_per_unit"], reference=vessel.info,
                 convention="Scan coordinates in mm. Column-vector poses in the scaled, centred reference frame. "
@@ -208,8 +225,7 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 scans=scans, sections=layout, internal=tray.diagnostics, preferred=best,
                 comparable=[t["scale"] for t in others],
                 scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
-                tolerance_mm=tolerance, trials=[dict({k: v for k, v in r.items() if k != "offers"},
-                                                    sensitivity=sensitivity(r)) for r in trials],
+                tolerance_mm=tolerance, trials=results, turn_check=turns, alternative=alternative,
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
                 seconds=round(seconds, 3))
@@ -300,10 +316,10 @@ def _export(source, folder, data, vessel, report, workers, glb, progress):
     progress("Verified the study against the source meshes")
 
 
-def _tables(folder, report):
+def _write_positions(path, report):
     import csv
     rows = {r["id"]: r for r in report["sections"]}
-    with (folder/"map.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["scan", "section", "status", "in_layout", "local_difference", "wall_support",
                          "within_2mm", "median_distance_mm", "p90_distance_mm", "on_flagged_surface"])
@@ -319,26 +335,54 @@ def _tables(folder, report):
                 values = [part["fraction"] < .5, part["fraction"], part["close"], part["distance_mm"],
                           part["p90_mm"], part["on_guess"]]
             writer.writerow([key, row["id"], row["status"], idx is not None]+(values or [""]*6))
+
+
+def _tables(folder, report):
+    import csv
+    _write_positions(folder/"map.csv", report)
+    if report["alternative"]:
+        _write_positions(folder/"turns.csv", report["alternative"])
     with (folder/"sizes.csv").open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["size_percent", "x_mm", "y_mm", "z_mm", "mapped", "ambiguous",
                          "supported_scan_fraction", "close_scan_fraction", "guide_footprint_fraction",
                          "guide_volume_cm3", "score", "optimisation", "share_of_support_on_flagged_faces",
-                         "mapped_without_flagged_support", "mapped_at_2mm"])
+                         "mapped_without_flagged_support", "mapped_at_2mm", "turn_pair_support",
+                         "turn_pair_support_unmarked", "turn_pair_support_2mm"])
         for t in report["trials"]:
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
                              t["observed_support"], t["close_support"], t["footprint"]["fraction"],
                              t["volume_mm3"]/1000. if report["reference"]["closed"] else "",
                              t["objective"], t["optimisation"], t["sensitivity"]["marked_share"],
-                             t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"]])
+                             t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"],
+                             t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"]])
+
+
+def export_studies(source, folder, data, vessel, report, workers, glb, progress):
+    """Keep two labelled exports when the two checks favour different sizes."""
+    _export(source, folder, data, vessel, report, workers, glb, progress)
+    other = report["alternative"]
+    if other:
+        (folder/"turns").mkdir()
+        merged = dict(other, trials=report["trials"])
+        _export(source, folder/"turns", data, vessel, merged, workers, glb, progress)
+        other["models"] = ["turns/"+f for f in merged["models"]]
+        for field in ("study_error_mm", "scan_error_mm", "guide_error_mm"):
+            if field in merged:
+                other[field] = merged[field]
 
 
 def instructions(report):
     t = report["trials"][report["preferred"]]
+    note = ""
+    if report["alternative"]:
+        turn = report["trials"][report["alternative"]["preferred"]]
+        note = (f"Wall turns favours {100*turn['scale']:g}% with {turn['count']} mapped sherds. "
+                "See turns.csv and turns/models/ for this second layout.\n")
     return f"""SHERD FIT    /    VESSEL STUDY
 
-Open review.html offline. Change size to compare the trials. On the suggested
-size, pick a section for competing positions, wall distances and a cut.
+Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
+{note}Pick a section to see alternative positions, wall checks and a cut.
 {t['count']} of {report['eligible']} active sherds are shown in one possible layout.
 {t['ambiguous_count']} of those have competing positions. A physical join
 cannot be confirmed by this comparison. No scan or original join was changed.
@@ -387,7 +431,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         trials = compare_vessel(tray, vessel, scales, tolerance, workers, progress)
         record = report_record(tray, vessel, trials, tolerance, time.monotonic()-started)
         record["placements_sha256"] = saved
-        _export(source, folder, data, vessel, record, workers, glb, progress)
+        export_studies(source, folder, data, vessel, record, workers, glb, progress)
         gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress, tray.groups)
         (folder/"placements.json").write_bytes(placements.read_bytes())
         if digest(reference) != vessel.info["sha256"] or digest(folder/"placements.json") != saved:

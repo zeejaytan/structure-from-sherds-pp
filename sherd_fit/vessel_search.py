@@ -16,6 +16,9 @@ from .geometry import dot, move, rigid, unit
 from .vessel import Samples, combine, sample_vessel
 
 
+MAX_ANGLE_DEG = 35.
+
+
 def _pairs(points, left, right):
     """Distance and three invariant angles, in coarse matching units."""
     x, y = points.points[left], points.points[right]
@@ -197,7 +200,7 @@ def _distance(index, scale, samples):
 def wall_readings(index, scale, samples, tolerance):
     """Share the same distance and angle check between numbers and pictures."""
     distances, cosines, flagged = _distance(index, scale, samples)
-    facing = cosines >= np.cos(np.deg2rad(35))
+    facing = cosines >= np.cos(np.deg2rad(MAX_ANGLE_DEG))
     support = (distances <= tolerance) & facing
     close = (distances <= 2.) & facing
     soft = np.maximum(0., cosines)**2 / (1.+(distances/tolerance)**2)

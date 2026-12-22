@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 from .geometry import Mesh, dot, move
 from .overlap import _coarse, witness
 from .vessel import combine, sample_vessel
-from .vessel_search import quality
+from .vessel_search import MAX_ANGLE_DEG, quality
 
 
 @dataclass
@@ -206,7 +206,7 @@ def footprint(vessel, scale, groups, offers, selected, tolerance):
     if skin:
         surface = combine(skin)
         d, k = cKDTree(surface.points).query(reference.points*scale)
-        mask = (d <= tolerance) & (dot(reference.normals, surface.normals[k]) >= np.cos(np.deg2rad(35)))
+        mask = (d <= tolerance) & (dot(reference.normals, surface.normals[k]) >= np.cos(np.deg2rad(MAX_ANGLE_DEG)))
     guessed = vessel.flagged[face]
     return dict(fraction=float(mask.mean()), close_to_guesses=float((mask & guessed).mean()),
                 samples=len(mask), covered=int(mask.sum()))
