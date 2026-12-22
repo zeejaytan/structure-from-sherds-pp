@@ -126,3 +126,8 @@ dialog .close{float:right;margin-left:12px}
 .replica span.tracked{background:#003e37;color:white;outline:1.5px solid white;font-size:13px}
 #repeat-rows td{min-width:0}
 @media(max-width:600px){nav{gap:2px}nav button{font-size:12px;padding:6px 7px}#repeat-page{padding:12px}}
+
+@media(min-width:1040px){
+  #replicas{grid-template-columns:1.45fr 1fr 1fr;align-items:center}
+  #replicas figure:first-child{grid-column:1;grid-row:1/3}
+}

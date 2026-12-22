@@ -43,6 +43,8 @@ const screens=()=>["angle",...Object.keys(frame().views).filter(k=>/^r\d+$/.test
 const shortNames={angle:"Angle",plan:"Top",base:"Base",side:"Side",end:"End"};
 const partTitle=p=>p.id.startsWith("A") ? "Section "+p.id : "Sherd "+number(p.id);
 const sizeText=i=>percent(R.trials[i].scale);
+const suspect=R.internal.suspected||[];
+const caution=x=>"A crossing between "+number(x.first)+" and "+number(x.second)+" suggests a deeper clash. An open or inconsistent scan prevents a solid measurement.";
 const warn=R.internal.found.map(x=>number(x.first)+" and "+number(x.second)+" overlap by a shared volume containing a "+(2*x.radius_mm).toFixed(2)+" mm ball.");
 document.title=ref.file+" · Sherd Fit";
 put("heading",ref.file);
@@ -55,7 +57,7 @@ put("samples","The footprint estimates the share of the reference surface near a
 put("sources","The scan unit is "+R.input_units+" and the model unit is "+ref.units+
   ". Distances are in millimetres. The model is scaled uniformly about its centre, including thickness. See vessel.json for positions, map.csv for scan readings and sizes.csv for all sizes.");
 put("checks","Within existing sections, "+R.internal.tested+" pairs were eligible for the solid test. "+
-  R.internal.skipped+" pairs lacked two suitable closed surfaces. "+warn.join(" "));
+  R.internal.skipped+" pairs lacked two suitable closed surfaces. "+warn.concat(suspect.map(caution)).join(" "));
 put("material","Approximate clay volume in "+R.eligible+" active scans is "+cc(R.scan_volume_mm3)+
   ". "+R.unclosed+" fail the closed-solid check. The original guide has "+
   (ref.closed?cc(ref.volume_mm3)+" of clay.":"an open or inconsistent surface, so its volume is unavailable.")+
@@ -115,6 +117,9 @@ function stats(){
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
+  if(suspect.length) notes.push("Check possible clashes on "+suspect.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
+  put("layout-check",t.overlap.surface_pairs+" pairs across separate sections or loose sherds were screened for crossings. "+
+    t.overlap.tested+" also had two suitable closed surfaces. This check cannot establish full clearance.");
   if(!notes.length) notes.push("A possible layout. Uncovered areas remain open.");
   put("alert",notes.join(" "));
   const check=t.sensitivity,tw=t.turns;
@@ -203,7 +208,8 @@ function details(){
   if(!part) return;
   const row=part.offers[choice];
   put("part-title",partTitle(part)+" · "+names[part.status]);
-  put("part-state",reasons[part.status]);
+  const warnings=suspect.filter(x=>x.units.includes(part.id)).map(caution);
+  put("part-state",reasons[part.status]+(warnings.length?" "+warnings.join(" "):""));
   $("choices").replaceChildren();
   G.proposals[keyFor(part.id)].forEach((i,n)=>{
     const btn=node("button",String(n+1)+(part.choice===i?" · mapped":""));
@@ -276,7 +282,7 @@ function repeatView(){
       node("td",here?row.returned+" / "+total:"—"));
     for(let j=0;j<total;j++){
       const v=row.rms_mm[j];
-      tr.append(node("td",v==null?"—":v.toFixed(1)+" mm",v!=null&&v>reading.radius_mm?"warn":""));
+      tr.append(node("td",v==null?"—":v.toFixed(Math.abs(v-reading.radius_mm)<.1?2:1)+" mm",v!=null&&v>reading.radius_mm?"warn":""));
     }
     $("repeat-rows").append(tr);
   }
@@ -439,4 +445,9 @@ document.querySelector(".close").onclick=e=>{e.preventDefault();$("method").clos
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});
 for(const x of ["both","only","guide","evidence"])$(x).onclick=()=>{layer=x;draw()};
 window.addEventListener("resize",scaleBar);
-size(location.hash==="#turns"&&turn!==null?turn:best);
+function openLinkedSize(){
+  const index=R.trials.findIndex(t=>"#size-"+percent(t.scale).slice(0,-1)===location.hash);
+  size(index>=0?index:location.hash==="#turns"&&turn!==null?turn:best);
+}
+window.addEventListener("hashchange",openLinkedSize);
+openLinkedSize();

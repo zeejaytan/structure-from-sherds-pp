@@ -14,10 +14,11 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from .geometry import Mesh, dot, move
+from .geometry import dot, move
 from .overlap import _coarse, witness
 from .vessel import combine, sample_vessel
 from .vessel_search import MAX_ANGLE_DEG, quality
+from .vessel_surface import PlacementChecks
 
 
 @dataclass
@@ -151,42 +152,34 @@ def candidates(groups, offers, held):
     return unit_ids, alternatives, benefit, conflict
 
 
-def place(groups, offers, held, solids):
+def place(groups, offers, held, meshes):
     """Select a layout. Exclude demonstrated cross-unit overlaps and refit."""
     ids, alternatives, benefit, conflict = candidates(groups, offers, held)
     screens = len(conflict)
     vetoes = []
-    blocked = set()
-    for attempt in range(7):
+    checks = PlacementChecks(groups, meshes, offers)
+    for attempt in range(12):
         included, status = packing(ids, benefit, conflict)
         chosen = {ids[i]: alternatives[i] for i in included}
         picked = {ids[i]: i for i in included}
-        check = []
-        for g in groups:
-            if g.key not in chosen:
-                continue
-            transform = np.asarray(offers[g.key][chosen[g.key]]["pose"])
-            for p in g.parts:
-                if p.stats["closed"]:
-                    mesh = solids[p.key]
-                    world = Mesh(move(transform, mesh.v), mesh.f)
-                else:
-                    world = None
-                check.append((p.key, g.key, world, p.stats["closed"]))
-        test = paired_witnesses(check, True)
+        test = checks.inspect(chosen)
         if not test["found"]:
             break
         for hit in test["found"]:
             a, b = sorted(picked[k] for k in hit["units"])
             vetoes.append(dict(choices=[alternatives[picked[k]] for k in hit["units"]], **hit))
             conflict.add((a, b))
-        if attempt >= 4:
-            # Fall back to the remaining conflict-free subset. Do not
-            # export a placement known to contain a witnessed collision.
-            for hit in test["found"]:
-                drop = min(hit["units"], key=lambda k: benefit[picked[k]])
-                blocked.add(drop)
-            conflict.update((i, i) for i, k in enumerate(ids) if k in blocked)
+    else:
+        # A bounded fallback on the last finite set. Keep each accepted
+        # choice fixed, rejecting any weaker conflicting member of the set.
+        kept = []
+        for i in sorted(included, key=lambda x: -benefit[x]):
+            if all(tuple(sorted((i, j))) not in conflict for j in kept):
+                kept.append(i)
+        included = kept
+        chosen = {ids[i]: alternatives[i] for i in included}
+        test = checks.inspect(chosen)
+        status = "filtered"
     if test["found"]:
         raise RuntimeError("could not resolve conflicting positions. No model was exported")
     total = sum(g.area for g in groups)

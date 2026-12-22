@@ -19,6 +19,7 @@ from .vessel_layout import compatible, footprint, outcome, paired_witnesses, pla
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
 from .vessel_recheck import recheck
+from .vessel_surface import internal_crossings
 from .vessel_turns import direction_check
 from .workbench import _check_placements
 
@@ -45,7 +46,7 @@ def load_placement(source, placements):
 class Tray:
     record: dict
     groups: list
-    solids: dict
+    meshes: dict
     diagnostics: dict
     held: set
     pieces: dict
@@ -63,23 +64,22 @@ def prepare_tray(source, data, workers, progress=print):
     else:
         parts = list(map(prepare_skin, tasks))
     groups = sections(data, parts)
-    # Read only closed scans for the stronger intersection check. Preserve
-    # every original pose, including any position awaiting physical review.
-    solids, placed, pieces = {}, [], {}
+    # Every surface participates in the crossing test. Only closed scans
+    # can establish a positive shared interior.
+    meshes, placed, pieces = {}, [], {}
     for g in groups:
         for p in g.parts:
             item = cfg[p.key]
-            mesh = None
-            if p.stats["closed"]:
-                m = Mesh.read(Path(source)/item["file"], data["mm_per_unit"])
-                mesh = Mesh(move(np.array(item["pose"]), m.v), m.f) if item["group"] else m
-                solids[p.key] = mesh
+            m = Mesh.read(Path(source)/item["file"], data["mm_per_unit"])
+            mesh = Mesh(move(np.array(item["pose"]), m.v), m.f) if item["group"] else m
+            meshes[p.key] = mesh
             placed.append((p.key, g.key, mesh, p.stats["closed"]))
             pieces[p.key] = dict(section=g.key, skin_mm2=float(p.area), **p.stats)
     progress("Checking for overlaps inside existing sections")
     diagnostics = paired_witnesses(placed, False)
-    held = {hit["units"][0] for hit in diagnostics["found"]}
-    return Tray(data, groups, solids, diagnostics, held, pieces)
+    diagnostics["crossings"], diagnostics["suspected"] = internal_crossings(groups, meshes)
+    held = {hit["units"][0] for hit in diagnostics["found"]+diagnostics["suspected"]}
+    return Tray(data, groups, meshes, diagnostics, held, pieces)
 
 
 def _init(index, groups, tolerance):
@@ -103,7 +103,7 @@ def _pool(index, groups, tolerance, workers):
 
 
 def _trial(tray, vessel, scale, offers, tolerance):
-    arrangement = place(tray.groups, offers, tray.held, tray.solids)
+    arrangement = place(tray.groups, offers, tray.held, tray.meshes)
     selection = arrangement["selected"]
     states = {g.key: outcome(g.key, offers, arrangement, tray.held) for g in tray.groups}
     area = sum(g.area for g in tray.groups)

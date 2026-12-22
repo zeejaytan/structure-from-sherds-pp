@@ -147,6 +147,32 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(record["consistent_count"], 0)
         self.assertEqual(record["groups"]["S001"], dict(seen=2, returned=1, rms_mm=[1., 15., None]))
 
+    def test_open_surface_crossing_vetoes_a_layout_and_tries_another_pose(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from sherd_fit.vessel_layout import place
+        from sherd_fit.vessel_surface import Surface, crossing
+        f = np.array([[0, 1, 2]])
+        left = Mesh(np.array([[0., 0, 0], [4., 0, 0], [0., 4., 0]]), f)
+        right = Mesh(np.array([[1., 1., -2.], [1., 1., 1.], [1., 4., -1.]]), f)
+        a, b = Surface("S001", left, False), Surface("S002", right, False)
+        self.assertIsNotNone(crossing(a, b))
+        self.assertIsNotNone(crossing(b, a))
+        self.assertIsNone(crossing(a, Surface("S002", Mesh(right.v+[0., 0., 2.], f), False)))
+        self.assertIsNone(crossing(a, a))
+        def group(key):
+            return SimpleNamespace(key=key, area=10., parts=[SimpleNamespace(key=key, stats={"closed": False})])
+        poses = [dict(pose=np.eye(4).tolist()), dict(pose=rigid(np.eye(3), [20., 0., 0.]).tolist())]
+        choices = (["S001", "S002", "S002"], [0, 0, 1], [10., 9., 7.], set())
+        with patch("sherd_fit.vessel_layout.candidates", return_value=choices):
+            result = place([group("S001"), group("S002")], dict(S001=poses[:1], S002=poses), set(),
+                           dict(S001=left, S002=right))
+        self.assertEqual(result["selected"], {"S001": 0, "S002": 1})
+        self.assertEqual(result["vetoes"][0]["status"], "crossing")
+        self.assertEqual(result["overlap"]["found"], [])
+        self.assertEqual(result["overlap"]["surface_pairs"], 1)
+        self.assertEqual(result["overlap"]["tested"], 0)
+
     def test_packing_beats_greedy(self):
         from sherd_fit.vessel_layout import packing
         chosen, _ = packing(["A01", "A01", "A02", "S010"], [10, 6, 5, 4], {(0, 2), (0, 3)})
