@@ -111,6 +111,7 @@ class Window:
         self.units = tk.StringVar(value=next(iter(UNITS)))
         self.quality = tk.StringVar(value=next(iter(QUALITY)))
         self.preview = tk.BooleanVar()
+        self.hide_maps = tk.BooleanVar(value=False)
         self.review = None
         self.active = None
         self.paths = {False: "", True: ""}
@@ -216,6 +217,8 @@ class Window:
         bar.pack(fill="x")
         label(bar, "Recent trays", 17, face="Georgia", bold=True).pack(side="left")
         button(bar, "Refresh", self._refresh, small=True).pack(side="right")
+        tk.Checkbutton(bar, text="Hide maps", variable=self.hide_maps, command=self._refresh,
+                       bg=WHITE, fg=GREEN, activebackground=WHITE, font=(FONT, 9)).pack(side="right", padx=8)
         panel = frame(card, pady=12)
         panel.pack(fill="both", expand=True)
         scroll = ttk.Scrollbar(panel, orient="vertical")
@@ -320,11 +323,16 @@ class Window:
     def _refresh(self, focus=None):
         current = self.table.selection()
         self.table.delete(*self.table.get_children())
-        self.recent = {dest.name: (dest, info) for dest, info in client.history()}
+        records = list(client.history())
+        if focus and any(dest == focus and info.get("mapped") for dest, info in records):
+            self.hide_maps.set(False)
+        self.recent = {dest.name: (dest, info) for dest, info in records
+                       if not self.hide_maps.get() or not info.get("mapped")}
         for key, (dest, record) in self.recent.items():
             text = record["title"][:40]
             if record.get("mapped"):
-                text = ("Map  ·  "+record["guide"]["file"])[:40]
+                stamp = datetime.strptime(key[:13], "%Y%m%d-%H%M").strftime("%d %b %H:%M")
+                text = (stamp+"   ·   "+record["guide"]["file"])[:46]
             if record.get("complete") and record.get("mapped"):
                 state = "Map" if record.get("surface_checks") else "Earlier"
             elif record.get("complete"):
@@ -340,9 +348,24 @@ class Window:
             self.table.see(key)
         self._details()
 
+    def _original(self, info):
+        """Link only to the assembly with the same saved placements and scan inventory."""
+        digest = info.get("placements_sha256")
+        if not digest:
+            return None
+        for dest, record in self.recent.values():
+            if (record.get("complete") and not record.get("mapped") and not record["rebuild"]
+                    and record.get("tray") == info.get("tray")
+                    and isinstance(record.get("sha256"), dict)
+                    and record["sha256"].get("placements.json") == digest
+                    and (dest/"review.html").is_file()):
+                return dest/"review.html"
+        return None
+
     def _details(self, event=None):
         selected = self._selected()
         self.preview_image.pack_forget()
+        self.revise.configure(text="Revise…", command=self.revise_selected)
         self.card["summary"].configure(wraplength=316)
         for b in (self.files, self.primary, self.revise, self.models, self.vessel):
             b.configure(state="disabled")
@@ -382,6 +405,14 @@ class Window:
                 self.primary.configure(text="Open vessel map" if info.get("surface_checks") else "Open earlier map")
                 note = (f"{trial['reference'][:29]}   ·   {100*trial['scale']:g}%\n"
                         f"{trial['count']} of {trial['eligible']} on guide   ·   {trial['ambiguous']} ambiguous")
+                turns = info.get("turn_map")
+                if (isinstance(turns, dict) and isinstance(turns.get("scale"), (int, float))
+                        and isinstance(turns.get("count"), int)):
+                    note = (f"Wall fit {100*trial['scale']:g}%   ·   {trial['count']}/{trial['eligible']} mapped\n"
+                            f"Wall turns {100*turns['scale']:g}%   ·   {turns['count']}/{trial['eligible']} mapped")
+                review = self._original(info)
+                if review:
+                    self.revise.configure(text="Joins", state="normal", command=lambda: _open(review))
                 if not info.get("surface_checks"):
                     note = "Earlier map without the surface crossing check. Use Map to vessel to compare again."
             else:
