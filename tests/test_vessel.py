@@ -111,3 +111,12 @@ class LayoutTest(unittest.TestCase):
         from sherd_fit.vessel_layout import qualified
         self.assertFalse(qualified(dict(support=.86, weakest=.03)))
         self.assertTrue(qualified(dict(support=.86, weakest=.52)))
+
+    def test_one_different_feature_does_not_break_a_group(self):
+        from sherd_fit.vessel_layout import compatible, qualified
+        row = dict(support=.78, weakest=.08, members={
+            "S001": {"fraction": .97}, "S002": {"fraction": .95}, "S003": {"fraction": .08}})
+        self.assertTrue(compatible(row))
+        self.assertFalse(qualified(row))
+        row["members"]["S002"]["fraction"] = .45
+        self.assertFalse(compatible(row))

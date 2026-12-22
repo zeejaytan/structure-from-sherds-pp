@@ -15,7 +15,7 @@ from . import __version__
 from .geometry import Mesh, move
 from .intake import digest, paths_in
 from .vessel import prepare_skin, read_vessel, sections
-from .vessel_layout import footprint, outcome, paired_witnesses, place
+from .vessel_layout import footprint, outcome, paired_witnesses, place, qualified
 from .vessel_search import ReferenceIndex, search
 from .workbench import _check_placements
 
@@ -120,12 +120,17 @@ def _trial(tray, vessel, scale, offers, tolerance):
     states = {g.key: outcome(g.key, offers, arrangement, tray.held) for g in tray.groups}
     area = sum(g.area for g in tray.groups)
     selected = [g for g in tray.groups if g.key in selection]
+    local = {}
+    for key, pick in selection.items():
+        row = offers[key][pick]
+        if not qualified(row):
+            local[key] = [k for k, p in row["members"].items() if p["fraction"] < .5]
     mask = footprint(vessel, scale, tray.groups, offers, selection, tolerance)
     def weighted(field):
         return sum(g.area*offers[g.key][selection[g.key]][field] for g in selected) / max(1., area)
     return dict(scale=scale, extent_mm=[x*scale for x in vessel.info["extent_mm"]],
                 volume_mm3=vessel.info["volume_mm3"]*scale**3, reference_area_mm2=vessel.info["area_mm2"]*scale**2,
-                footprint=mask, count=sum(len(g.parts) for g in selected), states=states,
+                footprint=mask, departures=local, count=sum(len(g.parts) for g in selected), states=states,
                 observed_support=weighted("support"), close_support=weighted("close"),
                 ambiguous_count=sum(len(g.parts) for g in selected if states[g.key] == "ambiguous"),
                 on_guess=weighted("guessed"), offers=offers, **arrangement)

@@ -116,6 +116,18 @@ def qualified(row):
     return row["support"] >= 2./3. and row["weakest"] >= .5
 
 
+def compatible(row):
+    """A constrained sketch may include a locally different feature.
+
+    A majority of members must each have at least half of their measured
+    wall supported. A feature with poorer support travels rigidly with the
+    group and is labelled separately, never counted as a close match.
+    """
+    pieces = list(row["members"].values())
+    return (row["support"] >= 2./3. and
+            2*sum(p["fraction"] >= .5 for p in pieces) > len(pieces))
+
+
 def candidates(groups, offers, held):
     unit_ids, occupancy, alternatives, benefit = [], [], [], []
     for g in groups:
@@ -123,14 +135,14 @@ def candidates(groups, offers, held):
             continue
         count = 0
         for i, r in enumerate(offers[g.key]):
-            if not qualified(r):
+            if not compatible(r):
                 continue
             unit_ids.append(g.key)
             alternatives.append(i)
             occupancy.append(Occupancy.at(g, r))
             benefit.append(g.area*quality(r))
             count += 1
-            if count == 6:
+            if count == 9:
                 break
     conflict = set()
     for i, j in combinations(range(len(unit_ids)), 2):
@@ -207,9 +219,9 @@ def outcome(key, offers, layout, held):
     if not poses:
         return "insufficient"
     if key not in layout["selected"]:
-        return "competing" if any(qualified(r) for r in poses) else "weak"
+        return "competing" if any(compatible(r) for r in poses) else "weak"
     selected = layout["selected"][key]
     value = quality(poses[selected])
-    if any(qualified(x) and quality(x) >= value-.06 for i, x in enumerate(poses) if i != selected):
+    if any(compatible(x) and quality(x) >= value-.06 for i, x in enumerate(poses) if i != selected):
         return "ambiguous"
     return "proposed"
