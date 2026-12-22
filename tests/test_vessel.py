@@ -91,6 +91,19 @@ class LayoutTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sizes_to_scales(value)
 
+    def test_fixed_position_checks_keep_the_measured_denominator(self):
+        from sherd_fit.mapping import sensitivity
+        trial = dict(selected={"S001": 0}, on_guess=.6, observed_support=.9,
+                     offers={"S001": [dict(support=.9, guessed=.6, close=.75,
+                                      members={"S001": dict(fraction=.9, on_guess=.6, close=.75)})]})
+        report = sensitivity(trial)
+        self.assertEqual(report["without_marked"]["count"], 0)
+        self.assertEqual(report["at_2mm"]["count"], 1)
+        self.assertAlmostEqual(report["marked_share"], 2/3)
+        self.assertEqual(trial["selected"], {"S001": 0})
+        empty = sensitivity(dict(selected={}, on_guess=0., observed_support=0.))
+        self.assertIsNone(empty["marked_share"])
+
     def test_packing_beats_greedy(self):
         from sherd_fit.vessel_layout import packing
         chosen, _ = packing(["A01", "A01", "A02", "S010"], [10, 6, 5, 4], {(0, 2), (0, 3)})
@@ -169,6 +182,9 @@ class MapProductTest(unittest.TestCase):
             self.assertNotIn("/*PAYLOAD*/", page)
             self.assertIn("data:image/", page)
             self.assertIn('"S001-0"', page)
+            self.assertIn('"dots":"data:image/png;base64,', page)
+            self.assertEqual(selected["sensitivity"]["without_marked"]["count"], 1)
+            self.assertIn(b'"alphaMode":"BLEND"', (out/"models/Study.glb").read_bytes())
             self.assertIn('"section":{"image":', page)
             self.assertTrue(all((out/f).is_file() for f in report["models"]))
             self.assertIn("models/Study.glb", report["models"])

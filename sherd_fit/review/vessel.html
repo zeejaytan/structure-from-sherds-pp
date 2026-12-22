@@ -26,10 +26,11 @@
  <section id="map">
  <div class="viewer">
   <div class="viewerHead"><div><span class="eyebrow" id="mode">SURVIVING MATERIAL</span><h2 id="view-title"></h2></div>
-   <div class="seg"><button id="both">Overlay</button><button id="only">Sherds</button><button id="guide">Guide</button></div></div>
+   <div class="seg"><button id="both">Overlay</button><button id="only">Sherds</button><button id="guide">Guide</button><button id="evidence">Wall check</button></div></div>
   <div id="stage" tabindex="0" aria-label="Rendered projection. Use arrow keys to change view">
    <img id="background" alt="Scaled reference model">
    <img id="foreground" alt="Surviving sherds in the proposed positions">
+   <img id="dots" alt="Visible wall samples, coloured by agreement" hidden>
    <div id="numbers"></div>
    <div id="bar"><div></div><span></span></div>
    <div id="empty" hidden>No section passed the layout checks at this size.</div>
@@ -37,9 +38,13 @@
   <div class="toolrow">
    <div id="angles" class="seg"><button data-view="angle">Angle</button><button data-view="plan">Top</button><button data-view="side">Side</button><button data-view="end">End</button><button data-view="base">Base</button></div>
    <div class="switches"><button id="prev" title="Previous view" aria-label="Previous view">←</button><span id="counter"></span><button id="next" title="Next view" aria-label="Next view">→</button></div>
-   <label><input type="checkbox" id="labels" checked> Numbers</label>
+   <div class="switches"><button id="zoom" aria-pressed="false">Zoom</button><label><input type="checkbox" id="labels" checked> Numbers</label></div>
   </div>
-  <div class="legend"><span><i class="cool"></i>Guide</span><span id="legend-guess"><i class="warm"></i>Reconstructed on guide</span><span><i class="rust"></i>Local difference</span><span class="soft" id="projection"></span></div>
+  <div class="legend"><div id="scan-key"><span><i class="cool"></i>Guide</span><span id="legend-guess"><i class="warm"></i>Reconstructed on guide</span><span><i class="rust"></i>Local difference</span></div>
+    <div id="sample-key" hidden><span><i class="match"></i>Agrees</span><span id="marked-key"><i class="drawn"></i>Agrees on reconstruction</span><span><i class="miss"></i>Outside check</span></div>
+    <span class="soft" id="projection"></span>
+  </div>
+  <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p></div>
   <div id="cross" hidden><h3>Through the wall</h3><p id="crossnote"></p><img id="cut" alt="Intersection of the sherds and guide with a vertical plane"></div>
  </div>
  <aside>
@@ -62,7 +67,7 @@
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
   <p class="comparison" id="material"></p>
-  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Footprint</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
  </section>
  <footer><span id="exclude"></span><span id="version"></span></footer>
@@ -71,13 +76,15 @@
  <div class="eyebrow">READ THE COMPARISON</div><h2>A guide, with room for differences</h2>
  <p>The scan-to-scan joins were proposed before this step. Each section can rotate and move as a unit. Loose sherds can be positioned independently. No sherd changes shape or scale. A different rim, scoop, handle or floor slope can explain a mismatch.</p>
  <h3>Where does the shape agree?</h3><p id="criteria"></p>
- <p>A layout can include a section when two thirds of its sampled wall is supported and a majority of its sherds each reach half. Numbers with a red outline mark sherds below half. A section in the “Inspect separately” list still has a place in the original fit.</p>
+ <p>A layout can include a section when two thirds of its sampled wall is supported and a majority of its sherds each reach half. Numbers with a red outline mark sherds below half. The original assembly record retains every section in “Inspect separately”.</p>
  <h3>What the colours mean</h3>
  <p>Scan colours help distinguish neighbours. Blue-grey is the guide and amber shows parts marked as reconstructed by its author. The entire reference remains hypothetical, including unmarked parts. The overlay shows sherds through the guide so no distant wall is hidden. The cut reveals when material lies above or below it.</p>
+ <p>Wall check shows visible points from the actual measurement. Green passes the distance and direction check. Gold passes on an area the author marked as reconstructed. Red falls outside the check. Grey is unsampled or hidden. The colours are not a diagnosis of the cause.</p>
+ <p>The two extra checks hold every section still. One uses a 2 mm tolerance. The other removes credit for every match on a marked part of the guide. Both keep all the sampled wall in the denominator and reapply the same section rules. Unmarked areas can also be wrong.</p>
  <h3>What counts towards coverage?</h3><p id="samples"></p>
- <p>Only one position per group is included. Regions with no sherd stay empty. Reference size is ranked by how much observed wall is supported, with a penalty for poorly matching members. A larger footprint alone does not improve the score. A score is not a probability.</p>
+ <p>Only one position per group is included. Regions with no sherd stay empty. Reference size is ranked by how much observed wall is supported, with a penalty for poorly matching members. A larger footprint alone does not improve the score. The score ranks the trials. It cannot provide a probability of a match.</p>
  <h3>How certain is a position?</h3>
- <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout avoids competing claims on the same clay. A positive solid overlap puts an existing group on hold. Incomplete scans can conceal other overlaps.</p>
+ <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout screens for competing claims on the same clay. A positive solid overlap puts an existing group on hold. Incomplete scans can conceal other overlaps.</p>
  <p id="checks"></p>
  <h3>Files and dimensions</h3><p id="sources"></p>
 </dialog>

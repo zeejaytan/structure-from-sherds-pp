@@ -13,12 +13,13 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, features
-from scipy.ndimage import distance_transform_edt, find_objects
+from scipy.ndimage import distance_transform_edt, find_objects, maximum_filter
 
 from .gallery import BACKGROUND, _encode
-from .geometry import Mesh, move, unit
+from .geometry import Mesh, move
 from .render import camera, font, render
 from .sections import _slice
+from .vessel_search import ReferenceIndex, wall_readings
 
 
 def _rgba(rgb, mask):
@@ -107,31 +108,74 @@ def _profile(scene, vessel, scale):
     return dict(image=_encode(canvas), grid=step, origin_mm=origin.tolist(), axes=basis.tolist())
 
 
-def _init(vessel, meshes, cfg, dims, views):
+def _samples(index, checks, surfaces, scale, tolerance):
+    observed = []
+    for i, (key, (pose, reading)) in enumerate(checks.items(), 1):
+        sample = surfaces[key].transformed(np.asarray(pose))
+        _, hit, close, flag, _ = wall_readings(index, scale, sample, tolerance)
+        if (abs(float(hit.mean()) - reading["fraction"]) > 1.e-8
+                or abs(float(close.mean()) - reading["close"]) > 1.e-8
+                or abs(float((hit & flag).mean()) - reading["on_guess"]) > 1.e-8):
+            raise RuntimeError(f"wall samples do not reproduce the reported position for {key}")
+        observed.append((i, sample, np.where(hit, np.where(flag, 2, 1), 3)))
+    return observed
+
+
+def _dots(observed, meta, eye, ppm):
+    """Draw only front-facing points on the visible sherd, with no infilling."""
+    projection = meta["projection"]
+    labels = meta["labels"]
+    z = meta["depth"]
+    h, w = labels.shape
+    mask = np.zeros((h, w), dtype=np.uint8)
+    for label, cloud, values in observed:
+        xy = np.rint(cloud.points @ projection[:, :3].T + projection[:, 3]).astype(int)
+        x, y = xy.T
+        valid = (x >= 0) & (y >= 0) & (x < w) & (y < h) & (cloud.normals @ eye > .05)
+        x, y = x[valid], y[valid]
+        visible = ((labels[y, x] == label)
+                   & (np.abs(z[y, x]-cloud.points[valid] @ eye) <= min(1.3, 1.4/ppm)))
+        mask[y[visible], x[visible]] = values[valid][visible]
+    mask = maximum_filter(mask, size=3)
+    mask[labels == 0] = 0
+    image = Image.fromarray(mask).convert("P")
+    image.putpalette([0, 0, 0, 0, 96, 83, 207, 137, 29, 172, 33, 70])
+    buf = BytesIO()
+    image.save(buf, format="PNG", transparency=0, bits=2)
+    return "data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _init(vessel, meshes, cfg, dims, views, index, surfaces, tolerance):
     global _state
-    _state = vessel, meshes, cfg, dims, views
+    _state = vessel, meshes, cfg, dims, views, index, surfaces, tolerance
 
 
 def _frames(job):
-    vessel, meshes, cfg, dims, cameras = _state
-    key, scale, positions, angles, detail = job
+    vessel, meshes, cfg, dims, cameras, index, surfaces, tolerance = _state
+    key, scale, positions, angles, detail, checks = job
+    observed = _samples(index, checks, surfaces, scale, tolerance)
+    if list(checks) != list(positions):
+        raise RuntimeError("sample labels do not follow the order of rendered meshes")
     result = {}
     scene = [(meshes[k], np.array(positions[k]), cfg[k]["colour"]) for k in positions]
     if detail:
         result["section"] = _profile(scene, vessel, scale)
     layers = {}
+    if scene:
+        points = np.vstack([move(t, mesh.v) for mesh, t, _ in scene])
     for k in angles:
         az, el, ppm, focus = cameras[k]
-        meta = {}
+        meta = dict(want_depth=True)
         if scene:
             rgb, _ = render(scene, dims, az, el, BACKGROUND, scale=ppm/scale,
                             focus=np.array(focus)*scale, samples=1, capture=meta)
             mask = meta["labels"]
-            # Keep the edge of a bolder alternative in frame as well.
-            points = np.vstack([move(t, mesh.v) for mesh, t, _ in scene])
+            # Save the projected bounds to zoom in without changing the pose.
             xy = points @ meta["projection"][:, :3].T + meta["projection"][:, 3]
             clipped = bool((xy < 0).any() or (xy >= np.asarray(dims)).any())
             layers[k] = dict(image=_rgba(rgb, mask), labels=_anchors(mask, list(positions)),
+                             dots=_dots(observed, meta, camera(az, el)[2], ppm/scale),
+                             bounds=[(xy.min(0)/dims).tolist(), (xy.max(0)/dims).tolist()],
                              clipped=clipped)
         else:
             layers[k] = None
@@ -140,7 +184,7 @@ def _frames(job):
 
 
 def _background(task):
-    vessel, _, _, dims, cameras = _state
+    vessel, _, _, dims, cameras = _state[:5]
     az, el, ppm, focus = cameras[task]
     model = vessel.mesh
     scene = [(Mesh(model.v, model.f[indices]), np.eye(4), colour) for indices, colour in (
@@ -170,7 +214,11 @@ def _poses(group, row, cfg):
             for k in group["members"]}
 
 
-def build_gallery(source, data, vessel, trials, record, workers, quality, progress):
+def _checks(row, pose):
+    return {key: (pose["pose"], pose["members"][key]) for key in row["members"]}
+
+
+def build_gallery(source, data, vessel, trials, record, workers, quality, progress, groups):
     dims = {"quick": (700, 540), "standard": (920, 700), "fine": (1160, 870)}[quality]
     cfg = {p["id"]: p for p in data["pieces"]}
     meshes = {k: Mesh.read(Path(source)/p["file"], data["mm_per_unit"]) for k, p in cfg.items()
@@ -180,14 +228,15 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
     jobs = []
     preferred = record["preferred"]
     for i, trial in enumerate(trials):
-        positions = {}
+        positions, checks = {}, {}
         for row in record["sections"]:
             key = row["id"]
             if key in trial["selected"]:
                 pose = trial["offers"][key][trial["selected"][key]]
                 positions.update(_poses(row, pose, cfg))
+                checks.update(_checks(row, pose))
         angles = list(cameras) if i == preferred else basic
-        jobs.append((f"size{i}", trial["scale"], positions, angles, False))
+        jobs.append((f"size{i}", trial["scale"], positions, angles, False, checks))
     proposals = {}
     for row in record["sections"]:
         key = row["id"]
@@ -196,10 +245,12 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
         proposals[key] = order[:3]
         for j in proposals[key]:
             poses = _poses(row, row["offers"][j], cfg)
-            jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True))
+            jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True,
+                         _checks(row, row["offers"][j])))
 
     progress(f"Drawing {len(trials)} layouts, alternatives and cuts through the original triangles")
-    args = vessel, meshes, cfg, dims, cameras
+    surfaces = {p.key: p.test for group in groups for p in group.parts}
+    args = vessel, meshes, cfg, dims, cameras, ReferenceIndex(vessel), surfaces, record["tolerance_mm"]
     pool = ProcessPoolExecutor(min(workers, 8), initializer=_init, initargs=args) if workers > 1 else None
     if not pool:
         _init(*args)

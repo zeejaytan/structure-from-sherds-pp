@@ -194,14 +194,20 @@ def _distance(index, scale, samples):
     return distance[row, column], cos, index.vessel.flagged[f]
 
 
-def measure(index, scale, group, pose, tolerance):
-    """Summarise evidence by sherd, retaining the weakest member."""
-    samples = combine([s.test for s in group.parts]).transformed(pose)
+def wall_readings(index, scale, samples, tolerance):
+    """Share the same distance and angle check between numbers and pictures."""
     distances, cosines, flagged = _distance(index, scale, samples)
     facing = cosines >= np.cos(np.deg2rad(35))
     support = (distances <= tolerance) & facing
     close = (distances <= 2.) & facing
     soft = np.maximum(0., cosines)**2 / (1.+(distances/tolerance)**2)
+    return distances, support, close, flagged, soft
+
+
+def measure(index, scale, group, pose, tolerance):
+    """Summarise evidence by sherd, retaining the weakest member."""
+    samples = combine([s.test for s in group.parts]).transformed(pose)
+    distances, support, close, flagged, soft = wall_readings(index, scale, samples, tolerance)
     parts = {}
     start = 0
     for p in group.parts:

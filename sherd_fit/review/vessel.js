@@ -30,6 +30,7 @@ const best=R.preferred;
 const native=R.trials.findIndex(t=>t.scale===1);
 const ref=R.reference;
 const marked=ref.has_flags;
+let zoomed=false,magnify=1;
 let chosen=best,part=null,choice=0,view="angle",layer="both",down=null;
 const trial=()=>R.trials[chosen];
 const frame=()=>G.frames[part ? part.id+"-"+choice : "size"+chosen];
@@ -82,6 +83,7 @@ function stats(){
   put("unused",pct(1-t.footprint.fraction)+" left open");
   const notes=[];
   if(chosen!==best) notes.push("Comparison size. Return to "+sizeText(best)+" to inspect individual positions.");
+  else if(!t.count) notes.push("No positions qualified. Inspect individual trials or compare a different guide.");
   else if(R.comparable.length) notes.push("Similar support at "+R.comparable.map(percent).join(", ")+".");
   if(chosen===best && R.scale_edge) notes.push("Best score at a range limit.");
   const off=Object.values(t.departures).flat();
@@ -89,13 +91,23 @@ function stats(){
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   if(!notes.length) notes.push("A possible layout. Uncovered areas remain open.");
   put("alert",notes.join(" "));
+  const check=t.sensitivity;
+  $("sensitivity").hidden=!t.count;
+  $("flag-check").hidden=!marked;
+  if(marked&&t.count){
+    put("flag-check",pct(check.marked_share)+" of the agreement comes from marked reconstruction. "+
+      "With those matches withheld, "+check.without_marked.count+" of "+t.count+" mapped sherds still belong to sections that pass.");
+  }
+  put("close-check","At 2 mm, "+check.at_2mm.count+" of "+t.count+" mapped sherds remain in passing sections. Positions are held fixed."+
+    (part?" Counts refer to the whole layout.":""));
   $("rows").replaceChildren();
   R.trials.forEach((v,i)=>{
     const tr=node("tr");
     if(i===chosen)tr.classList.add("current");
     if(i===best)tr.classList.add("suggested");
     const values=[sizeText(i)+(i===best?" · suggested":"")+(i===native?" · original":""),
-      dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),pct(v.footprint.fraction),ref.closed?cc(v.volume_mm3):"Open mesh"];
+      dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
+      marked?v.sensitivity.without_marked.count:"Unmarked",ref.closed?cc(v.volume_mm3):"Open mesh"];
     values.forEach((val,n)=>{
       const td=node("td",String(val));
       if(n===4){
@@ -119,6 +131,7 @@ function chooseUnit(key){
     put("detailnote",partTitle(p)+". "+reasons.insufficient);
     return;
   }
+  zoomed=true;
   part=p; choice=G.proposals[p.id][0];layer="both";
   if(!screens().includes(view))view="angle";
   refresh();
@@ -184,7 +197,7 @@ function details(){
 }
 function scaleBar(){
   const width=$("stage").getBoundingClientRect().width;
-  const px=G.cameras[view][2]/trial().scale*width/G.dims[0];
+  const px=magnify*G.cameras[view][2]/trial().scale*width/G.dims[0];
   if(!(px>0))return;
   const unit=Math.pow(10,Math.floor(Math.log10(width*.16/px)));
   const length=([5,2,1].find(n=>n*unit*px<=width*.16)||1)*unit;
@@ -193,12 +206,33 @@ function scaleBar(){
 }
 function draw(){
   const shots=screens(),photo=frame().views[view],both=layer==="both";
+  const test=layer==="evidence";
+  $("sample-key").hidden=!test;
+  $("scan-key").hidden=test;
+  $("marked-key").hidden=!marked;
+  $("dots").hidden=!test||!photo;
+  $("foreground").classList.toggle("checked",test);
+  if(test&&photo)$("dots").src=photo.dots;
+  let left=0,top=0;
+  magnify=1;
+  if(zoomed&&photo){
+    const [[a,b],[c,d]]=photo.bounds;
+    magnify=Math.max(1,Math.min(4,.83/Math.max(c-a,d-b)));
+    left=.5-.5*(a+c)*magnify;
+    top=.5-.5*(b+d)*magnify;
+  }
+  $("zoom").disabled=!photo;
+  press("zoom",Boolean(zoomed&&photo));
+  put("zoom",zoomed&&photo?"Full view":"Zoom");
+  for(const id of ["background","foreground","dots"]){
+    $(id).style.transform="translate("+100*left+"%,"+100*top+"%) scale("+magnify+")";
+  }
   $("background").src=G.backgrounds[view];
-  $("background").hidden=layer==="only";
+  $("background").hidden=layer==="only"||test;
   if(photo)$("foreground").src=photo.image;
   $("foreground").hidden=!photo||layer==="guide";
   $("empty").hidden=Boolean(photo)||layer==="guide";
-  for(const x of ["both","only","guide"])press(x,x===layer);
+  for(const x of ["both","only","guide","evidence"])press(x,x===layer);
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(view===b.dataset.view)));
   put("counter",(shots.indexOf(view)+1)+" / "+shots.length);
   const angle=shortNames[view]||Number(G.cameras[view][0].toFixed(1))+"°";
@@ -212,8 +246,8 @@ function draw(){
     for(const [k,x,y] of photo.labels){
       const id=R.scans[k].section;
       const b=node("button",number(k),differences.has(k)?"diff":"");
-      b.style.left=100*x/G.dims[0]+"%";
-      b.style.top=100*y/G.dims[1]+"%";
+      b.style.left=100*(left+magnify*x/G.dims[0])+"%";
+      b.style.top=100*(top+magnify*y/G.dims[1])+"%";
       b.title=R.scans[k].file+" · "+partTitle(lookup[id])+(differences.has(k)?" · Local difference":"");
       b.setAttribute("aria-label",b.title);
       b.onclick=()=>{
@@ -224,7 +258,7 @@ function draw(){
     }
   }
   put("projection",(photo&&photo.clipped&&layer!=="guide"?"Some material is outside this view. ":"")+
-    (both?"Sherds show through the guide. See the cut on each section to check depth.":
+    (test?"Dots are sampled on the visible wall. Grey areas have no visible reading.":both?"Sherds show through the guide. See the cut on each section to check depth.":
       layer==="only"?"Scans only. Empty areas have been left open.":"The whole guide is hypothetical.")+
     " Drag or use the arrows to change view.");
   scaleBar();
@@ -237,6 +271,7 @@ function refresh(){
   draw();
 }
 function size(i){
+  zoomed=false;
   chosen=i;
   part=null;
   if(!screens().includes(view))view="angle";
@@ -267,6 +302,7 @@ $("stage").onpointermove=e=>{
 };
 $("stage").onlostpointercapture=$("stage").onpointercancel=$("stage").onpointerup=()=>{down=null};
 $("labels").onchange=draw;
+$("zoom").onclick=()=>{zoomed=!zoomed;draw()};
 $("prev").onclick=()=>turn(-1);
 $("next").onclick=()=>turn(1);
 $("chosen").onclick=()=>size(best);
@@ -277,6 +313,6 @@ $("main-tab").onclick=$("back-map").onclick=()=>{setPage(false);scaleBar()};
 $("help").onclick=()=>$("method").showModal();
 document.querySelector(".close").onclick=e=>{e.preventDefault();$("method").close()};
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});
-for(const x of ["both","only","guide"])$(x).onclick=()=>{layer=x;draw()};
+for(const x of ["both","only","guide","evidence"])$(x).onclick=()=>{layer=x;draw()};
 window.addEventListener("resize",scaleBar);
 size(best);

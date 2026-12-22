@@ -110,6 +110,8 @@ def render(scene, size, azimuth=20., elevation=22., background="#f5f3ed",
     if capture is not None:
         centre = samples//2
         capture["labels"] = label[centre::samples, centre::samples].copy()
+        if capture.get("want_depth"):
+            capture["depth"] = depth[centre::samples, centre::samples]/(scale*samples) + origin[2]
         capture["projection"] = np.column_stack((
             camera_frame[:2] * scale, np.asarray(size)/2 - origin[:2] * scale))
     light = light.reshape(height, width)

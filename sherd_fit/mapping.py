@@ -15,7 +15,7 @@ from . import __version__
 from .geometry import Mesh, move
 from .intake import digest, paths_in
 from .vessel import prepare_skin, read_vessel, sections
-from .vessel_layout import footprint, outcome, paired_witnesses, place, qualified
+from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
 from .workbench import _check_placements
@@ -148,12 +148,40 @@ def compare_vessel(tray, vessel, scales, tolerance=4., workers=1, progress=print
     return trials
 
 
+def sensitivity(trial):
+    """Two fixed-position checks. Neither one reruns or edits the layout.
+
+    Withhold only support attributed to reconstructed faces. All measured
+    samples stay in the denominator, including those outside the drawing.
+    """
+    result = {}
+    for name in ("without_marked", "at_2mm"):
+        groups = []
+        count = 0
+        for key, choice in trial["selected"].items():
+            row = trial["offers"][key][choice]
+            if name == "without_marked":
+                support = row["support"]-row["guessed"]
+                members = {k: {"fraction": v["fraction"]-v["on_guess"]} for k, v in row["members"].items()}
+            else:
+                support = row["close"]
+                members = {k: {"fraction": v["close"]} for k, v in row["members"].items()}
+            if compatible(dict(support=support, members=members)):
+                groups.append(key)
+                count += len(members)
+        result[name] = dict(count=count, sections=groups)
+    result["marked_share"] = (trial["on_guess"]/trial["observed_support"]
+                              if trial["observed_support"] else None)
+    return result
+
+
 def report_record(tray, vessel, trials, tolerance, seconds):
     data = tray.record
     # Prefer the native scale in an exact tie. Empty space incurs no penalty.
     best = max(range(len(trials)), key=lambda i: (trials[i]["objective"], -abs(trials[i]["scale"]-1.)))
     trial = trials[best]
-    others = [x for i, x in enumerate(trials) if i != best and x["objective"] >= .95*trial["objective"]]
+    others = [x for i, x in enumerate(trials) if i != best and trial["objective"] > 0
+              and x["objective"] >= .95*trial["objective"]]
     layout = []
     for g in tray.groups:
         alternatives = trial["offers"][g.key]
@@ -179,11 +207,27 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                            "Reference point in mm = scale * (original point in mm - centre_mm).",
                 scans=scans, sections=layout, internal=tray.diagnostics, preferred=best,
                 comparable=[t["scale"] for t in others],
-                scale_edge=len(trials) > 1 and best in (0, len(trials)-1),
-                tolerance_mm=tolerance, trials=[{k: v for k, v in r.items() if k != "offers"} for r in trials],
+                scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
+                tolerance_mm=tolerance, trials=[dict({k: v for k, v in r.items() if k != "offers"},
+                                                    sensitivity=sensitivity(r)) for r in trials],
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
                 seconds=round(seconds, 3))
+
+
+def _transparent_guide(tree):
+    """glTF ignores vertex alpha on an opaque material. Only blend the guide."""
+    nodes = [n for n in tree["nodes"] if n.get("name") == "Reference_guide"]
+    if len(nodes) != 1:
+        raise RuntimeError("missing reference node in the study")
+    materials = tree.setdefault("materials", [])
+    index = len(materials)
+    materials.append(dict(name="Hypothetical guide", alphaMode="BLEND", doubleSided=True,
+                          pbrMetallicRoughness=dict(metallicFactor=0., roughnessFactor=1.)))
+    for part in tree["meshes"][nodes[0]["mesh"]]["primitives"]:
+        if "COLOR_0" not in part["attributes"]:
+            raise RuntimeError("missing reference colours in the study")
+        part["material"] = index
 
 
 def _export(source, folder, data, vessel, report, workers, glb, progress):
@@ -200,7 +244,8 @@ def _export(source, folder, data, vessel, report, workers, glb, progress):
         pieces = dict(pieces=placed, mm_per_unit=data["mm_per_unit"],
                       groups=[dict(id="Surviving", members=expected)])
         write_models(source, folder, pieces, workers, glb, progress)
-        report["models"] = pieces["groups"][0]["models"]
+        report["models"] = list(pieces["groups"][0]["models"])
+        report["scan_error_mm"] = pieces["groups"][0]["max_export_error_mm"]
     else:
         report["models"] = []
     dest = folder/"models"
@@ -227,10 +272,12 @@ def _export(source, folder, data, vessel, report, workers, glb, progress):
         model.visual.face_colors = np.where(vessel.flagged[:, None],
                                             [234, 171, 85, 97], [146, 171, 180, 80]).astype(np.uint8)
         scene.add_geometry(model, node_name="Reference_guide", geom_name="Reference_guide")
-        scene.export(dest/"Study.glb")
+        payload = trimesh.exchange.gltf.export_glb(scene, tree_postprocessor=_transparent_guide)
+        (dest/"Study.glb").write_bytes(payload)
         checked = trimesh.load(dest/"Study.glb", force="scene", process=False)
         if set(checked.graph.nodes_geometry) != set([*expected, "Reference_guide"]):
             raise RuntimeError("missing or repeated object in the reference study")
+        largest = 0.
         for key in checked.graph.nodes_geometry:
             t, name = checked.graph[key]
             geometry = checked.geometry[name]
@@ -241,9 +288,13 @@ def _export(source, folder, data, vessel, report, workers, glb, progress):
                 scan = report["scans"][key]
                 raw = Mesh.read(Path(source)/scan["file"], data["mm_per_unit"])
                 reference = Mesh(move(np.asarray(scan["pose"]), raw.v), raw.f)
-            if (not np.array_equal(geometry.faces, reference.f) or len(vertices) != len(reference.v)
-                    or np.max(np.abs(vertices - reference.v)) > .002):
+            if not np.array_equal(geometry.faces, reference.f) or len(vertices) != len(reference.v):
                 raise RuntimeError(f"study export changed the triangles of {key}")
+            error = float(np.max(np.linalg.norm(vertices-reference.v, axis=1)))
+            if not np.isfinite(error) or error > .002:
+                raise RuntimeError(f"study export changed the coordinates of {key}")
+            largest = max(largest, error)
+        report["study_error_mm"] = largest
         report["models"].append("models/Study.glb")
     report["guide_error_mm"] = _verify(dest, {"Reference_guide": mesh}, "Guide", False)
     progress("Verified the study against the source meshes")
@@ -272,11 +323,14 @@ def _tables(folder, report):
         writer = csv.writer(handle)
         writer.writerow(["size_percent", "x_mm", "y_mm", "z_mm", "mapped", "ambiguous",
                          "supported_scan_fraction", "close_scan_fraction", "guide_footprint_fraction",
-                         "guide_volume_cm3", "score", "optimisation"])
+                         "guide_volume_cm3", "score", "optimisation", "share_of_support_on_flagged_faces",
+                         "mapped_without_flagged_support", "mapped_at_2mm"])
         for t in report["trials"]:
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
                              t["observed_support"], t["close_support"], t["footprint"]["fraction"],
-                             t["volume_mm3"]/1000., t["objective"], t["optimisation"]])
+                             t["volume_mm3"]/1000. if report["reference"]["closed"] else "",
+                             t["objective"], t["optimisation"], t["sensitivity"]["marked_share"],
+                             t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"]])
 
 
 def instructions(report):
@@ -334,7 +388,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         record = report_record(tray, vessel, trials, tolerance, time.monotonic()-started)
         record["placements_sha256"] = saved
         _export(source, folder, data, vessel, record, workers, glb, progress)
-        gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress)
+        gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress, tray.groups)
         (folder/"placements.json").write_bytes(placements.read_bytes())
         if digest(reference) != vessel.info["sha256"] or digest(folder/"placements.json") != saved:
             raise ValueError("reference or saved placements changed during the comparison")
