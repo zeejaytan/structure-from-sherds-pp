@@ -46,6 +46,13 @@ The small records in `SfSpp/runs/<run>/keep/` return to
 `artifacts/sherd-fit/<run>/`. The client verifies their hashes and inventory
 before opening the report. Full-resolution models stay in
 `SfSpp/runs/<run>/out/fit/models/` unless the operator chose a preview.
+For a separate comparison after assembly, use [Map to vessel](vessel-study.md)
+or `sherd-fit map`. The guide never participates in the break search.
+`vessel.json` holds the new hypotheses alongside an unchanged copy of
+`placements.json`. Full models for a second wall-turn reading, when present,
+are in `out/fit/turns/models/`. **Compare maps** in the Windows client
+uses saved projections from matching assemblies. No new job is required.
+
 The following sections document the original benchmark path.
 
 One page naming every step from a scanned piece to a seated pot: the tool that performs it, where its

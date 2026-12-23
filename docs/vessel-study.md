@@ -1,0 +1,323 @@
+# Map a tray to a vessel guide
+
+Sherd Fit 0.5 can ask whether surviving sections are consistent with a
+suggested vessel form. It can show where a wall turns, how a lip differs
+and which areas of a drawing have little support. Different vessels can
+share the same curvature. A position on a guide cannot establish a join,
+a single origin or the proportion of a pot that survives.
+
+## Start with the joins
+
+1. [Assemble and review the scans](sherd-fit.md). Keep the original folder
+   and its `placements.json`. The map keeps each joined section rigid. A
+   preview is sufficient, even if all the active pieces are loose.
+2. Prepare a separate OBJ, PLY or STL model of the proposed vessel, ideally
+   with both faces of the wall and the rim. Orient its height along Z for
+   understandable views. Check the model units independently of the scan
+   units. Keep the guide outside the scan folder.
+3. In **Recent trays**, select the assembly and **Map to vessel…**.
+   Browse to a model or choose **Already on Spartan** and paste its full
+   path. A local choice sends that model and the saved assembly to Spartan.
+   The existing scans on Spartan stay where they are.
+4. Set the model units. Start with a measured range if you have one.
+   **80–120%** tries five sizes. **60–160%** tries 21. You may enter your
+   own comma-separated percentages between 25 and 400, with up to 21 sizes
+   including 100. A 120% model has a 20% longer span and a 20% thicker
+   wall. Every sherd keeps its original dimensions.
+5. Choose **Compare on Spartan**. Use **Open vessel map** when the study
+   finishes. You can compare another guide using the same saved tray.
+
+The wall distance defaults to 4 mm. A tighter tolerance can reject a good
+section on a rough drawing. A wider one can accept unrelated surfaces.
+The same positions are also checked at 2 mm. Start with a physically
+defensible tolerance and keep it fixed across competing drawings.
+
+## Inspect the evidence
+
+- **Original size** opens the model at the dimensions you supplied.
+  **Wall fit** gives preference to the simultaneous layout supported by
+  the greatest amount of measured wall after weighting local disagreements.
+  Flat areas can dominate this ranking.
+- **Wall turns** compares those same layouts using changes in direction
+  within a sherd or joined section. Look for areas where a floor starts to
+  rise, a wall rolls over or a rim returns. The two buttons combine when
+  the checks favour the same size. An absence of measurable turns can
+  leave just the wall fit.
+- **Compare sizes** shows every size tried. A high score at the end of
+  the tested range leaves size unresolved. Similar scores at several
+  dimensions also deserve inspection. Check the scale bar as you switch.
+- **Overlay** deliberately draws sherds through the guide. Inspect both
+  layers separately, then choose a section or sherd to see alternative
+  positions and a vertical cut through the actual triangles. The cut
+  displays the scan in green and the model in grey or amber. One cut
+  can miss an important feature. Use top, side, end and base views too.
+  At comparison sizes a row opens detailed views at the wall-fit size.
+- **Wall check** shows the visible subset of the measured wall points.
+  Green points agree. Gold ones agree on a part marked as reconstructed.
+  Red points fail the distance or direction check. Grey areas have no
+  visible measurement. An outlined number flags a sherd with less than
+  half its measured wall supported. A different handle, scoop, wall
+  thickness or floor slope can explain such a difference.
+- **Repeat check** shows whether the same positions return in four more
+  searches. Choose one section to follow its visible numbers on all maps.
+  A turn in the correct direction can still slide along the wall or move
+  to the opposite side of the vessel. These repeats change the order of
+  the sampled points and triangle list. They use the same scans, guide
+  and dimensions throughout. Each displacement also shows its Z component.
+  With a Z-up guide, a large displacement and a small Z component can mean
+  a section moved along the wall at a similar height. Neither confirms
+  a physical join.
+- **Inspect separately** keeps an incompatible, competing or uncertain
+  section available. A witnessed solid overlap or a suspected deeper
+  clash on an incomplete scan puts the whole original group on hold.
+  Its original positions stay available. An unreported overlap can
+  still exist. Return to the original review before changing
+  a join and make a new fit from the saved decisions.
+- **Could the scans fill this shape?** Compare the solid model to a
+  deliberately generous volume for every active sherd, including loose
+  and held pieces. A shortfall can exclude one exact size, thickness and
+  shape if the scan outlines are complete. Passing the check leaves the
+  question open. An open guide or a flat scan can make it unavailable.
+
+Treat every part of the model as a hypothesis. For a PLY with a binary
+per-vertex property named `guessed`, amber marks faces with at least one
+flagged vertex. The study separately reports the agreement that remains
+when marked surfaces contribute no support. It holds the positions fixed.
+The marked regions may be useful and unmarked regions may also be wrong.
+
+### Compare two saved maps
+
+Select a completed map in **Recent trays** and choose **Compare maps**.
+The selected map and up to three recent, distinct guides open locally.
+Only studies with the same tray, saved placements and wall distance can
+appear together. **Hide maps** filters the list to make the original
+assembly easy to find. **Joins** returns to its review when the original
+receipt is present. If a map is marked **Earlier**, run **Map to vessel…**
+again to include the surface crossing checks.
+
+In the comparison, use **Add maps…** or drop another vessel study’s
+`review.html` into the browser. You can also open the [empty comparison
+viewer](../sherd_fit/review/compare_maps.html) locally from this checkout.
+It reads saved data and raster images. It never executes an imported
+page or needs a network connection. Extra files are held in the tab
+until you reload or choose **Start over**.
+
+Each side has its own guide and size controls. The two images use the same
+physical scale by default, even if the original renders had different
+resolutions or had to zoom out to show clay extending past the guide.
+**Closest height on B** picks the tested Z span closest to A, so set both
+guides upright. It leaves any height difference visible. The views share
+a camera direction. They do not register axes, rims or bases to one another.
+
+Select a sherd number or a group below the views. A group on both drawings
+can be in two very different places. The section list also includes pieces
+that neither layout could place. Return to the individual map to inspect
+cross-sections and alternatives before judging a position.
+
+To save a portable comparison, give the offline utility the original maps
+and a new HTML path. The Windows button keeps a local copy under
+`artifacts/sherd-fit-comparisons/`. The file includes the basic views,
+section membership and readings. Each original map remains separate.
+
+```sh
+python -m sherd_fit.compare_maps first/review.html second/review.html --out both.html
+```
+
+### Reading the numbers
+
+**Observed wall supported** uses the measured wall of all active, distinct
+scans as its denominator, including sections left off the map. **Guide
+footprint** counts each sampled model location at most once, across both
+wall faces. An open patch can result from missing material, an unplaced
+section, an inaccurate drawing or a search that missed a better position.
+It cannot be converted into a percentage of missing pottery. Volume is a
+separate check. Uniform scaling by a factor of two multiplies model volume
+by eight. Real vessel thickness can change independently of span.
+
+Look first for an independently measured dimension, join or diagnostic
+feature that rules out a competing placement. If the two checks disagree,
+retain both readings and the original open assembly. A single tray can
+contain material from more than one vessel.
+
+## Commands
+
+On Windows, supply the saved scan folder on Spartan, the original local
+placement record and one reference. A reference on this computer needs
+`--reference-local`. The guide and scans have separate unit settings.
+
+```powershell
+python scripts/remote/tray_client.py /path/to/scans --units mm --placements first-fit/placements.json --reference /path/to/guide.ply --reference-units cm --sizes 85,90,95,100,105
+```
+
+On a compute node with [Sherd Fit installed](sherd-fit.md), use a new
+result directory. The input scan scale is read from the placement file.
+
+```sh
+sherd-fit map SCANS --placements first-fit/placements.json \
+  --reference drawings/guide.ply --reference-units cm \
+  --sizes 85,90,95,100,105 --tolerance-mm 4 --workers 8 --out study
+```
+
+Use `--quality quick`, `standard` or `fine` for the rendered views.
+`--no-glb` retains the OBJ and material files. The program checks the
+inventory and hashes, refuses a reference identical to a scan, preserves
+the source files and refuses to reuse an output directory.
+
+## What is saved
+
+| File | Contents |
+| --- | --- |
+| `review.html` | Self-contained, offline views and tables. Each frame is a rendered projection. |
+| `placements.json` | Byte-for-byte copy of the input assembly, suitable for another comparison. |
+| `vessel.json` | Guide hash, unit conversions, scores for all sizes, local alternatives, transforms, repeat checks and positions for each detailed study. |
+| `map.csv` | One row per input file at the wall-fit size. Blank distances indicate no position in this layout. |
+| `turns.csv` | Equivalent rows when wall turns favours a different size. |
+| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and the volume check. Blank checks are unavailable. Fractions run from zero to one. |
+| `models/Guide.obj` | Separate hypothetical vessel at the wall-fit size, with MTL. |
+| `models/Surviving.obj`, `models/Surviving.glb` | Only the sherds placed at that size. Omitted for an empty layout. |
+| `models/Study.glb` | Guide and scans as distinct objects. Hide the guide to inspect gaps. |
+| `turns/models/` | A second set of exports if the two rankings differ. |
+
+The Windows client downloads the report and tables. Choose **3D files**
+for the model paths on Spartan. OBJ coordinates are millimetres with Z up.
+GLB uses metres with Y up. Scan colours distinguish pieces. No replacement
+clay or connecting triangles are generated.
+
+## How the comparison works
+
+The method uses the distinction between a proposed form and surviving
+evidence explored in [work on expert priors for archaeological vessel
+reconstruction](https://www.sciencedirect.com/science/article/pii/S0097849312001707).
+The oriented point-pair descriptor follows the geometry described by
+[Drost and colleagues](https://campar.in.tum.de/pub/drost2010CVPR/drost2010CVPR.pdf#page=3).
+The search, thresholds and checks here are specific to Sherd Fit.
+
+### One reference frame and rigid movement
+
+Convert the guide to millimetres and centre its bounding box at $c$.
+A guide point $q$ at trial size $s$ becomes $s(q-c)$. A sherd vertex
+$p_i$ in millimetres becomes $T_g T_i p_i$ in homogeneous coordinates.
+$T_i$ is its stored placement in the joined section and $T_g$ the
+section's rigid placement on the guide. A loose sherd uses identity for
+$T_i$. Every section uses the same $s$. Only the guide changes size.
+
+[Wall sampling](../sherd_fit/vessel.py) finds paired faces around the
+material core, attempting to exclude fractures. A fresh area sample is
+kept for measurement. A section needs at least 32 points per sherd in both
+sets. The measured set is used for ranking, so it is not an independent
+validation dataset.
+
+[Pose search](../sherd_fit/vessel_search.py) describes two points and
+their normals by separation and three angles. For $u=(y-x)/\|y-x\|$ the
+angles are between $u$ and each normal and between the two normals.
+Scale changes only the separation term. Compatible pairs provide rigid
+starts. Robust point-to-plane refinement uses a direction penalty, with a
+point-to-point term during the coarse stage. Up to nine spatially distinct
+proposals per section reach the layout step.
+
+For reporting, the search uses the closest triangle among those identified
+by the three closest reference samples. The distance is an upper bound
+on the nearest surface distance. A point passes when the distance is
+at most $t$ mm and its surface direction is within 35° of the model.
+For wall distance $d$ and direction cosine $a$ the soft agreement is
+
+$$
+m = \frac{\max(0,a)^2}{1 + (d/t)^2}.
+$$
+
+Let $A_g$ be measured wall area, $H_g$ the area-weighted fraction passing,
+$M_g$ the area-weighted mean of $m$ and $L_g$ the lowest member's passing
+fraction. A section must have $H_g \ge 2/3$, with a strict majority of
+its sherds passing at least half their samples. The other members travel
+with the section and are flagged. The wall-fit objective is
+
+$$
+Q=\frac{\sum_{g\ \mathrm{placed}} A_g(0.40 M_g+0.40 H_g+0.20 L_g)}
+{\sum_{g\ \mathrm{active}} A_g}.
+$$
+
+The [layout step](../sherd_fit/vessel_layout.py) uses
+[SciPy's mixed-integer solver](https://docs.scipy.org/doc/scipy-1.15.2/reference/generated/scipy.optimize.milp.html)
+to choose at most one pose per section. Material cores screen competing
+positions. The [surface check](../sherd_fit/vessel_surface.py) rejects
+proper edge-through-triangle crossings between different sections, even
+on an open scan. For closed scans it also looks for a shared interior.
+The solver adds conflicts and retries. After twelve passes it can keep a
+checked subset (`filtered`). The limited-time solve may report a feasible
+or greedy solution. Even an optimal solve covers only the candidates
+supplied. Empty space has no cost.
+
+A small crossing inside a previously joined section is recorded separately,
+since two scans can interpenetrate slightly at a proposed physical join.
+For closed scans a common ball of radius at least 0.35 mm triggers a hold.
+For an open or inconsistently wound scan, a proper crossing plus a sample
+at least 0.35 mm from both surfaces with absolute winding numbers within
+0.005 of one triggers a suspected-clash hold. The latter cannot establish
+a solid volume. Neither test certifies clearance. Tangent, coplanar and
+degenerate contacts can escape the crossing test. The fitter never moves
+an individual sherd inside its saved section to make a clash disappear.
+
+### Distinguishing a turn from a flat patch
+
+For each section, [the direction check](../sherd_fit/vessel_turns.py)
+draws 65,536 point pairs weighted by measured area. Retain pairs at least
+20 mm apart with $|n_i\cdot n_j| < \cos(70^\circ)$. This removes opposing
+faces of an ordinary flat wall. If both ends agreed with one plane within
+35°, their unsigned normal separation could be at most 70°.
+
+For each section let $B_g$ count retained pairs and $C_g$ count those
+with both ends supported. The reported fraction is
+$\sum_g A_g C_g/\sum_g A_g B_g$. Empty and withheld sections contribute
+no supported pairs. When there are no qualifying pairs the fraction is
+undefined. The comparison also checks both ends at 2 mm and both ends
+away from reconstructed faces. This is an exploratory diagnostic. Edges,
+damaged surfaces and incorrectly joined sections can also produce turns.
+
+### A necessary volume check
+
+The [inventory check](../sherd_fit/vessel_clay.py) takes each distinct
+active scan once, even if the layout could not place it. Its smallest
+convex enclosure covers all its triangles. It also fills hollows and the
+empty space across a curve. Use the volume reported by
+[SciPy’s convex hull calculation](https://docs.scipy.org/doc/scipy-1.15.2/reference/generated/scipy.spatial.ConvexHull.html)
+on the original vertices without perturbation. If a hull cannot be measured
+the comparison stays blank. For hulls $C_i$ the generous total is
+
+$$
+U = \sum_i \operatorname{Vol}(C_i).
+$$
+
+For a closed and consistently oriented guide, integrate the signed volumes
+of tetrahedra from a common origin to each oriented triangle $(a,b,c)$.
+A valid solid includes the clay between its inner and outer surfaces.
+The capacity of the vessel is irrelevant.
+
+$$
+V(s) = s^3 \left|\sum_{(a,b,c)} \frac{a\cdot(b\times c)}{6}\right|.
+$$
+
+If the whole physical sherd lies inside each scan hull, its volume
+cannot exceed that hull's volume. When $V(s)>U$ beyond numerical roundoff,
+the available shapes cannot fill that exact guide. This assumes a valid
+solid, correct units and scans covering the full sherd extents. Holes,
+unscanned edges, a self-intersecting guide or changed wall thickness can
+invalidate the interpretation. The ordinary triangle integral on open
+scans is only a rough diagnostic. Neither number changes the search.
+The check never estimates a missing percentage.
+
+### Ambiguity and stability
+
+A nearby score from a spatially distinct compatible alternative, within
+0.06 of the chosen section score or higher, triggers a local ambiguity
+flag. This happens before checking whether a neighbour occupies that
+alternative. The view shows up to three positions at each detailed size.
+
+[Four repeats](../sherd_fit/vessel_recheck.py) permute the guide triangle
+order and training samples, keeping the physical geometry and the wall
+measurement points fixed. If the same section reappears, compare its
+corresponding sample points in the guide frame. The displacement is
+$\sqrt{\sum_i\|T'_g x_i-T_g x_i\|^2/N}$. The 8 mm radius follows the
+pose separation used in the search. The separate Z value uses the same
+formula restricted to the third coordinate. The threshold is a display
+convention. Missing sections do not count as returns. These checks measure search stability
+and can expose multiple equivalent solutions on a symmetric guide.

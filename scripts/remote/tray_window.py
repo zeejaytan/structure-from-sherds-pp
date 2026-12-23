@@ -105,6 +105,7 @@ class Window:
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.busy = False
         self.events = Queue()
+        self.comparing = False
         self.local = tk.BooleanVar(value=False)
         self.folder = tk.StringVar()
         self.title = tk.StringVar()
@@ -244,8 +245,11 @@ class Window:
         self.card["summary"].pack(fill="x", pady=(4, 9))
         self.primary = button(card, "Open review", self.open_selected, main=True)
         self.primary.pack(fill="x")
-        self.vessel = button(card, "Map to vessel…", self.map_selected, small=True)
-        self.vessel.pack(fill="x", pady=(7, 0))
+        actions = frame(card)
+        actions.pack(fill="x", pady=(7, 0))
+        self.vessel = button(actions, "Map to vessel…", self.map_selected, small=True)
+        self.vessel.pack(side="left", fill="x", expand=True)
+        self.compare = button(actions, "Compare maps", self.compare_selected, small=True)
         row = frame(card)
         row.pack(fill="x", pady=(8, 0))
         self.revise = button(row, "Revise…", self.revise_selected, small=True)
@@ -365,6 +369,7 @@ class Window:
     def _details(self, event=None):
         selected = self._selected()
         self.preview_image.pack_forget()
+        self.compare.pack_forget()
         self.revise.configure(text="Revise…", command=self.revise_selected)
         self.card["summary"].configure(wraplength=316)
         for b in (self.files, self.primary, self.revise, self.models, self.vessel):
@@ -402,6 +407,10 @@ class Window:
             self.vessel.configure(state="disabled" if self.busy else "normal")
             if info.get("mapped"):
                 trial = info["mapping"]
+                if info.get("surface_checks"):
+                    self.compare.pack(side="left", expand=True, fill="x", padx=(6, 0))
+                    self.compare.configure(text="Preparing…" if self.comparing else "Compare maps",
+                                           state="disabled" if self.comparing else "normal")
                 self.primary.configure(text="Open vessel map" if info.get("surface_checks") else "Open earlier map")
                 note = (f"{trial['reference'][:29]}   ·   {100*trial['scale']:g}%\n"
                         f"{trial['count']} of {trial['eligible']} on guide   ·   {trial['ambiguous']} ambiguous")
@@ -426,6 +435,22 @@ class Window:
                 note = f"Spartan reported {info['status']}\nCheck the folder and scale before starting a new job."
             self.primary.configure(text="Resume job", state="disabled" if self.busy else "normal")
         self.card["summary"].configure(text=note)
+
+    def compare_selected(self):
+        selected = self._selected()
+        if not selected or self.comparing:
+            return
+        records = list(self.recent.values())
+        self.comparing = True
+        self._details()
+
+        def prepare():
+            try:
+                self.events.put(("comparison", client.compare_saved(selected, records)))
+            except Exception as exc:
+                self.events.put(("comparison_error", str(exc)))
+
+        Thread(target=prepare, daemon=True).start()
 
     def open_selected(self, event=None):
         if not self._selected():
@@ -679,7 +704,14 @@ class Window:
         try:
             while True:
                 kind, value = self.events.get_nowait()
-                if kind == "status":
+                if kind in ("comparison", "comparison_error"):
+                    self.comparing = False
+                    self._details()
+                    if kind == "comparison":
+                        _open(value)
+                    else:
+                        messagebox.showerror("Could not compare these maps", value)
+                elif kind == "status":
                     self.status.configure(text=value[:100])
                 elif kind == "submitted":
                     self.active = value
@@ -725,7 +757,8 @@ class Window:
                  "same source scans, filenames and units. The earlier result stays available."),
                 ("5    Compare a vessel guide", "Select a finished tray and choose Map to vessel. "
                  "Supply the guide separately with its own units. Compare sizes, alternative positions and "
-                 "wall cuts. The map cannot establish a shared origin or confirm a join.")]:
+                 "wall cuts. Use Compare maps for a side-by-side view of saved studies. A map cannot "
+                 "establish a shared origin or confirm a join.")]:
             label(pop, title, 11, GREEN, bold=True).pack(anchor="w", pady=(14, 3))
             label(pop, note, 10, MUTED, wraplength=485).pack(anchor="w")
         button(pop, "Close", pop.destroy, main=True).pack(fill="x", pady=(19, 0))

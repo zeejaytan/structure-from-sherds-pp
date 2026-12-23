@@ -91,6 +91,72 @@ class ClientChecks(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "do not agree"):
             client._verify(self.folder, files, record, summary)
 
+    def test_offline_comparison_uses_only_compatible_receipts(self):
+        from sherd_fit.compare_maps import comparison, VIEWS
+        import base64
+
+        def saved(label, sha, joins="1"*64, tolerance=4., checked=True, tray="2"*64):
+            dest = self.folder/label
+            dest.mkdir()
+            turns = dict(preferred=None, min_mm=20., angle_deg=70., draws=65536, population={"S001": 0})
+            record = dict(schema="sherd-fit/vessel-1", title="Clay </script>", tray=tray,
+                          placements_sha256=joins, mm_per_unit=1., eligible=1, preferred=0,
+                          reference=dict(file=label, sha256=sha, has_flags=False), tolerance_mm=tolerance,
+                          internal=dict(crossings=[], suspected=[]) if checked else {}, turn_check=turns,
+                          sections=[dict(id="S001", members=["S001"])],
+                          scans={"S001": dict(section="S001", sha256="3"*64)},
+                          trials=[dict(scale=1., extent_mm=[3, 3, 0], count=0, ambiguous_count=0,
+                                       selected={}, departures={}, states={"S001": "weak"},
+                                       observed_support=0., close_support=0., footprint=dict(fraction=0.),
+                                       sensitivity=dict(at_2mm={"count": 0}, without_marked={"count": 0}),
+                                       overlap=dict(surface_pairs=0, found=[]), turns=dict(fraction=None))])
+            gallery = dict(dims=[700, 540], cameras=dict.fromkeys(VIEWS, [0, 0, 1, [0, 0, 0]]),
+                           backgrounds=dict.fromkeys(VIEWS, "data:image/png;base64,AAAA"),
+                           frames=dict(size0=dict(views=dict.fromkeys(VIEWS))))
+            raw = json.dumps(dict(record=record, gallery=gallery)).replace("<", "\\u003c")
+            page = dest/"review.html"
+            page.write_text('<script type="application/json" id="payload">' + raw +
+                            '</script><script>arbitraryText()</script>', encoding="utf8")
+            return dest, dict(complete=True, mapped=True, surface_checks=checked,
+                              placements_sha256=joins, tray=tray, mapping=dict(sha256=sha),
+                              guide=dict(tolerance_mm=tolerance, units="cm"),
+                              sha256={"review.html": client._digest(page)})
+
+        a = saved("A", "a"*64)
+        b = saved("B", "b"*64)
+        changed = saved("Revision", "c"*64, joins="4"*64)
+        distance = saved("Distance", "d"*64, tolerance=1.)
+        other = saved("Other tray", "e"*64, tray="5"*64)
+        old = saved("Earlier", "f"*64, checked=False)
+        duplicate = saved("Duplicate", "a"*64)
+        records = [old, other, distance, duplicate, b, changed, a]
+        with patch.object(client, "ARTIFACTS", self.folder/"archive"):
+            with patch.object(client, "call", side_effect=AssertionError):
+                view = client.compare_saved(a, records)
+                self.assertEqual(view, client.compare_saved(a, records))
+            self.assertNotIn(view.parent, {s[0] for s in records})
+            html = view.read_text(encoding="utf8")
+            self.assertNotIn("Clay </script>", html)
+            self.assertNotIn("arbitraryText()", html)
+            self.assertNotIn("<script src=", html)
+            self.assertNotIn('rel="stylesheet"', html)
+            inline = html.rsplit("<script>", 1)[1].split("</script>", 1)[0]
+            pin = base64.b64encode(client.sha256(inline.encode()).digest()).decode()
+            self.assertIn(f"script-src 'sha256-{pin}'", html)
+            pair = json.loads(html.split('id="initial">', 1)[1].split("</script>", 1)[0])
+            self.assertEqual([m["record"]["reference"]["file"] for m in pair], ["A", "B"])
+            for candidate in (changed, distance, other, old):
+                with self.assertRaises(ValueError):
+                    comparison([a[0]/"review.html", candidate[0]/"review.html"])
+            for _, info in records:
+                self.assertEqual(len(info["sha256"]), 1)
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                client.compare_saved((a[0], dict(a[1], sha256={})), [])
+            view.write_bytes(b"changed locally")
+            with self.assertRaisesRegex(ValueError, "saved comparison changed"):
+                client.compare_saved(a, records)
+            self.assertEqual(view.read_bytes(), b"changed locally")
+
     def test_local_guide_stays_outside_scan_inventory(self):
         path = self.folder/"a guide α.stl"
         path.write_bytes(b"mock input")

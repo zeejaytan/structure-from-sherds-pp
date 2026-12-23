@@ -139,6 +139,40 @@ def history():
         yield path.parent, record
 
 
+def compare_saved(selected, records):
+    """Open the selected map beside recent compatible guides. No network or mesh reads."""
+    from sherd_fit.compare_maps import comparison
+    folder, first = selected
+    if not (first.get("complete") and first.get("mapped") and first.get("surface_checks")):
+        raise ValueError("Select a completed vessel study with the surface checks.")
+    expected, guides = {}, set()
+    for dest, info in (selected, *records):
+        if (not info.get("complete") or not info.get("mapped") or not info.get("surface_checks")
+                or info.get("tray") != first["tray"]
+                or info.get("placements_sha256") != first["placements_sha256"]
+                or info["guide"].get("tolerance_mm") != first["guide"]["tolerance_mm"]):
+            continue
+        key = info["mapping"].get("sha256"), info["guide"].get("units")
+        path = dest/"review.html"
+        if key in guides or (dest != folder and not path.is_file()):
+            continue
+        expected[path] = info.get("sha256", {}).get("review.html")
+        guides.add(key)
+        if len(expected) == 4:  # Bound the initial page. More maps can be opened in the browser.
+            break
+    data = comparison(list(expected), expected=expected)
+    cache = ARTIFACTS.parent/"sherd-fit-comparisons"
+    cache.mkdir(parents=True, exist_ok=True)
+    page = cache/("compare-" + sha256(data).hexdigest()[:20] + ".html")
+    try:
+        with page.open("xb") as stream:
+            stream.write(data)
+    except FileExistsError:
+        if _digest(page) != sha256(data).hexdigest():
+            raise ValueError(f"A saved comparison changed. Check {page} before reopening.")
+    return page
+
+
 def _poll_command(job):
     script = REPO.parent/"scripts"/"slurm_poll.ps1"
     if not script.is_file():

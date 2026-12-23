@@ -5,6 +5,11 @@ between breaks, groups the supported joins, writes a separate 3D model per
 assembly and keeps every unplaced scan visible. No pot count or filename
 convention is required. Inspect partial groups and open gaps in `review.html`.
 
+Already have a sketch or model of the whole vessel? Select a saved tray and
+choose **Map to vessel…**. [Compare a guide at several sizes](docs/vessel-study.md),
+inspect wall cuts and see which positions survive repeated searches.
+The measured sections stay rigid and missing areas stay open.
+
 On this Windows workspace, double-click [Sherd Fit.cmd](scripts/remote/Sherd%20Fit.cmd).
 Choose **Example trays** for a first look at the results, or select your
 scan folder and confirm the units. [See what was tested](docs/notes/2026-12-16-mixed-tray.md)

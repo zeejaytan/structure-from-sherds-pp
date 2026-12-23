@@ -1,0 +1,68 @@
+:root{--wash-2:#f1e5db;--paper2:#faf9f5}
+main{max-width:1330px}
+select{appearance:auto;min-width:0;max-width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px;font:600 14px "Segoe UI",sans-serif;min-height:35px}
+select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #cc753a;outline-offset:2px}
+#welcome{max-width:660px;margin:8vh auto;text-align:center}
+#welcome h1{margin:10px 0 16px;font-size:clamp(30px,5vw,42px)}
+#welcome p{max-width:540px;margin:10px auto 18px;color:var(--quiet)}
+.drop{border:1.5px dashed #96b6aa;background:var(--paper);border-radius:14px;margin:32px auto 18px;padding:32px 6%}
+.drop svg{width:220px;max-width:90%;margin-bottom:14px;color:var(--green)}
+body.drag::after{content:"Drop vessel maps here";position:fixed;inset:10px;z-index:6;border:2px dashed var(--green);background:#f1f7eff2;pointer-events:none;display:grid;place-items:center;color:var(--green);font:28px var(--serif)}
+#notice{padding:12px 16px;border-left:3px solid var(--warn);border-radius:5px;background:var(--pale);margin-bottom:18px;white-space:pre-line;overflow-wrap:anywhere}
+#inventory{margin-bottom:6px;overflow-wrap:anywhere}
+#controls,.pick-row,.slider,.presets{display:flex;align-items:center;gap:8px}
+#controls{justify-content:space-between;margin:0 0 14px;flex-wrap:wrap}
+#controls label{font-size:14px;margin-left:9px;cursor:pointer}
+#decks,#buckets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article,#groups,details{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:17px;min-width:0}
+.guide,.slider input{flex:1;min-width:0}
+.pick-row b{display:grid;place-items:center;color:white;background:var(--green);width:35px;height:35px;font:600 20px var(--serif);border-radius:6px}
+article+article .pick-row b{background:#954920}
+.caption{margin:6px 0 13px;color:var(--quiet);font-size:13px;overflow-wrap:anywhere}
+.presets button{flex:1;min-width:0;font-size:13px;min-height:32px;padding:6px 4px;line-height:1.2}
+.slider{margin:9px 0}
+.slider input{height:24px;cursor:pointer}
+.size{min-width:85px;text-align:center}
+.projection{position:relative;width:100%;aspect-ratio:1.34;background:var(--bg);overflow:hidden;border-radius:7px}
+.sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.sheet img,.labels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.labels button{min-height:0;min-width:0;padding:0;position:absolute;font:700 clamp(9px,1.12vw,12px) "Segoe UI",sans-serif;transform:translate(-50%,-50%);letter-spacing:-.025em;background:#fffefaed;color:var(--ink);width:2.05em;height:2.05em;box-shadow:0 1px 4px #14302335;border:1.5px solid #143023;border-radius:50%;pointer-events:auto}
+.labels button.disagrees{border:2px solid #bb3a20;color:#912c0d}
+.labels button.faded{opacity:.36}
+.labels button.active,.labels button:hover,.labels button:focus-visible{box-shadow:0 0 0 2px white;background:#114e47;color:white;opacity:1;z-index:1}
+.ruler{position:absolute;left:2%;bottom:2%;display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:5px;background:#fffefaf2}
+.ruler i{border:1px solid var(--ink);border-top:none;height:5px;margin-top:-4px}
+.ruler small{text-transform:none;letter-spacing:0;color:var(--ink);font-size:11px}
+.none{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:600;background:var(--paper);padding:6px 11px;border-radius:4px;text-align:center}
+.facts{margin:10px 0 0;display:grid;grid-template-columns:1fr auto;align-items:stretch;font-size:14px}
+.facts dt,.facts dd{padding:5px 0;border-top:1px solid #eaece6;display:flex;align-items:center}
+.facts dt{color:var(--quiet)}
+.facts dd{margin:0;justify-content:flex-end;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding-left:6px}
+.facts :nth-child(-n+2){border:0;color:var(--ink)}
+.facts dd:nth-child(2){color:var(--green);font-size:16px}
+.facts dd.bad{color:var(--warn)}
+#key,#groups p,details p{font-size:14px;color:var(--quiet);margin:11px 0 0}
+#movement{padding:12px 16px;background:#e2eee9;border-left:3px solid var(--green);border-radius:4px;margin:18px 0}
+#groups,details{padding:22px;margin-bottom:16px}
+#groups h2{margin-top:5px}
+#buckets{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 0}
+#buckets>div{background:var(--bg);padding:13px;border-radius:7px}
+#buckets>div:nth-child(2){background:var(--wash)}
+#buckets>div:nth-child(3){background:var(--wash-2)}
+#buckets h3{font-size:14px;margin:0 0 7px}
+#buckets button{min-height:32px;font-size:13px;margin:4px 4px 0 0;padding:4px 8px}
+#buckets button.held{border:1px dashed var(--warn)}
+#focus{line-height:1.6;white-space:pre-line}
+summary{font-weight:600;cursor:pointer}
+@supports(grid-template-rows:subgrid){
+ @media(min-width:741px){
+  #decks{row-gap:0}
+  #decks article{display:grid;grid-row:span 6;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+  .presets{align-items:stretch}
+ }
+}
+@media(max-width:980px){#decks{gap:10px}article{padding:11px}#buckets{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dt,.facts dd,.facts dd:nth-child(2){font-size:13px}.presets{gap:4px}.presets button{font-size:12px}.labels button{font-size:9px}}
+@media(max-width:740px){#decks{grid-template-columns:1fr}#controls{gap:12px}#controls label{margin:0 4px 0 0;font-size:13px}.labels button{font-size:11px}.facts dt,.facts dd,.facts dd:nth-child(2){font-size:14px}.crumb{display:none}header .brand{margin-right:auto}.intro{gap:10px}#groups,details{padding:14px}}
+@media(max-width:500px){#views{display:grid;grid-template-columns:repeat(5,auto);width:100%}#views button{padding:7px 5px}#buckets{gap:6px}#buckets>div{padding:9px}#groups .sizeintro{gap:9px}#inventory{line-height:1.5}#controls label{font-size:12px}header{padding:9px 3%}header button{padding:5px 8px;font-size:12px}.brand{font-size:19px}.brand svg{width:24px}.facts dt,.facts dd,.facts dd:nth-child(2){font-size:13px}.labels button{font-size:9px}.ruler{padding:3px 5px}.presets button{font-size:12px}}
+@media(max-width:369px){.brand{width:100%}header{justify-content:flex-start}.facts dt,.facts dd,.facts dd:nth-child(2){font-size:12px}.presets button{font-size:11px}}
+@media print{header button,#controls,.actions,.slider input,.presets,details,#reset,#clear{display:none}#decks{grid-template-columns:repeat(2,minmax(0,1fr))}body{background:white}main{width:100%}article,#groups{break-inside:avoid}}

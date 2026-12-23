@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Compare vessel maps · Sherd Fit</title>
+<link rel="stylesheet" href="vessel.css">
+<link rel="stylesheet" href="compare_maps.css">
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>Sherd Fit</div>
+ <span class="crumb">Vessel maps</span>
+ <button id="reset" hidden>Start over</button>
+ <button class="primary" id="pick">Add maps…</button>
+ <input hidden type="file" id="incoming" multiple accept=".html,.htm">
+</header>
+<main>
+ <div id="notice" role="status" hidden></div>
+ <section id="welcome">
+  <div class="eyebrow">Offline comparison</div>
+  <h1>How much depends on the drawing?</h1>
+  <p>Compare two sizes or try a second vessel guide. Use maps made from the same saved assembly, with the same wall distance.</p>
+  <div class="drop">
+   <svg viewBox="0 0 236 76" aria-hidden="true"><g stroke="currentColor" fill="none" stroke-width="2"><path d="M7 33 Q10 57 33 63 H75 Q97 57 100 33 M7 33 C7 16 100 16 100 33 C100 50 7 50 7 33Z M123 25 Q128 53 151 63 H201 Q224 53 229 25 M123 25 C123 6 229 6 229 25 C229 44 123 44 123 25Z" stroke-dasharray="4 3"/><path d="M17 41 L42 44 L56 52 L47 63 H33 Q21 59 17 41Z M136 34 L161 37 L175 45 L166 56 H152 Q140 52 136 34Z" stroke="#9a4b29" fill="#e6b589"/></g></svg>
+   <h2>Drop vessel maps here</h2>
+   <p>Choose the <b>review.html</b> file from each saved vessel study. Start with one or add several at once.</p>
+   <button class="primary" id="first">Choose maps…</button>
+  </div>
+  <p class="soft">Everything stays in this browser tab. Reloading clears files added here.</p>
+ </section>
+ <section id="pair" hidden>
+  <div class="intro">
+   <div><div class="eyebrow" id="inventory"></div><h1>Compare vessel maps</h1></div>
+   <div class="actions"><button id="height" title="Find the tested height on the right closest to the left">Closest height on B</button><button id="swap">Swap A and B</button></div>
+  </div>
+  <div id="controls">
+   <div class="seg" id="views" aria-label="Both views">
+    <button data-view="angle">Angle</button><button data-view="plan">Top</button><button data-view="side">Side</button><button data-view="end">End</button><button data-view="base">Base</button>
+   </div>
+   <div class="switches">
+    <label><input type="checkbox" id="lock" checked> Same scale</label>
+    <label><input type="checkbox" id="models" checked> Guides</label>
+    <label><input type="checkbox" id="tags" checked> Numbers</label>
+   </div>
+  </div>
+  <div id="decks"></div>
+  <p id="key"><span id="scale-note"></span> Blue-grey and amber show the guide. Amber marks reconstructed areas where the author supplied that information. Red outlines flag local differences. The overlay shows through the guide.</p>
+  <div id="movement" aria-live="polite"></div>
+  <section id="groups">
+   <div class="sizeintro"><div><span class="eyebrow">Same saved joins</span><h2>Which pieces move in or out?</h2></div><button id="clear" disabled>Clear selection</button></div>
+   <p>Choose a section to follow its visible numbers. A section present in both layouts may sit in different places.</p>
+   <div id="buckets"></div>
+   <p id="focus" role="status"></p>
+  </section>
+  <details>
+   <summary>How to read the comparison</summary>
+   <p>Each percentage changes only the selected guide, including its thickness. The sherds keep their physical dimensions. “Closest height on B” uses the nearest tested Z span, assuming both drawings are upright. This does not put the vessels in a common orientation or register their rims.</p>
+   <p>Wall fit favours agreement across the measured surface. Flat areas can dominate. Wall turns counts pairs of points where the surface changes direction, with both ends agreeing. Each share includes held and unplaced sections in its denominator. These are comparisons of the same observations. They cannot identify a common vessel or a missing percentage.</p>
+   <p>A local difference means less than half of that sherd’s measured wall agrees. Its joined section can still pass. Ambiguity means another distinct position had similar local support. Inspect the original maps for alternative positions, wall cuts, repeated searches and conflicting joins.</p>
+   <p>A guide above the generous scan volume needs more material than these scans can enclose, assuming complete sherd extents, correct units and a valid solid. A guide below it leaves the question open. Marked regions can differ between drawings. Unmarked regions can also be hypothetical.</p>
+   <p>Use Add maps or drop another vessel study onto this page. You need the original <b>review.html</b> of a vessel study, with the crossing checks. The page reads only its saved data. Files added here are local to this tab.</p>
+  </details>
+ </section>
+ <noscript>Enable JavaScript to compare saved maps offline.</noscript>
+</main>
+<template id="card">
+ <article>
+  <div class="pick-row"><b></b><select class="guide"></select></div>
+  <div class="caption"></div>
+  <div class="presets"><button class="native">Original</button><button class="turn">Wall turns</button><button class="fit">Wall fit</button></div>
+  <div class="slider"><input type="range" min="0" step="1"><select class="size"></select></div>
+  <div class="projection">
+   <div class="sheet"><img class="base" alt="Scaled vessel guide"><img class="top" alt="Selected layout of surviving pieces"><div class="labels"></div></div>
+   <span class="none" hidden>No section placed</span>
+   <span class="ruler"><i></i><small></small></span>
+  </div>
+  <dl class="facts"></dl>
+ </article>
+</template>
+<script type="application/json" id="initial">[]</script>
+<script src="compare_maps.js"></script>
+</body>
+</html>
