@@ -51,7 +51,9 @@ or `sherd-fit map`. The guide never participates in the break search.
 `vessel.json` holds the new hypotheses alongside an unchanged copy of
 `placements.json`. Full models for a second wall-turn reading, when present,
 are in `out/fit/turns/models/`. **Compare maps** in the Windows client
-uses saved projections from matching assemblies. No new job is required.
+uses saved projections from matching assemblies. Map jobs also screen
+closed surfaces for self-crossings and record conditional material limits
+for different scan margins. Neither changes the saved assembly.
 
 The following sections document the original benchmark path.
 

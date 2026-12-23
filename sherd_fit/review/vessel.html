@@ -46,7 +46,9 @@
   </div>
   <div id="directions"><b>Changes in wall direction</b><p id="turn-reading"></p><p id="turn-sections"></p></div>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p><p id="layout-check"></p></div>
-  <div id="clay"><b>Could the scans fill this shape?</b><p id="clay-reading"></p><p id="clay-assumption"></p></div>
+  <div id="clay"><b>Could the scans fill this shape?</b>
+   <label class="margin-control" hidden>Scan assumption<select id="map-margin"></select></label>
+   <p id="clay-reading" role="status"></p><p id="clay-assumption"></p></div>
   <div id="cross" hidden><h3>Through the wall</h3><p id="crossnote"></p><img id="cut" alt="Intersection of the sherds and guide with a vertical plane"></div>
  </div>
  <aside>
@@ -84,7 +86,8 @@
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
-  <p class="comparison" id="material"></p>
+  <label class="margin-control" hidden>Scan assumption<select id="table-margin"></select></label>
+  <p class="comparison" id="material" role="status"></p>
   <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th>Above scan limit?</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
  </section>
@@ -102,6 +105,8 @@
  <h3>Could all this material fill the proposed shape?</h3>
  <p>We wrap each active scan separately in its smallest convex enclosure. This includes the empty space across hollows. We add those volumes, counting each scan once, including loose sherds and groups held for review. This gives a generous upper limit if every physical piece lies inside its scan’s enclosure. Incomplete scans can violate that assumption.</p>
  <p>A closed, consistently oriented guide allows a comparison to its solid clay volume. The space the vessel could hold is excluded. This assumes the model represents a valid solid, without self-intersections. A shortfall applies only to the precise guide, scale and thickness shown. The result never changes a placement or estimates a missing percentage.</p>
+ <p>Change the scan assumption to test an upper limit within narrow bands. The selected distance must cover every point on every real surface, including fractures. Scanner precision alone cannot establish this. A gap larger than the allowance can invalidate the limit. The wall distance used to fit a drawing is a different setting.</p>
+ <p>For each scan we take 128 parallel bands, allow for the chosen distance along and across them, and wrap the projected triangles in each band. We add the volumes of these envelopes and use the tightest of three perpendicular directions. This works even on an open mesh if the stated assumption holds. Empty parts of the envelopes still count.</p>
  <h3>Why compare wall turns?</h3>
  <p>Flat sherds can fit many places and different vessels. Wall fit favours total agreement, including these broad areas. Wall turns compares the same layouts using only pairs of points on one rigid section or loose sherd. The two buttons can favour different sizes. Both readings are exploratory.</p>
  <p id="turn-method"></p>
@@ -109,7 +114,7 @@
  <h3>What counts towards coverage?</h3><p id="samples"></p>
  <p>Only one position per group is included. Regions with no sherd stay empty. Reference size is ranked by how much observed wall is supported, with a penalty for poorly matching members. A larger footprint alone does not improve the score. The score ranks the trials. It cannot provide a probability of a match.</p>
  <h3>How certain is a position?</h3>
- <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout screens for competing claims on the same clay. New placements with a detected surface crossing or a shared solid interior are rejected. Small crossings can occur along an existing scanned join. A solid overlap or a deeper suspected clash puts that entire section on hold. Incomplete scans can conceal other overlaps.</p>
+ <p>“Several positions” means another distinct placement had comparable local support before fitting the rest. Flat floors and repeating curves often have many such positions. Other options may also exist. The layout screens for competing claims on the same clay. New placements with a detected surface crossing or a shared solid interior are rejected. Small crossings can occur along an existing scanned join. If a scan crosses itself, a winding measurement can suggest a clash without establishing a solid. Both clear and suspected deep overlaps put the entire section on hold. Incomplete scans can conceal other overlaps.</p>
  <p id="checks"></p>
  <h3>Files and dimensions</h3><p id="sources"></p><p id="extra-export"></p>
 </dialog>

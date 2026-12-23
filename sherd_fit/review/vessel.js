@@ -20,7 +20,7 @@ const names={proposed:"Possible position",ambiguous:"Several positions",overlap:
 const reasons={
   proposed:"One position stood out in this search. Other placements may still be possible.",
   ambiguous:"Several distinct positions give similar local agreement. Neighbours can rule some of them out.",
-  overlap:"Two scans already intersect inside this section. It is shown separately and excluded from the layout.",
+  overlap:"Two scans may intersect inside this section. It is shown separately and excluded from the layout.",
   competing:"There were possible positions, but other sections claimed that space.",
   weak:"No position met the wall comparison rule. A local design difference, the size or a proposed join could explain this.",
   insufficient:"The scan did not supply enough paired wall samples for this comparison."
@@ -44,7 +44,10 @@ const shortNames={angle:"Angle",plan:"Top",base:"Base",side:"Side",end:"End"};
 const partTitle=p=>p.id.startsWith("A") ? "Section "+p.id : "Sherd "+number(p.id);
 const sizeText=i=>percent(R.trials[i].scale);
 const suspect=R.internal.suspected||[];
-const caution=x=>"A crossing between "+number(x.first)+" and "+number(x.second)+" suggests a deeper clash. An open or inconsistent scan prevents a solid measurement.";
+const caution=x=>"Check "+number(x.first)+" and "+number(x.second)+". "+
+  (x.self_crossing?"A point appears inside both scans and is about "+x.clearance_mm.toFixed(2)+
+   " mm from the nearer surface. A self-crossing prevents a solid measurement.":
+   "The surfaces cross and a local test suggests a deeper clash. An open or inconsistent scan prevents a solid measurement.");
 const warn=R.internal.found.map(x=>number(x.first)+" and "+number(x.second)+" overlap by a shared volume containing a "+(2*x.radius_mm).toFixed(2)+" mm ball.");
 document.title=ref.file+" · Sherd Fit";
 put("heading",ref.file);
@@ -56,25 +59,49 @@ put("samples","The footprint estimates the share of the reference surface near a
   R.trials[best].footprint.samples.toLocaleString("en-AU")+" samples counts once, even when two pieces are close. This includes the inside and outside. It is not a measurement of how much of the original vessel survived.");
 put("sources","The scan unit is "+R.input_units+" and the model unit is "+ref.units+
   ". Distances are in millimetres. The model is scaled uniformly about its centre, including thickness. See vessel.json for positions, map.csv for scan readings and sizes.csv for all sizes.");
-put("checks","Within existing sections, "+R.internal.tested+" pairs were eligible for the solid test. "+
-  R.internal.skipped+" pairs lacked two suitable closed surfaces. "+warn.concat(suspect.map(caution)).join(" "));
+const folded=Object.entries(R.scans).filter(([,s])=>s.self_crossing_mm!=null).map(([id])=>number(id));
+put("checks","Within existing sections, "+R.internal.tested+" pairs had closed, consistently wound surfaces for a winding check. "+
+  R.internal.skipped+" pairs lacked those surfaces. "+
+  (folded.length?"The surface crosses itself on "+folded.join(", ")+". These scans cannot certify a solid. ":"")+
+  warn.concat(suspect.map(caution)).join(" "));
 const clay=R.clay;
-const limit=clay.total_mm3;
-const problem=!clay.guide_usable?"This guide lacks a reliable closed volume.":limit===null?
+const problem=ref.self_crossing_mm!=null?"The guide crosses itself. Its solid volume is unreliable.":
+  !clay.guide_usable?"This guide lacks a reliable closed volume.":clay.total_mm3===null?
   "An enclosure could not be measured for "+clay.unavailable.map(number).join(", ")+".":"";
-put("material",R.eligible+" active scans give a rough clay estimate of "+cc(R.scan_volume_mm3)+
-  ". "+R.unclosed+" failed the closed-solid check. "+
-  (problem?problem:"Enclosing each scan separately, including hollow spaces, gives a generous limit of "+cc(limit)+
-  ". A guide above that limit requires more clay than the scans can enclose. This assumes each scan captures the full extent of its sherd and the guide is a valid solid. The model’s thickness changes with scale."));
+const margins=clay.margins||[];
+let assumption=-1;
+const exceedsAt=i=>assumption<0?clay.sizes[i].exceeds_enclosures:clay.sizes[i].exceeds_bands[assumption];
+if(!problem&&margins.length){
+  const selects=[$("map-margin"),$("table-margin")];
+  for(const picker of selects){
+    picker.parentElement.hidden=false;
+    picker.add(new Option("Full extent in each enclosure","-1"));
+    margins.forEach(({margin_mm},i)=>picker.add(new Option("Every surface within "+margin_mm+" mm",String(i))));
+    picker.onchange=()=>{
+      assumption=Number(picker.value);
+      for(const other of selects)other.value=picker.value;
+      stats();
+    };
+  }
+}
 function inventory(t){
-  const exceeds=clay.sizes[chosen].exceeds_enclosures;
+  const exceeds=exceedsAt(chosen);
+  const item=margins[assumption];
+  const limit=item?item.upper_mm3:clay.total_mm3;
+  const premise=item?"Every point on the real surface of every sherd, including its breaks, must lie within "+
+    item.margin_mm+" mm of a scan triangle. Check for missing scan areas. This is an assumption about the scans, separate from wall fit.":
+    "Each physical sherd must lie entirely inside its scan’s convex enclosure.";
+  const detail=item?"Wrapping "+clay.bands+" bands on each of the "+R.eligible+" active scans gives a combined upper limit of "+
+    cc(limit)+".":"The combined convex enclosures of all "+R.eligible+" active scans hold "+cc(limit)+", including empty space across hollows.";
+  const observed=R.eligible+" active scans give a rough clay estimate of "+cc(R.scan_volume_mm3)+
+    ". "+R.unclosed+" failed the edge closure or orientation check. "+
+    (folded.length?folded.length+" other scans have self-crossings. ":"");
+  put("material",observed+(problem?problem:detail+" "+premise+" The comparison assumes a valid solid guide, with thickness scaled too."));
   $("clay").classList.toggle("short",exceeds===true);
-  put("clay-reading",problem||("The guide at "+percent(t.scale)+" needs "+cc(t.volume_mm3)+
-    " of clay. The combined convex enclosures of all "+R.eligible+" active scans hold "+cc(limit)+
-    ", including empty space across hollows."));
+  put("clay-reading",problem||("The guide at "+percent(t.scale)+" needs "+cc(t.volume_mm3)+" of clay. "+detail));
   put("clay-assumption",problem?"Check units and the original surfaces before drawing conclusions.":
-    exceeds?"If each enclosure contains the full sherd, there is too little clay for this exact solid model. A thinner wall, different shape or smaller size can change the result.":
-    "The guide is within the generous limit. This cannot establish completeness or a common vessel.");
+    premise+(exceeds?" Under this assumption there is too little clay for this exact solid model. A thinner wall, different shape or smaller size can change the result.":
+    " The guide is within this limit. Completeness and common origin remain unresolved."));
 }
 put("score-note","Wall fit favours agreement in a simultaneous layout. "+
   (R.comparable.length?"Other sizes within 5% of its score are "+R.comparable.map(percent).join(", ")+". ":"")+
@@ -131,10 +158,11 @@ function stats(){
   if((chosen===best&&R.scale_edge)||(chosen===turn&&R.trials.length>1&&(turn===0||turn===R.trials.length-1)))notes.push("Highest score at a range limit.");
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
+  if(ref.self_crossing_mm!=null) notes.push("The drawing crosses itself. Its material volume is unavailable.");
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   if(suspect.length) notes.push("Check possible clashes on "+suspect.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   put("layout-check",t.overlap.surface_pairs+" pairs across separate sections or loose sherds were screened for crossings. "+
-    t.overlap.tested+" also had two suitable closed surfaces. This check cannot establish full clearance.");
+    t.overlap.tested+" pairs also had a winding check. This cannot establish full clearance.");
   if(!notes.length) notes.push("A possible layout. Uncovered areas remain open.");
   put("alert",notes.join(" "));
   const check=t.sensitivity,tw=t.turns;
@@ -164,7 +192,7 @@ function stats(){
     const values=[sizeText(i)+(i===best?" · wall fit":"")+(i===turn?" · turns":"")+(i===native?" · original":""),
       dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),reading(v.turns.fraction),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
       marked?v.sensitivity.without_marked.count:"Unmarked",clay.guide_usable?cc(v.volume_mm3):"Unavailable",
-      clay.sizes[i].exceeds_enclosures===null?"—":clay.sizes[i].exceeds_enclosures?"Yes":"No"];
+      exceedsAt(i)===null?"—":exceedsAt(i)?"Yes":"No"];
     values.forEach((val,n)=>{
       const td=node("td",String(val));
       if(n===4){

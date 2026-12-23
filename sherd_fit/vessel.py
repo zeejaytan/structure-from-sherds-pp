@@ -14,6 +14,8 @@ import trimesh
 
 from .geometry import Mesh, dot, move, unit
 from .intake import UNITS, EXTENSIONS, digest
+from .vessel_bounds import boundary_limits
+from .vessel_surface import self_crossing
 from .walls import _walls
 
 
@@ -48,9 +50,12 @@ def measures(mesh):
     tri = v[f] - v.mean(axis=0)
     area_normal = .5 * np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     axes = (area_normal * tri.mean(axis=1)).sum(axis=0)
+    closed = bool(surface.is_watertight and surface.is_winding_consistent)
+    # Consistent edge orientation does not exclude folded or doubled surfaces.
+    piercing = self_crossing(Mesh(v, f)) if closed else None
     return dict(area_mm2=float(np.linalg.norm(area_normal, axis=1).sum()),
                 volume_mm3=float(abs(axes.mean())), axis_spread_mm3=float(np.ptp(axes)),
-                closed=bool(surface.is_watertight and surface.is_winding_consistent),
+                closed=closed, self_crossing_mm=piercing,
                 extent_mm=np.ptp(v, axis=0).tolist())
 
 
@@ -155,6 +160,7 @@ def prepare_skin(spec):
     mesh = Mesh.read(path, factor)
     transform = np.eye(4) if piece["pose"] is None else np.asarray(piece["pose"])
     stats = measures(mesh)
+    stats["boundary_limits_mm3"] = boundary_limits(mesh)
     xyz, normals, area = mesh.sample(lambda a: np.clip(round(a/.36**2), 6000, 255000), seed=24)
     core, axis, width = _walls(xyz, normals, cKDTree(xyz), np.sqrt(area/len(xyz)))
     rng = np.random.default_rng(23103)

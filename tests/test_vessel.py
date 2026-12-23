@@ -63,6 +63,74 @@ class MeasureTest(unittest.TestCase):
         self.assertAlmostEqual(v["volume_mm3"], 42*30*6)
         self.assertFalse(measures(Mesh(m.v, m.f[2:]))["closed"])
 
+    def test_closed_edges_do_not_guarantee_usable_volume(self):
+        from sherd_fit.vessel_clay import clay_check
+        from sherd_fit.vessel_surface import self_crossing
+        first = trimesh.creation.box([10., 8., 12.])
+        second = trimesh.creation.box([5., 7., 6.])
+        second.apply_translation([3.5, 1.4, .23])
+        folded = trimesh.util.concatenate([first, second])
+        mesh = Mesh(folded.vertices, folded.faces)
+        single = Mesh(first.vertices, first.faces)
+        info = measures(mesh)
+        self.assertTrue(info["closed"])
+        self.assertIsNotNone(info["self_crossing_mm"])
+        self.assertIsNone(self_crossing(single))
+        # Just touching along an edge cannot establish a proper crossing.
+        other = second.copy()
+        other.apply_translation([4., 6.1, 0.])
+        pair = trimesh.util.concatenate([first, other])
+        self.assertIsNone(self_crossing(Mesh(pair.vertices, pair.faces)))
+        limit = clay_check({"S001": single}, info, [dict(scale=1., volume_mm3=5000.)])
+        self.assertFalse(limit["guide_usable"])
+        self.assertIsNone(limit["sizes"][0]["exceeds_enclosures"])
+
+    def test_confirmed_crossings_need_two_strict_interiors(self):
+        from sherd_fit.vessel_surface import _exact_hit
+        tri = [[0., 0., 0.], [4., 0., 0.], [0., 4., 0.]]
+        self.assertTrue(_exact_hit([[1., 1., -1.], [1., 1., .25]], tri))
+        self.assertFalse(_exact_hit([[2., 2., -1.], [2., 2., 1.]], tri))
+        self.assertFalse(_exact_hit([[1., 1., 0.], [1., 1., 1.]], tri))
+        self.assertFalse(_exact_hit([[1., 1., -1.], [1., 1., -.25]], tri))
+        self.assertFalse(_exact_hit([[0., 0., 0.], [2., 2., 0.]], tri))
+
+    def test_a_self_crossing_retains_a_warning_without_a_solid_claim(self):
+        from sherd_fit.mapping import classify_overlaps
+        hit = dict(first="S001", second="S002", radius_mm=.8, status="inside", units=["A01", "A01"])
+        data = dict(found=[hit], suspected=[])
+        parts = {"S001": dict(self_crossing_mm=None), "S002": dict(self_crossing_mm=[2., 3., 1.])}
+        classify_overlaps(data, parts)
+        self.assertEqual(data["found"], [])
+        self.assertEqual(data["suspected"][0]["clearance_mm"], .8)
+        self.assertEqual(data["suspected"][0]["self_crossing"], ["S002"])
+        self.assertNotIn("radius_mm", data["suspected"][0])
+        self.assertEqual(data["suspected"][0]["units"], ["A01", "A01"])
+
+    def test_band_envelopes_include_cut_edges_and_the_real_offset(self):
+        from sherd_fit.vessel_bounds import boundary_limits, MARGINS
+        from sherd_fit.vessel_clay import clay_check
+        box = trimesh.creation.box([13., 18., 29.])
+        real = Mesh(box.vertices, box.faces)
+        # No vertices in any interior band. Intersections still define its rectangle.
+        test = boundary_limits(real, count=32)
+        for d, v in zip(MARGINS, test, strict=True):
+            axes = [13., 18., 29.]
+            limits = [(x+2*d)*(a*b+2*d*(a+b)+np.pi*d*d)
+                      for x, a, b in (np.roll(axes, i) for i in range(3))]
+            self.assertAlmostEqual(v, min(limits), places=6)
+        translation = rigid(Rotation.from_rotvec([.4, .1, .2]).as_matrix(), [340., 781., -132.])
+        shifted = Mesh(move(translation, real.v), box.faces)
+        np.testing.assert_allclose(boundary_limits(shifted, count=32), test, atol=1.e-6)
+        scans = {"S001": real, "S002": shifted}
+        stats = {k: {"boundary_limits_mm3": test} for k in scans}
+        v = 2*test[3]
+        result = clay_check(scans, measures(real), [dict(scale=1., volume_mm3=v)], stats)
+        self.assertAlmostEqual(result["margins"][3]["upper_mm3"], v)
+        self.assertTrue(result["sizes"][0]["exceeds_enclosures"])
+        self.assertEqual(result["sizes"][0]["exceeds_bands"][:4], [True, True, True, False])
+        stats["S002"]["boundary_limits_mm3"] = None
+        self.assertFalse(clay_check(scans, measures(real), [], stats)["margins"])
+
     def test_upper_estimate_includes_each_active_scan_once(self):
         from sherd_fit.vessel_clay import clay_check
         box = trimesh.creation.box(extents=[2., 4., 3.])
@@ -277,6 +345,10 @@ class MapProductTest(unittest.TestCase):
             self.assertNotIn("A tray </script>", page)
             self.assertNotIn("/*PAYLOAD*/", page)
             self.assertIn("data:image/", page)
+            self.assertIn('id="map-margin"', page)
+            self.assertIn('id="table-margin"', page)
+            self.assertEqual(len(report["clay"]["margins"]), 8)
+            self.assertIn("guide_exceeds_upper_at_1mm", (out/"sizes.csv").read_text())
             self.assertIn(':S001-0"', page)
             self.assertIn('"repeat1-3"', page)
             self.assertEqual(len(report["stability"]["1"]["repeats"]), 4)

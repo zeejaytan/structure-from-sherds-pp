@@ -58,15 +58,15 @@ def prepare_tray(source, data, workers, progress=print):
     if not cfg:
         raise ValueError("there are no distinct active sherds in this tray")
     tasks = [(Path(source)/p["file"], data["mm_per_unit"], p) for p in cfg.values()]
-    progress(f"Measuring the surviving walls on {len(cfg)} scans")
+    progress(f"Measuring the walls and surface limits of {len(cfg)} scans")
     if workers > 1:
         with ProcessPoolExecutor(min(workers, len(tasks))) as pool:
             parts = list(pool.map(prepare_skin, tasks))
     else:
         parts = list(map(prepare_skin, tasks))
     groups = sections(data, parts)
-    # Every surface participates in the crossing test. Only closed scans
-    # can establish a positive shared interior.
+    # Every surface participates in the crossing test. Edge closure permits
+    # a winding check but cannot by itself establish a valid solid.
     meshes, placed, pieces = {}, [], {}
     for g in groups:
         for p in g.parts:
@@ -79,8 +79,23 @@ def prepare_tray(source, data, workers, progress=print):
     progress("Checking for overlaps inside existing sections")
     diagnostics = paired_witnesses(placed, False)
     diagnostics["crossings"], diagnostics["suspected"] = internal_crossings(groups, meshes)
+    classify_overlaps(diagnostics, pieces)
     held = {hit["units"][0] for hit in diagnostics["found"]+diagnostics["suspected"]}
     return Tray(data, groups, meshes, diagnostics, held, pieces)
+
+
+def classify_overlaps(diagnostics, pieces):
+    """Keep a local winding warning on a folded mesh without certifying a solid."""
+    solids = []
+    for hit in diagnostics["found"]:
+        affected = [k for k in (hit["first"], hit["second"]) if pieces[k].get("self_crossing_mm") is not None]
+        if affected:
+            warning = dict(hit, status="suspected", self_crossing=affected)
+            warning["clearance_mm"] = warning.pop("radius_mm")
+            diagnostics["suspected"].append(warning)
+        else:
+            solids.append(hit)
+    diagnostics["found"] = solids
 
 
 def _init(index, groups, tolerance):
@@ -228,7 +243,7 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 comparable=[t["scale"] for t in others],
                 scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
                 tolerance_mm=tolerance, trials=results, turn_check=turns, alternative=alternative,
-                clay=clay_check(tray.meshes, vessel.info, trials),
+                clay=clay_check(tray.meshes, vessel.info, trials, tray.pieces),
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
                 seconds=round(seconds, 3))
@@ -347,12 +362,15 @@ def _tables(folder, report):
         _write_positions(folder/"turns.csv", report["alternative"])
     with (folder/"sizes.csv").open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
+        margins = report["clay"].get("margins", [])
         writer.writerow(["size_percent", "x_mm", "y_mm", "z_mm", "mapped", "ambiguous",
                          "supported_scan_fraction", "close_scan_fraction", "guide_footprint_fraction",
                          "guide_volume_cm3", "score", "optimisation", "share_of_support_on_flagged_faces",
                          "mapped_without_flagged_support", "mapped_at_2mm", "turn_pair_support",
                          "turn_pair_support_unmarked", "turn_pair_support_2mm",
-                         "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls"])
+                         "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls",
+                         *[f"upper_at_{x['margin_mm']:g}mm_cm3" for x in margins],
+                         *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins]])
         limit = report["clay"]["total_mm3"]
         for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
@@ -361,7 +379,8 @@ def _tables(folder, report):
                              t["objective"], t["optimisation"], t["sensitivity"]["marked_share"],
                              t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"],
                              t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"],
-                             limit/1000. if limit is not None else "", test["exceeds_enclosures"]])
+                             limit/1000. if limit is not None else "", test["exceeds_enclosures"],
+                             *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", [])])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -404,6 +423,9 @@ The clay check compares a solid guide against a generous upper estimate
 using the convex hull of each active scan. It assumes each scan captures
 the full extent of its sherd. Blank comparisons are unavailable. The
 check cannot measure the fraction of pottery missing or establish origin.
+Change Scan assumption to test a distance between the scan and the real
+surface, including every break. The scan margin is not the wall distance
+used to fit a guide. Read Method before interpreting a shortfall.
 
 In models/ the guide is hypothetical and separate from measured material.
 Guide.obj and Surviving.obj share millimetres and the same reference frame.

@@ -137,3 +137,6 @@ dialog .close{float:right;margin-left:12px}
 #clay.short{background:#fcf1e4}
 #clay.short b{color:#844124}
 #repeat-rows td span{display:block;font-size:12px;color:var(--quiet);margin-top:4px}
+.margin-control{width:fit-content;max-width:100%;margin:10px 0;padding:7px 10px;background:#eef3ef;border-radius:6px;font-size:13px;font-weight:600}
+.margin-control select{max-width:100%;min-width:0;background:var(--paper);color:var(--ink);font:14px "Segoe UI",sans-serif;border:1px solid var(--line);border-radius:5px;padding:6px 8px}
+.margin-control select:focus-visible{outline:3px solid #cc753a;outline-offset:2px}

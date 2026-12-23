@@ -77,7 +77,10 @@ defensible tolerance and keep it fixed across competing drawings.
   deliberately generous volume for every active sherd, including loose
   and held pieces. A shortfall can exclude one exact size, thickness and
   shape if the scan outlines are complete. Passing the check leaves the
-  question open. An open guide or a flat scan can make it unavailable.
+  question open. An open guide, a detected self-crossing on the guide or
+  a flat scan can make it unavailable. **Scan assumption** tests the effect
+  of missing areas on a scan. A number here must cover every part of the
+  physical surface. Keep the default unless testing a specific assumption.
 
 Treat every part of the model as a hypothesis. For a PLY with a binary
 per-vertex property named `guessed`, amber marks faces with at least one
@@ -172,7 +175,7 @@ the source files and refuses to reuse an output directory.
 | `vessel.json` | Guide hash, unit conversions, scores for all sizes, local alternatives, transforms, repeat checks and positions for each detailed study. |
 | `map.csv` | One row per input file at the wall-fit size. Blank distances indicate no position in this layout. |
 | `turns.csv` | Equivalent rows when wall turns favours a different size. |
-| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and the volume check. Blank checks are unavailable. Fractions run from zero to one. |
+| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and volume checks at each scan margin. Blank checks are unavailable. Fractions run from zero to one. |
 | `models/Guide.obj` | Separate hypothetical vessel at the wall-fit size, with MTL. |
 | `models/Surviving.obj`, `models/Surviving.glb` | Only the sherds placed at that size. Omitted for an empty layout. |
 | `models/Study.glb` | Guide and scans as distinct objects. Hide the guide to inspect gaps. |
@@ -249,7 +252,9 @@ supplied. Empty space has no cost.
 
 A small crossing inside a previously joined section is recorded separately,
 since two scans can interpenetrate slightly at a proposed physical join.
-For closed scans a common ball of radius at least 0.35 mm triggers a hold.
+On closed scans a point at least 0.35 mm from both surfaces, with absolute
+winding numbers within 0.001 of one, triggers a hold. A detected self-crossing
+on either scan makes this a suspected clash.
 For an open or inconsistently wound scan, a proper crossing plus a sample
 at least 0.35 mm from both surfaces with absolute winding numbers within
 0.005 of one triggers a suspected-clash hold. The latter cannot establish
@@ -304,6 +309,53 @@ unscanned edges, a self-intersecting guide or changed wall thickness can
 invalidate the interpretation. The ordinary triangle integral on open
 scans is only a rough diagnostic. Neither number changes the search.
 The check never estimates a missing percentage.
+
+### If the scan missed a surface
+
+The optional [band calculation](../sherd_fit/vessel_bounds.py) makes a
+different assumption. Every point on the real boundary, including both
+faces and the fractures, must lie within $d$ mm of a scan triangle. This is
+a one-way condition. Extra measured material can increase the allowance.
+An open mesh does not prevent this calculation, but a hole can violate its
+assumption. The selected margin is independent of the fitting tolerance.
+
+Take one of the three principal directions of the distinct scan vertices.
+Divide the span, extended at each end by $d$, into 128 bands. For a band
+$[a,b]$, clip the scan triangles to $[a-d,b+d]$. This requires the points
+where edges cross either clipping plane as well as the vertices inside.
+Project perpendicular to the chosen direction and take the convex hull
+$P$. The projection of every real boundary point in the original band must
+lie within $d$ of $P$. Any interior point in the band is between two
+boundary points on a line parallel to the cutting planes. The padded
+polygon contains the whole projected line segment by convexity.
+
+For area $A$ and perimeter $L$ the area of the expanded hull is
+$A+dL+\pi d^2$. Each straight edge contributes a strip and the rounded
+corners together form a disc. See [Lotz and Tropp, Figure 2.1](https://tropp.caltech.edu/reports/LT20-Sharp-Phase-TR.pdf#page=4)
+and the area and perimeter conventions in [SciPy ConvexHull](https://docs.scipy.org/doc/scipy-1.15.2/reference/generated/scipy.spatial.ConvexHull.html).
+For degenerate projections use a padded bounding rectangle. Empty
+projections contribute zero. The resulting upper limit is
+
+$$
+U(d)=\sum_i\min_{k\in\{1,2,3\}}\sum_j (b_j-a_j)
+\big(A_{ijk}+d L_{ijk}+\pi d^2\big).
+$$
+
+The inner sum is over nonempty bands $j$ of sherd $i$ along direction $k$.
+Each orientation gives a valid enclosure under the same assumption. The
+smallest is the tightest. Band boundaries shift as $d$ changes, so apply
+any tighter upper limit from a larger tested margin to smaller margins
+as well. This preserves a nondecreasing upper limit. The app offers
+0, 0.1, 0.25, 0.5, 0.75, 1, 1.5 and 2 mm. Zero assumes the real boundary
+is on the scan. None is selected by default.
+
+A proper crossing within an otherwise closed guide suppresses the volume
+comparison. The test uses a floating point search and confirms a candidate
+by strict determinant signs after scaling the stored vertex coordinates
+to integers. The same check on closed scans qualifies local winding
+warnings. A missed crossing, a coplanar intersection or a disconnected
+shell with wrong orientation can still invalidate a solid interpretation.
+The full scan hulls and band limits use geometry without signed volume.
 
 ### Ambiguity and stability
 

@@ -42,7 +42,35 @@ class Surface:
         return self.mesh.v[self.mesh.f[mask]]
 
 
-def _edge_hits(p, q, triangles):
+def _exact_hit(edge, triangle):
+    """Confirm a candidate with exact signs on the stored floating point vertices.
+
+    Doubles have power-of-two denominators, so a common integer scale preserves
+    every sign. Cramer's rule needs no division for the strict interior tests.
+    """
+    def diff(a, b):
+        return tuple(x-y for x, y in zip(a, b))
+
+    def det(a, b, c):
+        return (a[0]*(b[1]*c[2] - b[2]*c[1]) - a[1]*(b[0]*c[2] - b[2]*c[0])
+                + a[2]*(b[0]*c[1] - b[1]*c[0]))
+
+    rows = [[float(x).as_integer_ratio() for x in v] for v in (*triangle, *edge)]
+    scale = max(d for row in rows for _, d in row)
+    a, b, c, p, q = [tuple(n*(scale//d) for n, d in row) for row in rows]
+    direction, e, f, h = diff(q, p), diff(b, a), diff(c, a), diff(a, p)
+    den = det(direction, e, f)
+    if not den:
+        return False
+    t = det(h, e, f)
+    u = -det(direction, h, f)
+    v = -det(direction, e, h)
+    if den < 0:
+        den, t, u, v = -den, -t, -u, -v
+    return 0 < t < den and u > 0 and v > 0 and u + v < den
+
+
+def _edge_hits(p, q, triangles, confirm=False):
     """Barycentric segment/triangle test for a batch of corresponding pairs."""
     a, b, c = triangles.transpose(1, 0, 2)
     d, u, v = q-p, b-a, c-a
@@ -57,18 +85,58 @@ def _edge_hits(p, q, triangles):
     x, y, t = dot(s, h)*inv, dot(d, r)*inv, dot(v, r)*inv
     eps = 1.e-7
     valid &= (x > eps) & (y > eps) & (x+y < 1.-eps) & (t > eps) & (t < 1.-eps)
-    if valid.any():
-        i = np.argmax(valid)
-        return (p[i] + d[i]*t[i]).tolist()
+    for i in np.flatnonzero(valid):
+        if not confirm or _exact_hit((p[i], q[i]), triangles[i]):
+            return (p[i] + d[i]*t[i]).tolist()
     return None
 
 
-def _paired(left, right):
+def _paired(left, right, confirm=False):
     for a, b in ((left, right), (right, left)):
         for i, j in ((0, 1), (1, 2), (2, 0)):
-            p = _edge_hits(a[:, i], a[:, j], b)
+            p = _edge_hits(a[:, i], a[:, j], b, confirm)
             if p is not None:
                 return p
+    return None
+
+
+def self_crossing(mesh):
+    """Find one strict piercing within a scan or guide, in its own mm frame.
+
+    Bounding balls cover the triangles, including very unequal face sizes.
+    Query larger faces against smaller buckets. Within a bucket each pair is
+    tested only once. A shared edge or vertex alone is not a piercing.
+    """
+    triangles = mesh.v[mesh.f]
+    centres = triangles.mean(axis=1)
+    radii = np.linalg.norm(triangles-centres[:, None, :], axis=2).max(axis=1)
+    lo, hi = triangles.min(axis=1), triangles.max(axis=1)
+    levels = np.ceil(np.log2(np.maximum(radii, .1))).astype(int)
+    for level in np.unique(levels):
+        ids = np.flatnonzero(levels == level)
+        tree = cKDTree(centres[ids])
+        larger = np.flatnonzero(levels >= level)
+        for start in range(0, len(larger), 2048):
+            block = larger[start:start+2048]
+            lengths = tree.query_ball_point(centres[block], radii[block] + 2.**level, return_length=True)
+            # Keep peak memory bounded on unusually dense or coincident meshes.
+            step = max(1, 200000//max(1, int(lengths.max())))
+            for offset in range(0, len(block), step):
+                ix = block[offset:offset+step]
+                counts = lengths[offset:offset+step]
+                if not counts.sum():
+                    continue
+                near = tree.query_ball_point(centres[ix], radii[ix] + 2.**level)
+                i = np.repeat(ix, counts)
+                j = ids[np.concatenate([v for v in near if v])]
+                mask = (levels[i] > level) | (i < j)
+                for k in range(3):
+                    mask &= (hi[i, k] >= lo[j, k]) & (lo[i, k] <= hi[j, k])
+                i, j = i[mask], j[mask]
+                for n in range(0, len(i), 12000):
+                    hit = _paired(triangles[i[n:n+12000]], triangles[j[n:n+12000]], confirm=True)
+                    if hit is not None:
+                        return hit
     return None
 
 
