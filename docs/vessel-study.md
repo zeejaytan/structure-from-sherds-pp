@@ -92,6 +92,8 @@ The marked regions may be useful and unmarked regions may also be wrong.
 
 Select a completed map in **Recent trays** and choose **Compare maps**.
 The selected map and up to three recent, distinct guides open locally.
+The client skips missing or changed neighbouring reviews. If the selected
+file differs from its receipt the comparison stops.
 Only studies with the same tray, saved placements and wall distance can
 appear together. **Hide maps** filters the list to make the original
 assembly easy to find. **Joins** returns to its review when the original
@@ -113,9 +115,19 @@ guides upright. It leaves any height difference visible. The views share
 a camera direction. They do not register axes, rims or bases to one another.
 
 Select a sherd number or a group below the views. A group on both drawings
-can be in two very different places. The section list also includes pieces
-that neither layout could place. Return to the individual map to inspect
-cross-sections and alternatives before judging a position.
+can be in two very different places. At sizes with repeat checks the tables
+show how much the section moved across the measured wall points. The Z
+component is part of that distance. Read each table against its own
+starting position. A blank placement can still appear in a repeat search.
+The section list includes pieces that neither layout could place.
+Return to the individual map to inspect cross-sections and alternatives.
+
+When both studies have the same material limits, **Scan assumption** applies
+one condition to both. Try the largest surface gap that you can defend
+from inspection. The volume test leaves the selected sizes and positions
+unchanged. If either study lacks a comparable set of distances, the viewer
+returns to the full enclosures where available. A guide without the
+self-crossing check or without a usable solid volume shows **Unavailable**.
 
 To save a portable comparison, give the offline utility the original maps
 and a new HTML path. The Windows button keeps a local copy under

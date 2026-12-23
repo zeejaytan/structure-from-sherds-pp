@@ -95,7 +95,7 @@ class ClientChecks(unittest.TestCase):
         from sherd_fit.compare_maps import comparison, VIEWS
         import base64
 
-        def saved(label, sha, joins="1"*64, tolerance=4., checked=True, tray="2"*64):
+        def saved(label, sha, joins="1"*64, tolerance=4., checked=True, tray="2"*64, material=False):
             dest = self.folder/label
             dest.mkdir()
             turns = dict(preferred=None, min_mm=20., angle_deg=70., draws=65536, population={"S001": 0})
@@ -110,6 +110,15 @@ class ClientChecks(unittest.TestCase):
                                        observed_support=0., close_support=0., footprint=dict(fraction=0.),
                                        sensitivity=dict(at_2mm={"count": 0}, without_marked={"count": 0}),
                                        overlap=dict(surface_pairs=0, found=[]), turns=dict(fraction=None))])
+            if material:
+                record["reference"]["self_crossing_mm"] = None
+                record["trials"][0]["volume_mm3"] = 950.
+                record["clay"] = dict(total_mm3=1000., guide_usable=True,
+                                      margins=[dict(margin_mm=.5, upper_mm3=900.)],
+                                      sizes=[dict(exceeds_enclosures=False, exceeds_bands=[True])])
+                record["stability"] = {"0": dict(
+                    radius_mm=8., consistent_count=0, repeats=[dict(poses={})],
+                    groups={"S001": dict(seen=0, returned=0, rms_mm=[], z_rms_mm=[])})}
             gallery = dict(dims=[700, 540], cameras=dict.fromkeys(VIEWS, [0, 0, 1, [0, 0, 0]]),
                            backgrounds=dict.fromkeys(VIEWS, "data:image/png;base64,AAAA"),
                            frames=dict(size0=dict(views=dict.fromkeys(VIEWS))))
@@ -122,16 +131,21 @@ class ClientChecks(unittest.TestCase):
                               guide=dict(tolerance_mm=tolerance, units="cm"),
                               sha256={"review.html": client._digest(page)})
 
-        a = saved("A", "a"*64)
+        a = saved("A", "a"*64, material=True)
         b = saved("B", "b"*64)
         changed = saved("Revision", "c"*64, joins="4"*64)
         distance = saved("Distance", "d"*64, tolerance=1.)
         other = saved("Other tray", "e"*64, tray="5"*64)
         old = saved("Earlier", "f"*64, checked=False)
         duplicate = saved("Duplicate", "a"*64)
-        records = [old, other, distance, duplicate, b, changed, a]
+        edited = saved("Edited", "b"*64)
+        (edited[0]/"review.html").write_bytes(b"edited")
+        absent = (self.folder/"Moved", edited[1])
+        records = [old, other, distance, duplicate, edited, absent, b, changed, a]
         with patch.object(client, "ARTIFACTS", self.folder/"archive"):
             with patch.object(client, "call", side_effect=AssertionError):
+                with self.assertRaisesRegex(ValueError, "receipt"):
+                    client.compare_saved(edited, records)
                 view = client.compare_saved(a, records)
                 self.assertEqual(view, client.compare_saved(a, records))
             self.assertNotIn(view.parent, {s[0] for s in records})
@@ -145,6 +159,13 @@ class ClientChecks(unittest.TestCase):
             self.assertIn(f"script-src 'sha256-{pin}'", html)
             pair = json.loads(html.split('id="initial">', 1)[1].split("</script>", 1)[0])
             self.assertEqual([m["record"]["reference"]["file"] for m in pair], ["A", "B"])
+            inventory = pair[0]["record"]
+            self.assertEqual(inventory["clay"]["margins"][0]["upper_mm3"], 900.)
+            self.assertEqual(inventory["clay"]["sizes"][0]["exceeds_bands"], [True])
+            self.assertEqual(inventory["trials"][0]["volume_mm3"], 950.)
+            self.assertEqual(inventory["stability"]["0"]["count"], 1)
+            self.assertNotIn("repeats", inventory["stability"]["0"])
+            self.assertNotIn("clay", pair[1]["record"])
             for candidate in (changed, distance, other, old):
                 with self.assertRaises(ValueError):
                     comparison([a[0]/"review.html", candidate[0]/"review.html"])

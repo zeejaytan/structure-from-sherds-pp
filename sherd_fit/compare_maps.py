@@ -34,8 +34,21 @@ def _extract(source):
     keep["internal"] = _select(r["internal"], "crossings suspected")
     keep["sections"] = [_select(group, "id members") for group in r["sections"]]
     keep["scans"] = {k: _select(v, "sha256 section") for k, v in r["scans"].items() if v.get("section")}
-    if "clay" in r:
-        keep["clay"] = {"sizes": [_select(item, "exceeds_enclosures") for item in r["clay"]["sizes"]]}
+    if "clay" in r and "self_crossing_mm" in r["reference"]:
+        clay = r["clay"]
+        keep["reference"]["self_crossing_mm"] = r["reference"]["self_crossing_mm"]
+        keep["clay"] = dict(total_mm3=clay["total_mm3"], guide_usable=clay["guide_usable"],
+                            margins=[_select(v, "margin_mm upper_mm3") for v in clay.get("margins", [])],
+                            sizes=[dict(exceeds_enclosures=v["exceeds_enclosures"],
+                                        exceeds_bands=v.get("exceeds_bands", [])) for v in clay["sizes"]])
+    # Preserve the repeat measurements without copying poses or extra renders.
+    keep["stability"] = {
+        key: dict(radius_mm=check["radius_mm"], consistent_count=check["consistent_count"],
+                  count=len(check["repeats"]),
+                  groups={k: _select(v, "seen returned rms_mm z_rms_mm")
+                          for k, v in check["groups"].items()})
+        for key, check in r.get("stability", {}).items()
+    }
     keep["trials"] = []
     views = dict(dims=g["dims"], cameras={}, backgrounds={}, frames={})
     for k in VIEWS:
@@ -47,6 +60,8 @@ def _extract(source):
         trial = _select(t, "scale extent_mm count ambiguous_count observed_support close_support "
                         "footprint departures selected states overlap sensitivity")
         trial["turns"] = _select(t["turns"], "fraction")
+        if "volume_mm3" in t:
+            trial["volume_mm3"] = t["volume_mm3"]
         keep["trials"].append(trial)
         key = "size" + str(i)
         photos = g["frames"][key]["views"]

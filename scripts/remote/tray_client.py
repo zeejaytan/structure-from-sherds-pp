@@ -154,9 +154,18 @@ def compare_saved(selected, records):
             continue
         key = info["mapping"].get("sha256"), info["guide"].get("units")
         path = dest/"review.html"
-        if key in guides or (dest != folder and not path.is_file()):
+        if key in guides:
             continue
-        expected[path] = info.get("sha256", {}).get("review.html")
+        receipt = info.get("sha256", {}).get("review.html")
+        if dest != folder:
+            # A missing or edited neighbour must not prevent the chosen map
+            # from opening. Recheck receipts on the actual bytes used below.
+            try:
+                if not receipt or _digest(path) != receipt:
+                    continue
+            except OSError:
+                continue
+        expected[path] = receipt
         guides.add(key)
         if len(expected) == 4:  # Bound the initial page. More maps can be opened in the browser.
             break

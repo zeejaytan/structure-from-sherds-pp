@@ -36,6 +36,53 @@ function raster(url) {
   assert(typeof url === "string" && /^data:image\/(?:webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(url),
     "A saved projection is missing or is not a raster image.");
 }
+function material(r) {
+  // A legacy map can still provide positions even if it predates solid checks.
+  const q = r.clay;
+  if (!q || !has(r.reference, "self_crossing_mm") || r.reference.self_crossing_mm != null ||
+      !q.guide_usable || q.total_mm3 == null) return null;
+  const limits = q.margins ?? [];
+  assert(positive(q.total_mm3) && Array.isArray(limits) && limits.length <= 100);
+  limits.forEach((v, i) => {
+    assert(Number.isFinite(v.margin_mm) && v.margin_mm >= 0 && positive(v.upper_mm3) &&
+      (!i || v.margin_mm > limits[i-1].margin_mm), "Invalid scan distances in the saved study.");
+  });
+  assert(q.sizes.length === r.trials.length);
+  for (const [i, t] of r.trials.entries()) {
+    const flags = q.sizes[i];
+    assert(positive(t.volume_mm3));
+    const exceeds = limit => t.volume_mm3 > limit + 1e-8 * Math.max(1, t.volume_mm3, limit);
+    assert(flags.exceeds_enclosures === exceeds(q.total_mm3) &&
+      (!limits.length || (flags.exceeds_bands?.length === limits.length &&
+        limits.every((v,j) => flags.exceeds_bands[j] === exceeds(v.upper_mm3)))),
+      "Inconsistent material volumes in the saved study.");
+  }
+  return {total:q.total_mm3, limits, sizes:q.sizes};
+}
+function repeats(r, sections) {
+  const checks = new Map();
+  for (const [key, test] of Object.entries(r.stability ?? {})) {
+    const index = Number(key), trial = r.trials[index];
+    const count = test.repeats?.length ?? test.count;
+    assert(trial && Number.isInteger(count) && count > 0 && count <= 100 && positive(test.radius_mm));
+    let same = 0;
+    for (const [id, members] of sections) {
+      const part = test.groups[id], visible = isHere(trial,id);
+      const n = visible ? count : 0;
+      const {seen, returned, rms_mm: shifts, z_rms_mm: z} = part;
+      assert(Number.isInteger(seen) && seen >= 0 && seen <= count &&
+        Array.isArray(shifts) && shifts.length === n && Array.isArray(z) && z.length === n);
+      const seenAt = shifts.filter(d => d != null);
+      assert((!visible || seenAt.length === seen) && returned === seenAt.filter(d => d <= test.radius_mm).length);
+      shifts.forEach((d,i) => assert(d === null ? z[i] === null :
+        Number.isFinite(d) && Number.isFinite(z[i]) && z[i] >= 0 && d >= 0 && z[i] <= d + 1e-6));
+      if (returned === count) same += members.length;
+    }
+    assert(same === test.consistent_count, "Inconsistent repeat counts in this map.");
+    checks.set(index, {count, same, radius:test.radius_mm, groups:test.groups});
+  }
+  return checks;
+}
 function readMap(payload) {
   const {record: r, gallery: g} = payload;
   assert(r?.schema === "sherd-fit/vessel-1" && g, "Choose review.html from a Sherd Fit vessel study.");
@@ -118,7 +165,8 @@ function readMap(payload) {
       [...bySection.keys()].every(id => r.turn_check.population[id] === ref.turn_check.population[id]),
       "These studies measured wall turns differently.");
   }
-  return {r, images, native, bySection, dims: g.dims, cameras: g.cameras, backgrounds: g.backgrounds};
+  return {r, images, native, bySection, dims: g.dims, cameras: g.cameras, backgrounds: g.backgrounds,
+    clay:material(r), checks:repeats(r, bySection)};
 }
 function accept(source) {
   try {
@@ -199,6 +247,31 @@ function setSource(c, index, preferTurn) {
   c.get(".turn").textContent = turn === null ? "" : "Wall turns · " + scale(r.trials[turn]);
   c.get(".fit").textContent = (turn === r.preferred ? "Fit & turns · " : "Wall fit · ") + scale(r.trials[r.preferred]);
 }
+const cc = mm3 => (mm3/1000).toLocaleString("en-AU", {maximumFractionDigits:mm3 < 10000 ? 2 : 0}) + " cm³";
+function syncAssumption() {
+  const [a,b] = cards.map(c => maps[c.index].clay);
+  const picker = $("pair-margin");
+  const same = (x,y) => Math.abs(x-y) <= 1e-8*Math.max(x,y,1);
+  const shared = a && b && same(a.total, b.total) && a.limits.length &&
+    a.limits.length === b.limits.length && a.limits.every((v,i) =>
+      v.margin_mm === b.limits[i].margin_mm && same(v.upper_mm3,b.limits[i].upper_mm3));
+  $("budget").hidden = !shared;
+  if (!shared) {
+    picker.replaceChildren();
+    return;
+  }
+  const previous = picker.selectedOptions[0]?.text;
+  const options = [new Option("Full extent in each enclosure","-1"),
+    ...a.limits.map((v,i) => new Option("Every surface within " + v.margin_mm + " mm",String(i)))];
+  if (options.length !== picker.length || options.some((o,i) => o.text !== picker.options[i].text)) {
+    picker.replaceChildren(...options);
+    picker.value = options.find(o => o.text === previous)?.value ?? "-1";
+  }
+  const bound = a.limits[Number(picker.value)];
+  $("premise").textContent = "Combined upper limit for both maps · " + cc(bound?.upper_mm3 ?? a.total) +
+    (bound ? ". Each point on every physical surface, including breaks, must lie within " +
+      bound.margin_mm + " mm of a scan triangle." : ". Each entire sherd must fit inside its scan’s convex enclosure.");
+}
 function readings(c) {
   const {r, native} = maps[c.index], t = row(c);
   const facts = c.get(".facts");
@@ -222,9 +295,16 @@ function readings(c) {
   fact("Share of support on marked areas", r.reference.has_flags && t.count ?
     percent(t.sensitivity.marked_share) : "—");
   fact("Guide footprint", percent(t.footprint.fraction));
-  const exceeds = r.clay?.sizes?.[c.size]?.exceeds_enclosures;
+  const {checks, clay} = maps[c.index], test = checks.get(c.size);
+  fact(test ? "Within " + test.radius + " mm in all " + test.count + " repeats" : "Repeat check",
+    !test ? "Untested" : t.count ? test.same + " of " + t.count : "No placement");
+  const condition = $("budget").hidden ? -1 : Number($("pair-margin").value);
+  const item = clay?.sizes[c.size];
+  const exceeds = condition < 0 ? item?.exceeds_enclosures : item.exceeds_bands[condition];
+  fact("Clay in this guide", clay ? cc(t.volume_mm3) : "Unavailable");
   fact("Above scan volume limit?", typeof exceeds !== "boolean" ? "Unavailable" :
-    exceeds ? "Yes, if scans complete" : "No · unresolved", exceeds === true);
+    exceeds ? (condition < 0 ? "Yes, if enclosed" : "Yes, at " + clay.limits[condition].margin_mm + " mm") :
+      "No · unresolved", exceeds === true);
 }
 function projection(c) {
   const {images, cameras, dims, backgrounds, r} = maps[c.index];
@@ -285,6 +365,37 @@ function follow(id) {
   selection();
   scene();
 }
+function repeatPanel(c) {
+  const slot = document.createElement("section"), test = maps[c.index].checks.get(c.size);
+  slot.append(element("h3",c.letter + "  ·  " + scale(row(c)) + "  /  Repeat searches"));
+  if (!test) {
+    slot.append(element("p","This size has no repeat check."));
+    return slot;
+  }
+  const part = test.groups[focus];
+  let note = "Present in " + part.seen + " of " + test.count + " repeats.";
+  if (!isHere(row(c),focus)) {
+    slot.append(element("p",note + " No starting position to compare."));
+    return slot;
+  }
+  slot.append(element("p",note + (part.seen ?
+    " Within " + test.radius + " mm in " + part.returned + " of " + test.count + " repeats." : "")));
+  if (!part.seen) return slot;
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const heading of ["Repeat", "Movement", "Z component"]) header.append(element("th", heading));
+  const tbody = table.createTBody();
+  part.rms_mm.forEach((d, i) => {
+    const tr = tbody.insertRow();
+    tr.append(element("td", String(i+1)));
+    const digits = Math.abs(d - test.radius) < .05 ? 3 : 1;
+    tr.append(element("td", d == null ? "Absent" : d.toFixed(digits) + " mm"));
+    tr.append(element("td", d == null ? "—" : part.z_rms_mm[i].toFixed(2) + " mm"));
+    if (d > test.radius) tr.className = "far";
+  });
+  slot.append(table);
+  return slot;
+}
 function selection() {
   $("clear").disabled = !focus;
   for (const b of document.querySelectorAll("[data-unit]")) current(b, b.dataset.unit === focus);
@@ -300,6 +411,8 @@ function selection() {
     message = title(focus) + (list.length > 1 ? "   /   " + list.map(number).join(" · ") : "") + "\n" + lines.join("\n");
   }
   $("focus").textContent = message;
+  $("motion").hidden = !focus;
+  $("motion").replaceChildren(...(focus ? cards.map(repeatPanel) : []));
 }
 function changes() {
   const [a, b] = cards.map(row), bins = [[], [], [], []], counts = [0, 0, 0, 0];
@@ -331,6 +444,7 @@ function redraw() {
   const {r} = maps[0];
   $("inventory").textContent = r.eligible + " active sherds · " + r.tolerance_mm + " mm wall check · " +
      maps.length + (maps.length === 1 ? " map · Add a second to compare drawings" : " maps");
+  syncAssumption();
   cards.forEach(readings);
   scene();
   changes();
@@ -363,6 +477,10 @@ $("swap").onclick = () => {
   });
   redraw();
 };
+$("pair-margin").onchange = () => {
+  syncAssumption();
+  cards.forEach(readings);
+};
 $("clear").onclick = () => follow(null);
 for (const id of ["lock", "models", "tags"]) $(id).onchange = scene;
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {view = b.dataset.view; scene()};
@@ -374,6 +492,7 @@ $("incoming").onchange = e => {
 };
 $("reset").onclick = () => {
   maps.length = 0;
+  $("pair-margin").replaceChildren();
   focus = null;
   view = "angle";
   for (const c of cards) {
