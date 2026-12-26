@@ -18,7 +18,7 @@ const positive = x => Number.isFinite(x) && x > 0;
 const fraction = x => Number.isFinite(x) && x >= 0 && x <= 1 + 1e-7;
 const hash = x => typeof x === "string" && /^[0-9a-f]{64}$/.test(x);
 const number = id => id.slice(1).replace(/^0(?=\d\d$)/, "");
-const percent = x => x == null ? "—" : (100*x).toFixed(1) + "%";
+const percent = x => x == null ? "—" : x > 0 && x < .0005 ? "<0.1%" : (100*x).toFixed(1) + "%";
 const scale = t => Number((100*t.scale).toFixed(3)) + "%";
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const row = card => maps[card.index].r.trials[card.size];
@@ -206,6 +206,15 @@ function initialise(old) {
   } else {
     setSource(cards[1], old, true);
   }
+  // With the same physical guide, isolate the effect of masking instead
+  // of switching between both a different surface and a different size.
+  const [a,b] = cards.map(c => maps[c.index].r.reference);
+  if (a.sha256 === b.sha256 && a.units && a.units === b.units &&
+      Boolean(a.ignore_marked) !== Boolean(b.ignore_marked)) {
+    if (!old) cards[0].size = maps[cards[0].index].native;
+    const same = maps[cards[1].index].r.trials.findIndex(t => t.scale === row(cards[0]).scale);
+    if (same >= 0) cards[1].size = same;
+  }
   redraw();
 }
 let loading = false;
@@ -359,7 +368,7 @@ function scene() {
 }
 const title = id => id.startsWith("A") ? "Section " + id : "Sherd " + number(id);
 const reasons = {overlap:"overlap under review", competing:"competing for space",
-  weak:"shape differs", insufficient:"too little wall", ambiguous:"placed with alternatives", proposed:"placed"};
+  weak:"limited wall agreement", insufficient:"too little wall", ambiguous:"placed with alternatives", proposed:"placed"};
 function follow(id) {
   focus = focus === id ? null : id;
   if (focus) $("tags").checked = true;
@@ -406,7 +415,9 @@ function selection() {
     const lines = cards.map(c => {
       const t = row(c);
       const warning = t.departures[focus];
-      return c.letter + " · " + (reasons[t.states[focus]] || "off map") +
+      const why = t.states[focus] === "weak" && maps[c.index].r.reference.ignore_marked ?
+        "insufficient support on unmarked areas" : reasons[t.states[focus]];
+      return c.letter + " · " + (why || "off map") +
         (warning?.length ? ". Local difference on " + warning.map(number).join(", ") : "");
     });
     message = title(focus) + (list.length > 1 ? "   /   " + list.map(number).join(" · ") : "") + "\n" + lines.join("\n");

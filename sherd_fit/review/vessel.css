@@ -137,6 +137,30 @@ dialog .close{float:right;margin-left:12px}
 #clay.short{background:#fcf1e4}
 #clay.short b{color:#844124}
 #repeat-rows td span{display:block;font-size:12px;color:var(--quiet);margin-top:4px}
+#area-check{display:grid;grid-template-columns:1fr 1.14fr;gap:24px;margin:18px 0 22px;padding:20px;background:#f6f6f0;border:1px solid var(--line);border-radius:10px;align-items:center}
+#area-check h2{margin:6px 0}
+#area-check p{font-size:14px}
+#area-check #area-note{margin-bottom:0}
+#area-check .area-images p{font-size:13px;margin:7px 0 0}
+.area-images,.area-copy{min-width:0}
+.area-images .seg{justify-content:center}
+#area-key{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:4px 12px}
+#area-key b{margin-left:auto;font-variant-numeric:tabular-nums}
+#area-check #area-key label,#area-key div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;padding:8px 0}
+#area-key>*+*{border-top:1px solid var(--line)}
+#area-key label{cursor:pointer}
+#area-key input{accent-color:var(--green);margin:0}
+#area-key i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6e5599}
+#area-key label:nth-child(2) i{background:#ba4813}
+#area-key label:nth-child(3) i{background:#005f4f}
+#area-key label:has(input:not(:checked)){color:var(--quiet);font-weight:400}
+#area-key div{color:var(--quiet);padding-left:39px}
+#areas{position:relative;max-width:615px;margin:10px auto 0;overflow:hidden;border-radius:6px}
+#areas img{display:block;width:100%}
+#areas .area-dots{position:absolute;inset:0;pointer-events:none}
+@media(max-width:930px){#area-check{grid-template-columns:1fr;gap:16px;padding:13px}}
+@media(max-width:480px){.area-images .seg button{font-size:12px;padding:6px 7px}#area-check #area-key label,#area-key div{font-size:12px;gap:5px}}
+@media print{#area-check{grid-template-columns:1fr 1fr;break-inside:avoid}}
 .margin-control{width:fit-content;max-width:100%;margin:10px 0;padding:7px 10px;background:#eef3ef;border-radius:6px;font-size:13px;font-weight:600}
 .margin-control select{max-width:100%;min-width:0;background:var(--paper);color:var(--ink);font:14px "Segoe UI",sans-serif;border:1px solid var(--line);border-radius:5px;padding:6px 8px}
 .margin-control select:focus-visible{outline:3px solid #cc753a;outline-offset:2px}

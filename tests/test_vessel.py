@@ -311,6 +311,31 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(result["overlap"]["surface_pairs"], 1)
         self.assertEqual(result["overlap"]["tested"], 0)
 
+    def test_every_layout_is_distinct_from_same_sherd(self):
+        from sherd_fit.vessel_recheck import area_classes
+        owners = np.array([[1, 0, 1, 1, 2], [1, 0, 2, 0, 2], [1, 0, 1, 1, 0]])
+        info, classes = area_classes(owners, np.array([True, False, False, True, False]))
+        self.assertEqual(classes.tolist(), [3, 0, 2, 1, 1])
+        self.assertEqual(info, dict(samples=5, layouts=3, visits=[1, 0, 2, 2],
+                                    counts=[1, 2, 1, 1], on_marked=[0, 1, 0, 1], first=4))
+
+    def test_omitting_a_section_preserves_the_indices_of_all_other_sherds(self):
+        from types import SimpleNamespace as Row
+        from sherd_fit.vessel import Samples
+        from sherd_fit.vessel_layout import footprint_owners
+        guide = Samples(np.array([[x, 0., 0.] for x in [0., 5., 5.51, 5., 5.5]]),
+                        np.array([[0., 0., 1.]]*3 + [[0., 1., 0.], [0., 0., 1.]]))
+        part = Row(train=guide.take([0]))
+        groups = [Row(key=k, parts=[part]) for k in ("a", "b")]
+        poses = dict(b=rigid(np.eye(3), [10., 0., 0.]))
+        def owners():
+            return footprint_owners(guide, 2., groups, poses, 1.).tolist()
+        self.assertEqual(owners(), [0, 2, 0, 0, 2])
+        poses.update(a=np.eye(4))
+        self.assertEqual(owners(), [1, 2, 0, 0, 2])
+        poses.clear()
+        self.assertEqual(owners(), [0]*5)
+
     def test_packing_beats_greedy(self):
         from sherd_fit.vessel_layout import packing
         chosen, _ = packing(["A01", "A01", "A02", "S010"], [10, 6, 5, 4], {(0, 2), (0, 3)})
@@ -395,6 +420,19 @@ class MapProductTest(unittest.TestCase):
             self.assertIn(':S001-0"', page)
             self.assertIn('"repeat1-3"', page)
             self.assertEqual(len(report["stability"]["1"]["repeats"]), 4)
+            check = report["stability"]["1"]["surface"]
+            self.assertEqual(check["first"], selected["footprint"]["covered"])
+            self.assertEqual(check["layouts"], 5)
+            self.assertEqual(check["counts"][2], 0)  # only one sherd
+            self.assertGreater(check["counts"][3], 0)
+            self.assertEqual(sum(check["counts"]), 75000)
+            self.assertEqual(sum(check["visits"]), 75000)
+            payload = json.loads(page.split('id="payload">')[1].split('</script>')[0])
+            gallery = payload["gallery"]
+            self.assertEqual(set(gallery["areas"]), set(gallery["basic"]))
+            for layers in gallery["areas"].values():
+                self.assertEqual(len(layers["1"]), 3)
+                self.assertTrue(all(uri.startswith("data:image/png;base64,") for uri in layers["1"]))
             self.assertIn('"dots":"data:image/png;base64,', page)
             self.assertEqual(selected["sensitivity"]["without_marked"]["count"], 1)
             self.assertIn(b'"alphaMode":"BLEND"', (out/"models/Study.glb").read_bytes())
@@ -421,6 +459,7 @@ class MapProductTest(unittest.TestCase):
             report = json.loads((out/"vessel.json").read_text(encoding="utf-8"))
             self.assertEqual(report["trials"][0]["count"], 0)
             self.assertEqual(report["stability"], {})
+            self.assertIn('"areas":{}', (out/"review.html").read_text(encoding="utf-8"))
             self.assertIsNone(report["turn_check"]["preferred"])
             self.assertIsNone(report["clay"]["sizes"][0]["exceeds_enclosures"])
             self.assertTrue((out/"models/Study.glb").exists())

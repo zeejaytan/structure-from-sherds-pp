@@ -187,19 +187,38 @@ def place(groups, offers, held, meshes):
                 overlap=test, vetoes=vetoes, objective=sum(benefit[i] for i in included)/max(total, 1.))
 
 
+def footprint_samples(vessel):
+    """A shared draw on the whole guide, including any reconstructed areas."""
+    return sample_vessel(vessel, 75000, 80565)
+
+
+def footprint_owners(reference, scale, groups, poses, tolerance):
+    """Nearest wall matching distance and orientation, or zero for no match.
+
+    The index of a sherd must be stable when a group is omitted. Reuse
+    the same sample order and nearest-point rule as the single map.
+    """
+    skin, owners = [], []
+    index = 0
+    for group in groups:
+        for part in group.parts:
+            index += 1
+            if group.key in poses and len(part.train):
+                skin.append(part.train.transformed(np.asarray(poses[group.key])))
+                owners.append(np.full(len(part.train), index, np.int32))
+    if not skin:
+        return np.zeros(len(reference), np.int32)
+    surface = combine(skin)
+    d, k = cKDTree(surface.points).query(reference.points*scale)
+    mask = (d <= tolerance) & (dot(reference.normals, surface.normals[k]) >= np.cos(np.deg2rad(MAX_ANGLE_DEG)))
+    return np.where(mask, np.concatenate(owners)[k], 0)
+
+
 def footprint(vessel, scale, groups, offers, selected, tolerance):
     """One count per reference sample. Nothing is filled across a gap."""
-    reference, face = sample_vessel(vessel, 75000, 80565)
-    skin = []
-    for group in groups:
-        if group.key in selected:
-            pose = np.asarray(offers[group.key][selected[group.key]]["pose"])
-            skin.extend(p.train.transformed(pose) for p in group.parts)
-    mask = np.zeros(len(reference), bool)
-    if skin:
-        surface = combine(skin)
-        d, k = cKDTree(surface.points).query(reference.points*scale)
-        mask = (d <= tolerance) & (dot(reference.normals, surface.normals[k]) >= np.cos(np.deg2rad(MAX_ANGLE_DEG)))
+    reference, face = footprint_samples(vessel)
+    poses = {key: offers[key][i]["pose"] for key, i in selected.items()}
+    mask = footprint_owners(reference, scale, groups, poses, tolerance) != 0
     guessed = vessel.flagged[face]
     return dict(fraction=float(mask.mean()), close_to_guesses=float((mask & guessed).mean()),
                 samples=len(mask), covered=int(mask.sum()))

@@ -3,7 +3,7 @@ const {record:R,gallery:G}=JSON.parse(document.getElementById("payload").textCon
 const $=id=>document.getElementById(id);
 const put=(id,t)=>{$(id).textContent=t};
 const press=(id,yes)=>$(id).setAttribute("aria-pressed",String(yes));
-const pct=f=>(100*f).toFixed(1)+"%";
+const pct=f=>f>0&&f<.0005?"<0.1%":(100*f).toFixed(1)+"%";
 const percent=f=>Number((100*f).toFixed(3))+"%";
 const dim=v=>v.map(x=>(x/10).toFixed(1)).join(" × ")+" cm";
 const cc=mm=>(mm>0&&mm<1000?"<1":Math.round(mm/1000).toLocaleString("en-AU"))+" cm³";
@@ -16,7 +16,7 @@ const node=(tag,txt,cls)=>{
   return el;
 };
 const names={proposed:"Possible position",ambiguous:"Several positions",overlap:"Review overlap",
-  competing:"Competing for space",weak:"Different shape",insufficient:"Too little wall"};
+  competing:"Competing for space",weak:"Limited agreement",insufficient:"Too little wall"};
 const reasons={
   proposed:"One position stood out in this search. Other placements may still be possible.",
   ambiguous:"Several distinct positions give similar local agreement. Neighbours can rule some of them out.",
@@ -35,6 +35,10 @@ const reading=x=>x===null?"—":pct(x);
 const native=R.trials.findIndex(t=>t.scale===1);
 const ref=R.reference;
 const marked=ref.has_flags;
+if(ref.ignore_marked){
+  names.weak="Limited support";
+  reasons.weak="No placement had enough support on the unmarked areas. A missing part of the drawing, a different feature or a proposed join may explain this.";
+}
 let zoomed=false,magnify=1;
 let chosen=best,part=null,choice=0,view="angle",layer="both",down=null;
 const trial=()=>R.trials[chosen];
@@ -297,11 +301,40 @@ function scaleBar(){
   $("bar").firstElementChild.style.width=length*px+"px";
   $("bar").lastElementChild.textContent=Number(length.toPrecision(4))+" mm";
 }
+let areaView="angle";
+function areaCheck(id,record){
+  const info=record.surface;
+  $("area-check").hidden=!info||!G.areas?.[areaView]?.[id];
+  if($("area-check").hidden)return;
+  const dots=[...document.querySelectorAll("#areas .area-dots")];
+  const category=i=>pct(info.counts[i]/info.samples);
+  put("area-intro","For each of "+info.samples.toLocaleString("en-AU")+" fixed points on the drawing, we checked the nearest measured wall in all "+
+    info.layouts+" layouts. The wall must lie within "+R.tolerance_mm+" mm and face the same way to within 35°.");
+  put("area-empty",category(0));
+  const near=info.counts[2]+info.counts[3];
+  const flagged=info.on_marked[2]+info.on_marked[3];
+  put("area-note",pct(near/info.samples)+" of the drawing is near clay in every layout."+
+    (marked&&near?" Of those points, "+pct(flagged/near)+" lie on marked reconstruction.":"")+
+    " The same sherd can slide over a point between searches. A recurring point cannot confirm a position.");
+  for(const b of document.querySelectorAll("[data-area-view]")){
+    press(b,b.dataset.areaView===areaView);
+    b.onclick=()=>{areaView=b.dataset.areaView;areaCheck(id,record)};
+  }
+  $("area-model").src=G.backgrounds[areaView];
+  for(const [i,label] of [...$("area-key").querySelectorAll("label")].entries()){
+    const input=label.querySelector("input");
+    label.querySelector("b").textContent=category(i+1);
+    dots[i].src=G.areas[areaView][id][i];
+    input.onchange=()=>{dots[i].hidden=!input.checked};
+    dots[i].hidden=!input.checked;
+  }
+}
 function repeatView(){
   const id=inspectable()?chosen:best;
   const reading=R.stability[String(id)];
   if(!reading)return;
   setPage(false,true);
+  areaCheck(id,reading);
   const total=reading.repeats.length;
   put("repeat-title","Repeat check · "+sizeText(id));
   put("repeat-explain","The search was repeated "+total+" times with the same sherds, joins, model and size. Only the order of the model triangles and sampled wall points changed. "+

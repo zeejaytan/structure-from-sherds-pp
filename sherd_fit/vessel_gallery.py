@@ -19,6 +19,7 @@ from .gallery import BACKGROUND, _encode
 from .geometry import Mesh, move
 from .render import camera, font, render
 from .sections import _slice
+from .vessel_recheck import repeated_footprints
 from .vessel_search import ReferenceIndex, wall_readings
 
 
@@ -145,8 +146,9 @@ def _dots(observed, meta, eye, ppm):
     return "data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def _init(vessel, meshes, cfg, dims, views, index, surfaces, tolerance):
-    global _state
+def _init(vessel, meshes, cfg, dims, views, index, surfaces, tolerance, coverage=None):
+    global _state, _coverage
+    _coverage = coverage
     _state = vessel, meshes, cfg, dims, views, index, surfaces, tolerance
 
 
@@ -194,16 +196,51 @@ def _frames(job):
     return key, result
 
 
+def _coverage_dots(coverage, meta, az, el, ppm):
+    """Show the original samples through a depth-tested overlay on the guide."""
+    cloud, classes = coverage
+    p = meta["projection"]
+    eye = camera(az, el)[2]
+    h, w = meta["labels"].shape
+    x, y = np.rint(cloud.points @ p[:, :3].T + p[:, 3]).astype(int).T
+    ok = (x >= 0) & (x < w) & (y >= 0) & (y < h) & (cloud.normals @ eye > .05)
+    x, y = x[ok], y[ok]
+    visible = np.abs(meta["depth"][y, x]-cloud.points[ok] @ eye) <= min(1.3, 1.4/ppm)
+    layers = {}
+    # Separate transparent layers let the reader hide the intermittent
+    # points. A dot spans at most three pixels. Never fill between samples.
+    colours = [(1, [110, 85, 153]), (2, [186, 72, 19]), (3, [0, 95, 79])]
+    for key, values in classes.items():
+        rows = []
+        for category, rgb in colours:
+            shown = visible & (values[ok] == category)
+            mask = np.zeros((h, w), np.uint8)
+            mask[y[shown], x[shown]] = 1
+            dots = maximum_filter(mask, size=3)
+            dots[meta["labels"] == 0] = 0
+            image = Image.fromarray(dots).convert("P")
+            image.putpalette([0, 0, 0] + rgb)
+            buf = BytesIO()
+            image.save(buf, format="PNG", transparency=0, bits=1)
+            rows.append("data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode("ascii"))
+        layers[key] = rows
+    return layers
+
+
 def _background(task):
     vessel, _, _, dims, cameras = _state[:5]
-    return task, _draw_guide(vessel, dims, *cameras[task])
+    capture = dict(want_depth=True) if _coverage and not task.startswith("r") else None
+    img = _draw_guide(vessel, dims, *cameras[task], capture=capture)
+    layers = _coverage_dots(_coverage, capture, *cameras[task][:3]) if capture else {}
+    return task, img, layers
 
 
-def _draw_guide(vessel, dims, az, el, ppm, focus):
+def _draw_guide(vessel, dims, az, el, ppm, focus, capture=None):
     model = vessel.mesh
     scene = [(Mesh(model.v, model.f[indices]), np.eye(4), colour) for indices, colour in (
         (~vessel.flagged, "#aab9bd"), (vessel.flagged, "#efc48a")) if indices.any()]
-    img = render(scene, dims, az, el, BACKGROUND, scale=ppm, focus=np.array(focus), samples=2)[0]
+    img = render(scene, dims, az, el, BACKGROUND, scale=ppm, focus=np.array(focus),
+                 samples=2, capture=capture)[0]
     return _encode(img)
 
 
@@ -275,13 +312,18 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
             jobs.append((f"repeat{i}-{j}", trials[int(i)]["scale"], positions, ["plan"], False, None))
     progress(f"Drawing {len(trials)} layouts, alternatives and cuts through the original triangles")
     surfaces = {p.key: p.test for group in groups for p in group.parts}
-    args = vessel, meshes, cfg, dims, cameras, ReferenceIndex(vessel), surfaces, record["tolerance_mm"]
+    coverage = repeated_footprints(groups, vessel, record)
+    args = vessel, meshes, cfg, dims, cameras, ReferenceIndex(vessel), surfaces, record["tolerance_mm"], coverage
     pool = ProcessPoolExecutor(min(workers, 8), initializer=_init, initargs=args) if workers > 1 else None
     if not pool:
         _init(*args)
     try:
         run = pool.map if pool else map
-        backgrounds = dict(run(_background, cameras))
+        backgrounds, areas = {}, {}
+        for view, background, layers in run(_background, cameras):
+            backgrounds[view] = background
+            if layers:
+                areas[view] = layers
         frames = {}
         for i, (name, frame) in enumerate(run(_frames, jobs), 1):
             frames[name] = frame
@@ -290,7 +332,7 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
     finally:
         if pool:
             pool.shutdown(cancel_futures=True)
-    return dict(dims=dims, cameras=cameras, backgrounds=backgrounds, frames=frames,
+    return dict(dims=dims, cameras=cameras, backgrounds=backgrounds, frames=frames, areas=areas,
                 proposals=proposals, basic=basic)
 
 

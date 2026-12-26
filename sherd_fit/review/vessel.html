@@ -73,6 +73,34 @@
     <button id="map-return">Return to map</button>
   </div>
   <p id="repeat-explain"></p>
+  <section id="area-check" hidden>
+   <div class="area-copy">
+    <div class="eyebrow">Whole drawing · all sections</div>
+    <h2>Where does clay keep returning?</h2>
+    <p id="area-intro"></p>
+    <div id="area-key">
+     <label><input type="checkbox" checked><i></i>Some layouts only <b></b></label>
+     <label><input type="checkbox" checked><i></i>Every layout, different sherds <b></b></label>
+     <label><input type="checkbox" checked><i></i>Every layout, same sherd <b></b></label>
+     <div>No layout <b id="area-empty"></b></div>
+    </div>
+    <p id="area-note"></p>
+   </div>
+   <div class="area-images">
+    <div class="seg" aria-label="Guide footprint view">
+     <button data-area-view="angle">Angle</button><button data-area-view="plan">Top</button>
+     <button data-area-view="side">Side</button><button data-area-view="end">End</button>
+     <button data-area-view="base">Base</button>
+    </div>
+    <div id="areas">
+     <img id="area-model" alt="Reference drawing">
+     <img class="area-dots" alt="Sometimes near measured clay">
+     <img class="area-dots" alt="Always near clay from varying sherds">
+     <img class="area-dots" alt="Always near clay from the same sherd">
+    </div>
+    <p>Visible points only. Percentages cover the complete drawing, including its opposite face. Empty regions can reflect missing material, a different shape or unresolved placements.</p>
+   </div>
+  </section>
   <label for="follow">Follow a section <select id="follow"></select></label>
   <div id="replicas"></div>
   <p id="repeat-reading"></p>

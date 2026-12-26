@@ -70,6 +70,12 @@ defensible tolerance and keep it fixed across competing drawings.
   With a Z-up guide, a large displacement and a small Z component can mean
   a section moved along the wall at a similar height. Neither confirms
   a physical join.
+- **Where does clay keep returning?** marks points near measured wall in
+  some or all five layouts. Switch off **Some layouts only** to isolate
+  the points found every time. Green means the same sherd was closest
+  each time. Orange means the nearest sherd changed. The percentages refer
+  to both faces of the drawing. A blank patch may be missing from the
+  scans, different on the vessel or beyond the current search.
 - **Inspect separately** keeps an incompatible, competing or uncertain
   section available. A witnessed solid overlap or a suspected deeper
   clash on an incomplete scan puts the whole original group on hold.
@@ -133,6 +139,9 @@ until you reload or choose **Start over**.
 Each side has its own guide and size controls. The two images use the same
 physical scale by default, even if the original renders had different
 resolutions or had to zoom out to show clay extending past the guide.
+When you start with one drawing, once in each search mode and with
+matching units, both sides open at 100%. This keeps dimensions fixed
+while you inspect the effect of excluding marked areas.
 **Closest height on B** picks the tested Z span closest to A, so set both
 guides upright. It leaves any height difference visible. The views share
 a camera direction. They do not register axes, rims or bases to one another.
@@ -408,3 +417,14 @@ pose separation used in the search. The separate Z value uses the same
 formula restricted to the third coordinate. The threshold is a display
 convention. Missing sections do not count as returns. These checks measure search stability
 and can expose multiple equivalent solutions on a symmetric guide.
+
+The repeat map fixes the original 75,000 area-weighted points on the
+entire drawing, including marked faces even in an unmarked-only search.
+For each saved layout it locates the closest sampled sherd wall to each
+scaled point. It records the sherd only if the gap is within the selected
+tolerance and the normals agree within 35°. Otherwise the point has no
+match. It checks the first count against the saved guide footprint.
+Every point goes into one category, regardless of how many nearby sherds
+there are. The coloured overlays show the visible side only. A sherd can
+slide across a point without leaving it uncovered. These counts cannot
+establish its position or the proportion of the original vessel missing.

@@ -30,6 +30,7 @@ def _extract(source):
         raise ValueError("Earlier study without the surface checks. Run Map to vessel again.")
     keep = _select(r, "schema title tray placements_sha256 mm_per_unit eligible tolerance_mm preferred")
     keep["reference"] = _select(r["reference"], "file sha256 has_flags")
+    keep["reference"]["units"] = r["reference"].get("units")
     keep["reference"]["ignore_marked"] = r["reference"].get("ignore_marked", False)
     keep["turn_check"] = _select(r["turn_check"], "preferred min_mm angle_deg draws population")
     keep["internal"] = _select(r["internal"], "crossings suspected")

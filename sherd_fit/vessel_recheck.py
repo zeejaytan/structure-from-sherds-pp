@@ -6,6 +6,7 @@ import numpy as np
 
 from .geometry import Mesh, move
 from .vessel import combine
+from .vessel_layout import footprint_owners, footprint_samples
 
 
 REPEATS = 4
@@ -77,3 +78,50 @@ def recheck(tray, vessel, trials, report, workers, progress):
             repeats[i].append(dict(seed=seed, count=run["count"], support=run["observed_support"],
                                    poses=_positions(run)))
     return {str(i): summarize(tray.groups, trials[i], repeats[i]) for i in indices}
+
+
+def area_classes(owners, marked):
+    """Classify guide samples across layouts. Every sample counts once.
+
+    0 never covered, 1 intermittent, 2 covered each time by varying
+    sherds, 3 covered each time by the same nearest sherd.
+    """
+    visits = np.count_nonzero(owners, axis=0)
+    always = visits == len(owners)
+    same = always & np.all(owners == owners[0], axis=0)
+    classes = np.uint8(visits > 0) + np.uint8(always) + np.uint8(same)
+    summary = dict(samples=len(marked), layouts=len(owners),
+                   visits=np.bincount(visits, minlength=len(owners)+1).tolist(),
+                   counts=np.bincount(classes, minlength=4).tolist(),
+                   on_marked=np.bincount(classes[marked], minlength=4).tolist(),
+                   first=int(np.count_nonzero(owners[0])))
+    return summary, classes
+
+
+def repeated_footprints(groups, vessel, report):
+    """Remeasure on identical physical points, irrespective of face order.
+
+    Only summaries enter the record. Return transient samples for the
+    gallery. No point in this comparison can influence a placement.
+    """
+    if not report["stability"]:
+        return None
+    cloud, faces = footprint_samples(vessel)
+    marked = vessel.flagged[faces]
+    layers = {}
+    for key, check in report["stability"].items():
+        i = int(key)
+        t = report["trials"][i]
+        source = report if i == report["preferred"] else report["alternative"]
+        if i != source["preferred"]:
+            raise ValueError("the repeat sizes differ from the saved maps")
+        first = {p["id"]: p["pose"] for p in source["sections"] if p["pose"] is not None}
+        layouts = [first] + [r["poses"] for r in check["repeats"]]
+        owners = np.stack([footprint_owners(cloud, t["scale"], groups, poses, report["tolerance_mm"])
+                           for poses in layouts])
+        summary, classes = area_classes(owners, marked)
+        if summary["first"] != t["footprint"]["covered"] or len(cloud) != t["footprint"]["samples"]:
+            raise ValueError("repeat comparison failed to reproduce the original guide footprint")
+        check["surface"] = summary
+        layers[key] = classes
+    return cloud, layers
