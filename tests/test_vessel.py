@@ -425,6 +425,8 @@ class MapProductTest(unittest.TestCase):
             self.assertEqual(check["layouts"], 5)
             self.assertEqual(check["counts"][2], 0)  # only one sherd
             self.assertGreater(check["counts"][3], 0)
+            self.assertEqual(check["nearest"]["S001"]["points"], check["counts"][3])
+            self.assertEqual(check["nearest"]["S001"]["on_marked"], check["on_marked"][3])
             self.assertEqual(sum(check["counts"]), 75000)
             self.assertEqual(sum(check["visits"]), 75000)
             payload = json.loads(page.split('id="payload">')[1].split('</script>')[0])

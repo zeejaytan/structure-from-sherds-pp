@@ -108,6 +108,7 @@ def repeated_footprints(groups, vessel, report):
         return None
     cloud, faces = footprint_samples(vessel)
     marked = vessel.flagged[faces]
+    keys = [p.key for group in groups for p in group.parts]
     layers = {}
     for key, check in report["stability"].items():
         i = int(key)
@@ -120,6 +121,13 @@ def repeated_footprints(groups, vessel, report):
         owners = np.stack([footprint_owners(cloud, t["scale"], groups, poses, report["tolerance_mm"])
                            for poses in layouts])
         summary, classes = area_classes(owners, marked)
+        same = classes == 3
+        who = np.bincount(owners[0, same], minlength=len(keys)+1)
+        guessed = np.bincount(owners[0, same & marked], minlength=len(keys)+1)
+        summary["nearest"] = {
+            key: dict(points=int(who[j]), on_marked=int(guessed[j]))
+            for j, key in enumerate(keys, 1) if who[j]
+        }
         if summary["first"] != t["footprint"]["covered"] or len(cloud) != t["footprint"]["samples"]:
             raise ValueError("repeat comparison failed to reproduce the original guide footprint")
         check["surface"] = summary

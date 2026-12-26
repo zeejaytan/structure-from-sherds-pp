@@ -135,6 +135,39 @@ function setPage(sizes,repeats=false){
   press("size-tab",sizes);
   press("main-tab",!sizes&&!repeats);
 }
+function turnBasis(t){
+  const data=R.sections.map(s=>({s,weight:s.skin_mm2*check.population[s.id]}))
+    .filter(x=>x.weight>0).sort((a,b)=>b.weight-a.weight);
+  const total=data.reduce((a,x)=>a+x.weight,0);
+  $("turn-basis").hidden=!total;
+  if(!total)return;
+  let placed=0,held=0;
+  const table=$("turn-rows");
+  table.replaceChildren();
+  for(const {s,weight} of data){
+    const on=s.id in t.selected;
+    const withheld=t.states[s.id]==="overlap";
+    if(on)placed+=weight;
+    if(withheld)held+=weight;
+    const tr=node("tr"),first=node("td");
+    if(inspectable()&&rows().find(p=>p.id===s.id)?.offers.length){
+      const button=node("button",partTitle(s));
+      button.onclick=()=>{chooseUnit(s.id);$("map").scrollIntoView({block:"start"})};
+      first.append(button);
+    }else first.textContent=partTitle(s);
+    tr.append(first,node("td",on?"Mapped":withheld?"Held for review":"Off guide",withheld?"warn":""));
+    for(const value of [weight/total,t.turns.sections[s.id]?.share||0]){
+      const td=node("td",pct(value)),bar=node("i");
+      bar.style.width=(100*value)+"%";
+      td.append(bar);
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  put("turn-limit","The mapped sections contain "+pct(placed/total)+" of all measured turn pairs by weight. "+
+    (held?pct(held/total)+" are in sections held for possible clashes. ":"")+
+    "A low reading can reflect which sections are absent, even when individual walls fit.");
+}
 function stats(){
   const t=trial();
   inventory(t);
@@ -173,13 +206,14 @@ function stats(){
   const check=t.sensitivity,tw=t.turns;
   $("directions").hidden=tw.fraction===null;
   if(tw.fraction!==null){
+    turnBasis(t);
     put("turn-reading",pct(tw.fraction)+" of the sampled pairs that turn agree at both ends. "+
       (marked&&!ref.ignore_marked?pct(tw.unmarked)+" agree with both ends outside marked reconstruction. ":"")+
       pct(tw.close)+" agree at 2 mm.");
     const contributors=Object.entries(tw.sections).sort((a,b)=>b[1].share-a[1].share)
       .filter(([,r])=>r.share>=.005).map(([id])=>partTitle(lookup[id]));
     put("turn-sections",(contributors.length?"Main contributions from "+contributors.join(", ")+". ":"")+
-      "These pairs make up "+pct(R.turn_check.prevalence)+" of the area-weighted sample before fitting. See Method.");
+      "Before fitting, "+pct(R.turn_check.prevalence)+" of the area-weighted pairs changed direction enough to count.");
   }
   $("sensitivity").hidden=!t.count;
   $("flag-check").hidden=!marked||!!ref.ignore_marked;
@@ -316,8 +350,24 @@ function areaCheck(id,record){
   put("area-note",pct(near/info.samples)+" of the drawing is near clay in every layout."+
     (marked&&near?" Of those points, "+pct(flagged/near)+" lie on marked reconstruction.":"")+
     " The same sherd can slide over a point between searches. A recurring point cannot confirm a position.");
+  const owners=Object.entries(info.nearest||{}).sort((a,b)=>b[1].points-a[1].points);
+  $("area-owners").hidden=!owners.length;
+  $("area-links").replaceChildren();
+  for(const [key,row] of owners){
+    const text="Sherd "+number(key)+" · "+row.points.toLocaleString("en-AU")+
+      (marked?" ("+row.on_marked.toLocaleString("en-AU")+" on marked)":"");
+    const b=node("button",text);
+    b.onclick=()=>{
+      const select=$("follow");
+      select.value=R.scans[key].section;
+      select.onchange();
+      select.focus({preventScroll:true});
+      select.scrollIntoView({block:"start"});
+    };
+    $("area-links").append(b);
+  }
   for(const b of document.querySelectorAll("[data-area-view]")){
-    press(b,b.dataset.areaView===areaView);
+    b.setAttribute("aria-pressed",String(b.dataset.areaView===areaView));
     b.onclick=()=>{areaView=b.dataset.areaView;areaCheck(id,record)};
   }
   $("area-model").src=G.backgrounds[areaView];
@@ -527,8 +577,11 @@ document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.datase
 for(const x of ["both","only","guide","evidence"])$(x).onclick=()=>{layer=x;draw()};
 window.addEventListener("resize",scaleBar);
 function openLinkedSize(){
-  const index=R.trials.findIndex(t=>"#size-"+percent(t.scale).slice(0,-1)===location.hash);
+  const repeats=location.hash.startsWith("#repeats-");
+  const prefix=repeats?"#repeats-":"#size-";
+  const index=R.trials.findIndex(t=>prefix+percent(t.scale).slice(0,-1)===location.hash);
   size(index>=0?index:location.hash==="#turns"&&turn!==null?turn:best);
+  if(repeats&&R.stability?.[String(index)])repeatView();
 }
 window.addEventListener("hashchange",openLinkedSize);
 openLinkedSize();

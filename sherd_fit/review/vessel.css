@@ -109,6 +109,17 @@ dialog .close{float:right;margin-left:12px}
 
 #directions{border-top:1px solid var(--line);padding:15px 20px;font-size:14px;background:#f1f6f3}
 #directions p{color:var(--quiet);margin-top:4px}
+#turn-basis{margin-top:8px}
+#turn-basis summary{cursor:pointer;color:var(--green);font-weight:600;padding:4px 0}
+#turn-basis summary:focus-visible{outline:3px solid #cc753a}
+#turn-basis .tablewrap{background:var(--paper);max-height:295px;margin:11px 0 8px;border:1px solid var(--line);border-radius:6px}
+#turn-basis th{position:sticky;top:0;background:var(--paper)}
+#turn-basis td,#turn-basis th{padding:7px 10px}
+#turn-basis tr>:nth-child(n+3){text-align:right}
+#turn-basis td i{margin-left:auto;background:#bdcecb;height:3px}
+#turn-basis td:last-child i{background:var(--green)}
+#turn-basis button{min-height:30px;padding:4px 7px;font-size:13px}
+#turn-basis .warn{color:var(--warn)}
 #turns[aria-pressed=true]{background:#164e58;border-color:#164e58}
 @media(max-width:450px){.actions button{font-size:12px;padding:6px 9px}.actions{gap:5px}}
 
@@ -141,6 +152,9 @@ dialog .close{float:right;margin-left:12px}
 #area-check h2{margin:6px 0}
 #area-check p{font-size:14px}
 #area-check #area-note{margin-bottom:0}
+#area-owners{margin-top:12px}
+#area-links{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+#area-links button{font-size:13px}
 #area-check .area-images p{font-size:13px;margin:7px 0 0}
 .area-images,.area-copy{min-width:0}
 .area-images .seg{justify-content:center}

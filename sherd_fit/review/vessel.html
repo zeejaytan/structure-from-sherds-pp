@@ -44,7 +44,22 @@
     <div id="sample-key" hidden><span><i class="match"></i>Agrees</span><span id="marked-key"><i class="drawn"></i>Agrees on reconstruction</span><span><i class="miss"></i>Outside check</span></div>
     <span class="soft" id="projection"></span>
   </div>
-  <div id="directions"><b>Changes in wall direction</b><p id="turn-reading"></p><p id="turn-sections"></p></div>
+  <div id="directions">
+   <b>Changes in wall direction</b><p id="turn-reading"></p><p id="turn-sections"></p>
+   <details id="turn-basis">
+    <summary>Which sections carry this reading?</summary>
+    <p id="turn-limit"></p>
+    <div class="tablewrap">
+     <table aria-label="Contributions to the wall turn reading">
+      <thead><tr><th>Section</th><th>Layout</th><th>Share of turns</th><th>Agrees</th></tr></thead>
+      <tbody id="turn-rows"></tbody>
+     </table>
+    </div>
+    <p>Both columns use all the sampled turns, weighted by measured wall area.
+    The last column counts pairs with both ends supported in this layout.
+    It sums to the overall reading before rounding. Several pairs can include the same point.</p>
+   </details>
+  </div>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p><p id="layout-check"></p></div>
   <div id="clay"><b>Could the scans fill this shape?</b>
    <label class="margin-control" hidden>Scan assumption<select id="map-margin"></select></label>
@@ -80,11 +95,15 @@
     <p id="area-intro"></p>
     <div id="area-key">
      <label><input type="checkbox" checked><i></i>Some layouts only <b></b></label>
-     <label><input type="checkbox" checked><i></i>Every layout, different sherds <b></b></label>
+     <label><input type="checkbox" checked><i></i>Every layout, nearest sherd varies <b></b></label>
      <label><input type="checkbox" checked><i></i>Every layout, same sherd <b></b></label>
      <div>No layout <b id="area-empty"></b></div>
     </div>
     <p id="area-note"></p>
+    <div id="area-owners" hidden>
+     <p>Follow a sherd’s section below. Counts are points with the same nearest sherd in every layout.</p>
+     <div id="area-links"></div>
+    </div>
    </div>
    <div class="area-images">
     <div class="seg" aria-label="Guide footprint view">

@@ -336,10 +336,15 @@ class Window:
             text = record["title"][:40]
             if record.get("mapped"):
                 stamp = datetime.strptime(key[:13], "%Y%m%d-%H%M").strftime("%d %b %H:%M")
-                mode = "Unmarked  ·  " if record["guide"].get("ignore_marked") else ""
-                text = (stamp+"   ·   "+mode+record["guide"]["file"])[:46]
+                # Keep the identifying suffix readable when names share a prefix.
+                name = Path(record["guide"]["file"]).stem
+                if len(name) > 18:
+                    name = name[:5]+"…"+name[-12:]
+                text = stamp+"   ·   "+name
             if record.get("complete") and record.get("mapped"):
-                state = "Map" if record.get("surface_checks") else "Earlier"
+                state = "Unmarked" if record["guide"].get("ignore_marked") else "Map"
+                if not record.get("surface_checks"):
+                    state = "Earlier"
             elif record.get("complete"):
                 state = "Models" if record["rebuild"] else f"{record['counts']['tray']} scans"
             else:

@@ -76,6 +76,9 @@ defensible tolerance and keep it fixed across competing drawings.
   each time. Orange means the nearest sherd changed. The percentages refer
   to both faces of the drawing. A blank patch may be missing from the
   scans, different on the vessel or beyond the current search.
+  Select a numbered sherd below the key to follow its section in all five
+  top views. Its count includes every sampled point where it remained
+  closest throughout, including points on the underside.
 - **Inspect separately** keeps an incompatible, competing or uncertain
   section available. A witnessed solid overlap or a suspected deeper
   clash on an incomplete scan puts the whole original group on hold.
@@ -321,6 +324,15 @@ no supported pairs. When there are no qualifying pairs the fraction is
 undefined. The comparison also checks both ends at 2 mm and both ends
 away from reconstructed faces. This is an exploratory diagnostic. Edges,
 damaged surfaces and incorrectly joined sections can also produce turns.
+
+In **Which sections carry this reading?**, the first percentage for a
+section is its share of the total turn weight, $A_g B_g/\sum_h A_h B_h$.
+The second is its contribution to the result, $A_g C_g/\sum_h A_h B_h$.
+Only sections with at least one measured turn appear. The sum of the
+first percentages for mapped sections sets a ceiling for the current
+selection. A very low reading can arise because a large section carrying
+many turns had to be left off the drawing. Check that section separately
+before concluding that its wall has a different form.
 
 ### A necessary volume check
 
