@@ -152,7 +152,8 @@ def compare_saved(selected, records):
                 or info.get("placements_sha256") != first["placements_sha256"]
                 or info["guide"].get("tolerance_mm") != first["guide"]["tolerance_mm"]):
             continue
-        key = info["mapping"].get("sha256"), info["guide"].get("units")
+        key = (info["mapping"].get("sha256"), info["guide"].get("units"),
+               info["guide"].get("ignore_marked", False))
         path = dest/"review.html"
         if key in guides:
             continue
@@ -229,7 +230,7 @@ def _receipt(command, rev, tag, progress):
     raise RuntimeError(f"No confirmed job for {tag}. Check the run index before retrying.\n{issue}")
 
 
-def reference_request(reference, local, units, sizes, tolerance, inbox, confirmed=None):
+def reference_request(reference, local, units, sizes, tolerance, inbox, confirmed=None, *, ignore_marked=False):
     """Only the fixed upload name is used on the wire. A remote path stays in JSON."""
     from sherd_fit.vessel_options import sizes_to_scales
     if units not in ("mm", "cm", "m", "in"):
@@ -241,6 +242,8 @@ def reference_request(reference, local, units, sizes, tolerance, inbox, confirme
     if (not path.name or path.suffix.lower() not in SCAN_FORMATS
             or any(c in str(reference) for c in "\n\r\0") or "\\" in path.name):
         raise ValueError("Choose one OBJ, PLY or STL vessel model.")
+    if ignore_marked and path.suffix.lower() != ".ply":
+        raise ValueError("To ignore marked areas, choose a PLY with a guessed vertex field.")
     fingerprint = None
     if local:
         if not path.is_file() or path.is_symlink():
@@ -254,13 +257,13 @@ def reference_request(reference, local, units, sizes, tolerance, inbox, confirme
             raise ValueError("Enter the full Spartan path to the guide, starting with /.")
         location = str(path)
     return dict(file=path.name, path=location, sha256=fingerprint, units=units,
-                sizes=[round(v*100, 8) for v in scales], tolerance_mm=tolerance)
+                sizes=[round(v*100, 8) for v in scales], tolerance_mm=tolerance, ignore_marked=ignore_marked)
 
 
 def submit(source, *, units="mm", title="", quality="standard", local=False, confirmed=None,
            review=None, placements=None, preview=False, ticket="", progress=print,
            reference=None, reference_units=None, reference_local=False, confirmed_reference=None,
-           sizes="80,90,100,110,120", tolerance=4.):
+           sizes="80,90,100,110,120", tolerance=4., ignore_marked=False):
     """No raw paths, review text or scan names enter an SSH command."""
     _poll_command("0")
     token = uuid.uuid4().hex
@@ -275,7 +278,7 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         raise ValueError("Choose one vessel guide.")
     if reference and not placements:
         raise ValueError("A vessel study needs the original placements.json.")
-    if not reference and (reference_units or reference_local or confirmed_reference
+    if not reference and (reference_units or reference_local or confirmed_reference or ignore_marked
                           or sizes != "80,90,100,110,120" or tolerance != 4.):
         raise ValueError("Select a reference file for a vessel study.")
     if placements and (review or preview):
@@ -295,7 +298,7 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
     guide = None
     if reference:
         guide = reference_request(reference, reference_local, reference_units, sizes, tolerance,
-                                  inbox, confirmed_reference)
+                                  inbox, confirmed_reference, ignore_marked=ignore_marked)
         if local and reference_local and Path(reference).resolve() in {p.resolve() for p in scans}:
             raise ValueError("Keep the guide separate from the original scan folder.")
         title = title.strip() or saved["title"]
@@ -425,6 +428,8 @@ def _verify_map(folder, record, summary, recipe):
             or selection["count"] != len(poses) or study["tolerance_mm"] != guide["tolerance_mm"]
             or [round(t["scale"]*100, 8) for t in study["trials"]] != guide["sizes"]
             or reference["units"] != guide["units"] or reference["file"] != guide["file"]
+            or reference.get("ignore_marked", False) != guide.get("ignore_marked", False)
+            or metadata.get("ignore_marked", False) != guide.get("ignore_marked", False)
             or (guide["sha256"] and reference["sha256"] != guide["sha256"])
             or metadata["reference"] != reference["file"] or metadata["sha256"] != reference["sha256"]
             or metadata["count"] != selection["count"] or metadata["eligible"] != study["eligible"]
@@ -543,6 +548,7 @@ def main(argv=None):
     parser.add_argument("--reference-units", choices=("mm", "cm", "m", "in"))
     parser.add_argument("--sizes", default="80,90,100,110,120", help="reference sizes in percent")
     parser.add_argument("--tolerance-mm", type=float, dest="tolerance", default=4.)
+    parser.add_argument("--ignore-marked", action="store_true", help="fit only unmarked faces of a marked PLY")
     parser.add_argument("--ticket", default="", help="active code ticket, if applicable")
     parser.add_argument("--preview", action="store_true", help="keep records only, discard temporary models")
     parser.add_argument("--resume", type=Path, help="resume watching or retrieving an existing job folder")

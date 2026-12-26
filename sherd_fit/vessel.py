@@ -84,13 +84,18 @@ def _flags(path, mesh):
     return np.zeros(len(mesh.f), bool), False
 
 
-def read_vessel(path, units):
+def read_vessel(path, units, *, ignore_marked=False):
+    """Keep the full drawing for inspection, even when searching a subset."""
     path = Path(path)
+    if not isinstance(ignore_marked, bool):
+        raise ValueError("ignore_marked must be a boolean")
     if units not in UNITS or path.suffix.lower() not in EXTENSIONS or not path.is_file():
         raise ValueError("choose one OBJ, PLY or STL reference and its length unit")
     fingerprint = digest(path)
     mesh = Mesh.read(path, UNITS[units])
     flagged, marked = _flags(path, mesh)
+    if ignore_marked and not marked:
+        raise ValueError("ignoring marked reconstruction requires a PLY with a guessed vertex field")
     stats = measures(mesh)
     extent = max(stats["extent_mm"])
     if not 1. <= extent <= 5000. or stats["area_mm2"] <= 0.:
@@ -107,14 +112,23 @@ def read_vessel(path, units):
     flagged_share = float(area[flagged].sum()/area.sum())
     info = dict(file=path.name, sha256=fingerprint, units=units, mm_per_unit=UNITS[units],
                 centre_mm=centre.tolist(), has_flags=marked, flagged_share=flagged_share, **stats)
+    if ignore_marked:
+        if not area[flagged].sum():
+            raise ValueError("the guide has no marked area to exclude")
+        if not area[~flagged].sum():
+            raise ValueError("the guide has no unmarked surface left to fit")
+        info["ignore_marked"] = True
     return Vessel(mesh, unit(faces), flagged, centre, info)
 
 
-def sample_vessel(vessel, size, seed):
-    """Stratified area sampling, retaining each originating triangle index."""
+def sample_vessel(vessel, size, seed, *, for_fit=False):
+    """Keep original face indices. The independent footprint uses all faces."""
     mesh = vessel.mesh
     a, b, c = mesh.v[mesh.f].transpose(1, 0, 2)
-    acc = np.cumsum(np.linalg.norm(np.cross(b-a, c-a), axis=1))
+    weights = np.linalg.norm(np.cross(b-a, c-a), axis=1)
+    if for_fit and vessel.info.get("ignore_marked"):
+        weights[vessel.flagged] = 0.
+    acc = np.cumsum(weights)
     rng = np.random.default_rng(seed)
     face = np.searchsorted(acc, (np.arange(size)+rng.random(size))*(acc[-1]/size), side="right")
     rng.shuffle(face)

@@ -51,7 +51,7 @@ const caution=x=>"Check "+number(x.first)+" and "+number(x.second)+". "+
 const warn=R.internal.found.map(x=>number(x.first)+" and "+number(x.second)+" overlap by a shared volume containing a "+(2*x.radius_mm).toFixed(2)+" mm ball.");
 document.title=ref.file+" · Sherd Fit";
 put("heading",ref.file);
-put("source",R.title+"   /   Conservator’s guide");
+put("source",R.title+"   /   "+(ref.ignore_marked?"Unmarked areas only":"Conservator’s guide"));
 put("version","Sherd Fit "+R.version+"   ·   Offline vessel study");
 put("criteria","We sample the two surviving faces of the wall. Support requires a point within "+
   R.tolerance_mm.toFixed(1)+" mm of the model surface and surface directions within 35°. The closer check uses 2 mm. These thresholds describe agreement. Measurement accuracy is unknown. Wall support counts the share of all measured wall area in the active inventory that the chosen layout explains.");
@@ -158,6 +158,7 @@ function stats(){
   if((chosen===best&&R.scale_edge)||(chosen===turn&&R.trials.length>1&&(turn===0||turn===R.trials.length-1)))notes.push("Highest score at a range limit.");
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
+  if(ref.ignore_marked) notes.unshift("Only unmarked areas guided the search. Amber areas remain visible. The footprint and clay check use the full drawing.");
   if(ref.self_crossing_mm!=null) notes.push("The drawing crosses itself. Its material volume is unavailable.");
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   if(suspect.length) notes.push("Check possible clashes on "+suspect.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
@@ -169,7 +170,7 @@ function stats(){
   $("directions").hidden=tw.fraction===null;
   if(tw.fraction!==null){
     put("turn-reading",pct(tw.fraction)+" of the sampled pairs that turn agree at both ends. "+
-      (marked?pct(tw.unmarked)+" agree with both ends outside marked reconstruction. ":"")+
+      (marked&&!ref.ignore_marked?pct(tw.unmarked)+" agree with both ends outside marked reconstruction. ":"")+
       pct(tw.close)+" agree at 2 mm.");
     const contributors=Object.entries(tw.sections).sort((a,b)=>b[1].share-a[1].share)
       .filter(([,r])=>r.share>=.005).map(([id])=>partTitle(lookup[id]));
@@ -177,7 +178,7 @@ function stats(){
       "These pairs make up "+pct(R.turn_check.prevalence)+" of the area-weighted sample before fitting. See Method.");
   }
   $("sensitivity").hidden=!t.count;
-  $("flag-check").hidden=!marked;
+  $("flag-check").hidden=!marked||!!ref.ignore_marked;
   if(marked&&t.count){
     put("flag-check",pct(check.marked_share)+" of the agreement comes from marked reconstruction. "+
       "With those matches withheld, "+check.without_marked.count+" of "+t.count+" mapped sherds still belong to sections that pass.");
@@ -384,7 +385,7 @@ function draw(){
   const test=layer==="evidence";
   $("sample-key").hidden=!test;
   $("scan-key").hidden=test;
-  $("marked-key").hidden=!marked;
+  $("marked-key").hidden=!marked||!!ref.ignore_marked;
   $("dots").hidden=!test||!photo;
   $("foreground").classList.toggle("checked",test);
   if(test&&photo)$("dots").src=photo.dots;

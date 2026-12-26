@@ -49,7 +49,9 @@ before opening the report. Full-resolution models stay in
 For a separate comparison after assembly, use [Map to vessel](vessel-study.md)
 or `sherd-fit map`. The guide never participates in the break search.
 `vessel.json` holds the new hypotheses alongside an unchanged copy of
-`placements.json`. Full models for a second wall-turn reading, when present,
+`placements.json`. A marked PLY can also be tried with `--ignore-marked`
+to exclude its reconstructed regions throughout the search while leaving
+the full guide visible. Full models for a second wall-turn reading, when present,
 are in `out/fit/turns/models/`. **Compare maps** in the Windows client
 uses saved projections from matching assemblies. Selecting a section shows
 its movement across repeat searches at each tested position. Map jobs also

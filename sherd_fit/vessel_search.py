@@ -44,7 +44,7 @@ class SurfaceIndex:
 
     @classmethod
     def build(cls, vessel, size, seed):
-        cloud, faces = sample_vessel(vessel, size, seed)
+        cloud, faces = sample_vessel(vessel, size, seed, for_fit=True)
         return cls(cloud, cKDTree(cloud.points), faces)
 
 
@@ -54,6 +54,8 @@ class ReferenceIndex:
     def __init__(self, vessel):
         self.vessel = vessel
         area = vessel.info["area_mm2"]
+        if vessel.info.get("ignore_marked"):
+            area *= 1. - vessel.info["flagged_share"]
         self.coarse = SurfaceIndex.build(vessel, int(np.clip(area/3., 5500, 150000)), 391)
         self.fine = SurfaceIndex.build(vessel, int(np.clip(area/.56, 15500, 610000)), 943)
         points = self.coarse.cloud

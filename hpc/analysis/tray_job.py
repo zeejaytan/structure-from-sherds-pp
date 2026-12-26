@@ -50,6 +50,7 @@ def run_job(run, params, workers):
             study = map_vessel(source, product, placements=folder/"placements.json", reference=ref,
                                reference_units=guide["units"], reference_name=guide["file"],
                                sizes=guide["sizes"], tolerance=guide["tolerance_mm"],
+                               ignore_marked=guide.get("ignore_marked", False),
                                workers=workers, quality=config["quality"], progress=update)
             if guide.get("sha256") and study["reference"]["sha256"] != guide["sha256"]:
                 raise ValueError("The uploaded guide changed during comparison.")
@@ -91,6 +92,7 @@ def run_job(run, params, workers):
                 info["turn_map"] = dict(scale=option["scale"], count=option["count"],
                                         ambiguous=option["ambiguous_count"])
             info.update(mapped=True, surface_checks=True, mapping=dict(reference=study["reference"]["file"],
+                        ignore_marked=study["reference"].get("ignore_marked", False),
                         sha256=study["reference"]["sha256"], count=trial["count"],
                         eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))
         dump(keep/"spartan.json", info)

@@ -197,6 +197,12 @@ class ClientChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.reference_request("/project/model.obj", False, units, sizes, tol, "/input")
 
+    def test_mask_requires_a_ply_and_its_own_request(self):
+        row = client.reference_request("/a/tray.ply", False, "cm", "100", 4., "/input", ignore_marked=True)
+        self.assertTrue(row["ignore_marked"])
+        with self.assertRaisesRegex(ValueError, "PLY"):
+            client.reference_request("/a/tray.stl", False, "cm", "100", 4., "/input", ignore_marked=True)
+
     def test_map_reuses_original_receipt_but_verifies_its_own_positions(self):
         from types import SimpleNamespace
         p = self.folder/"placements.json"
@@ -234,6 +240,10 @@ class ClientChecks(unittest.TestCase):
         client._write(dest/"vessel.json", study)
         returned["sha256"] = {f: client._digest(dest/f) for f in client.MAP_FILES if f != "spartan.json"}
         client._verify(dest, client.MAP_FILES, saved, returned)
+        saved["guide"]["ignore_marked"] = True
+        with self.assertRaisesRegex(RuntimeError, "does not agree"):
+            client._verify(dest, client.MAP_FILES, saved, returned)
+        saved["guide"]["ignore_marked"] = False
         returned["surface_checks"] = False
         with self.assertRaisesRegex(RuntimeError, "Missing surface checks"):
             client._verify(dest, client.MAP_FILES, saved, returned)

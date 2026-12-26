@@ -173,7 +173,7 @@ function accept(source) {
     const map = readMap(source);
     const ref = map.r.reference;
     const n = maps.length + 1;
-    map.label = n + "  ·  " + ref.file;
+    map.label = n + "  ·  " + (ref.ignore_marked ? "Unmarked only  ·  " : "") + ref.file;
     maps.push(map);
     for (const c of cards) c.get(".guide").add(new Option(map.label, String(n-1)));
   } catch (error) {
@@ -239,7 +239,8 @@ function setSource(c, index, preferTurn) {
     r.preferred !== cards[0].size ? r.preferred : native;
   c.get(".guide").value = String(index);
   c.get(".guide").title = r.reference.file;
-  c.get(".caption").textContent = r.title + "  ·  " + r.reference.sha256.slice(0, 8);
+  c.get(".caption").textContent = r.title + "  ·  " + r.reference.sha256.slice(0, 8) +
+    (r.reference.ignore_marked ? "  ·  Amber excluded from fitting" : "");
   c.get(".size").replaceChildren(...r.trials.map((t, i) => new Option(scale(t), String(i))));
   c.get("input").max = r.trials.length - 1;
   c.get("input").disabled = c.get(".size").disabled = r.trials.length === 1;
@@ -292,8 +293,8 @@ function readings(c) {
   fact("Measured wall supported", percent(t.observed_support));
   fact("Turn pairs supported", percent(t.turns.fraction));
   fact("Wall supported at 2 mm", percent(t.close_support));
-  fact("Share of support on marked areas", r.reference.has_flags && t.count ?
-    percent(t.sensitivity.marked_share) : "—");
+  fact("Share of support on marked areas", r.reference.ignore_marked ? "Excluded" :
+    r.reference.has_flags && t.count ? percent(t.sensitivity.marked_share) : "—");
   fact("Guide footprint", percent(t.footprint.fraction));
   const {checks, clay} = maps[c.index], test = checks.get(c.size);
   fact(test ? "Within " + test.radius + " mm in all " + test.count + " repeats" : "Repeat check",

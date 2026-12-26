@@ -55,6 +55,49 @@ def make_control(root, flat=False, scale=1.):
 
 
 class MeasureTest(unittest.TestCase):
+    def test_search_mask_changes_correspondences_but_preserves_the_drawing(self):
+        from sherd_fit.vessel import sample_vessel
+        from sherd_fit.vessel_search import wall_readings
+        from sherd_fit.vessel_recheck import _reordered
+        from sherd_fit.mapping import Tray
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"patches.ply"
+            # Two distinct patches. Mark just one corner of the first.
+            header = ("ply\nformat ascii 1.0\nelement vertex 6\nproperty float x\nproperty float y\n"
+                      "property float z\nproperty uchar guessed\nelement face 2\n"
+                      "property list uchar int vertex_indices\nend_header\n")
+            body = ("0 0 0 1\n20 0 0 0\n0 20 0 0\n60 0 0 0\n80 0 0 0\n60 20 0 0\n"
+                    "3 0 1 2\n3 3 4 5\n")
+            path.write_text(header+body, encoding="ascii")
+            full = read_vessel(path, "mm")
+            subset = read_vessel(path, "mm", ignore_marked=True)
+            self.assertEqual(subset.flagged.tolist(), [True, False])
+            self.assertEqual(subset.info["flagged_share"], .5)
+            np.testing.assert_array_equal(full.mesh.v, subset.mesh.v)
+            np.testing.assert_array_equal(full.mesh.f, subset.mesh.f)
+            cloud, faces = sample_vessel(full, 100, 22)
+            np.testing.assert_array_equal(faces, sample_vessel(subset, 100, 22)[1])
+            self.assertTrue(wall_readings(ReferenceIndex(full), 1., cloud, 1.)[1].all())
+            tray = Tray({}, [], {}, {}, set(), {})
+            _, reordered = _reordered(tray, subset, 13)
+            for guide in (subset, reordered):
+                index = ReferenceIndex(guide)
+                for idx in (index.coarse, index.fine):
+                    self.assertFalse(guide.flagged[idx.faces].any())
+                _, hit, close, flagged, _ = wall_readings(index, 1., cloud, 1.)
+                np.testing.assert_array_equal(hit, faces == 1)
+                np.testing.assert_array_equal(hit, close)
+                self.assertFalse(flagged.any())
+            for initial, replacement, message in [("60 0 0 0", "60 0 0 1", "no unmarked"),
+                                                  ("0 0 0 1", "0 0 0 0", "no marked")]:
+                path.write_text(header+body.replace(initial, replacement), encoding="ascii")
+                with self.assertRaisesRegex(ValueError, message):
+                    read_vessel(path, "mm", ignore_marked=True)
+            path = Path(tmp)/"shape.obj"
+            trimesh.creation.box().export(path)
+            with self.assertRaisesRegex(ValueError, "guessed"):
+                read_vessel(path, "mm", ignore_marked=True)
+
     def test_integral_and_edges(self):
         mesh = curved_wall((-21, 21), (-15, 15), True)
         m = Mesh(mesh.vertices, mesh.faces)

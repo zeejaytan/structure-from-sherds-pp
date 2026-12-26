@@ -336,7 +336,8 @@ class Window:
             text = record["title"][:40]
             if record.get("mapped"):
                 stamp = datetime.strptime(key[:13], "%Y%m%d-%H%M").strftime("%d %b %H:%M")
-                text = (stamp+"   ·   "+record["guide"]["file"])[:46]
+                mode = "Unmarked  ·  " if record["guide"].get("ignore_marked") else ""
+                text = (stamp+"   ·   "+mode+record["guide"]["file"])[:46]
             if record.get("complete") and record.get("mapped"):
                 state = "Map" if record.get("surface_checks") else "Earlier"
             elif record.get("complete"):
@@ -544,6 +545,7 @@ class Window:
         field = tk.StringVar()
         units = tk.StringVar()
         tolerance = tk.StringVar(value="4")
+        ignore_marked = tk.BooleanVar(value=False)
         levels = tk.StringVar(value="80,90,100,110,120")
         presets = {"Original": "100", "80–120%": "80,90,100,110,120",
                    "60–160%": ",".join(str(n) for n in range(60, 161, 5))}
@@ -597,7 +599,11 @@ class Window:
             button(bar, name, lambda v=value: levels.set(v), small=True).pack(side="right", padx=(6, 0))
         entry(pop, levels).pack(fill="x")
         label(pop, "Enter up to 21 sizes between 25% and 400%. The original size is always included.",
-              9, MUTED, wraplength=485).pack(fill="x", pady=(5, 13))
+              9, MUTED, wraplength=485).pack(fill="x", pady=(5, 8))
+        tk.Checkbutton(pop, text="Ignore marked reconstruction during fitting", variable=ignore_marked,
+                       bg=WHITE, fg=GREEN, activebackground=WHITE, font=(FONT, 10, "bold")).pack(anchor="w")
+        label(pop, "Requires a PLY with a guessed field. The whole drawing stays visible.",
+              9, MUTED, wraplength=475).pack(fill="x", pady=(1, 13))
         actions = frame(pop)
         actions.pack(fill="x")
 
@@ -624,6 +630,8 @@ class Window:
                     raise ValueError("Enter a full Spartan path, starting with /.")
                 if model.suffix.lower() not in client.SCAN_FORMATS:
                     raise ValueError("Choose one OBJ, PLY or STL model.")
+                if ignore_marked.get() and model.suffix.lower() != ".ply":
+                    raise ValueError("Use a marked PLY or turn off Ignore marked reconstruction.")
                 confirmed = client.selection([model]) if local else None
                 if local:
                     mb = confirmed[model.name][0]/1e6
@@ -637,7 +645,7 @@ class Window:
             options = dict(source=info["source"], title=info["title"], units=info["units"],
                            placements=path, quality=info.get("quality", "standard"), reference=ref,
                            reference_local=local, confirmed_reference=confirmed, reference_units=UNITS[units.get()],
-                           sizes=size_list, tolerance=limit)
+                           sizes=size_list, tolerance=limit, ignore_marked=ignore_marked.get())
             pop.destroy()
             self._start(options=options)
 

@@ -24,7 +24,10 @@ a single origin or the proportion of a pot that survives.
    own comma-separated percentages between 25 and 400, with up to 21 sizes
    including 100. A 120% model has a 20% longer span and a 20% thicker
    wall. Every sherd keeps its original dimensions.
-5. Choose **Compare on Spartan**. Use **Open vessel map** when the study
+5. For a marked PLY, first keep **Ignore marked reconstruction during
+   fitting** off. Try a second map with it on to see which proposals
+   depend on what the model author filled in.
+6. Choose **Compare on Spartan**. Use **Open vessel map** when the study
    finishes. You can compare another guide using the same saved tray.
 
 The wall distance defaults to 4 mm. A tighter tolerance can reject a good
@@ -87,6 +90,26 @@ per-vertex property named `guessed`, amber marks faces with at least one
 flagged vertex. The study separately reports the agreement that remains
 when marked surfaces contribute no support. It holds the positions fixed.
 The marked regions may be useful and unmarked regions may also be wrong.
+
+### Search again without marked features
+
+**Ignore marked reconstruction during fitting** (command line
+`--ignore-marked`) requires a PLY with the binary `guessed` vertex field
+and some surface of each kind. A triangle touching any marked vertex
+receives zero sampling weight. Both point-pair proposals and refinement
+use only unmarked triangles. The final distance check only projects onto
+unmarked faces. The same rule applies to wall turns and repeat searches.
+Both faces of every measured sherd still count in the denominator.
+Positions are free to change. This asks a different question from removing
+credit after a fit, where a reconstructed wall can still steer the search.
+
+The full guide sets the centre and dimensions. It remains visible in
+amber and grey, including in cuts and model exports. The footprint and
+conditional material comparison describe that whole drawing. A sherd
+near the edge of an omitted area can still agree with a neighbouring
+unmarked triangle within tolerance. A reduction in support can simply
+reflect how little of the guide remains available. Keep the marked
+and unmarked runs together for review.
 
 ### Compare two saved maps
 

@@ -370,7 +370,8 @@ def _tables(folder, report):
                          "turn_pair_support_unmarked", "turn_pair_support_2mm",
                          "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls",
                          *[f"upper_at_{x['margin_mm']:g}mm_cm3" for x in margins],
-                         *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins]])
+                         *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins],
+                         "ignore_marked_in_search"])
         limit = report["clay"]["total_mm3"]
         for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
@@ -380,7 +381,8 @@ def _tables(folder, report):
                              t["sensitivity"]["without_marked"]["count"], t["sensitivity"]["at_2mm"]["count"],
                              t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"],
                              limit/1000. if limit is not None else "", test["exceeds_enclosures"],
-                             *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", [])])
+                             *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", []),
+                             report["reference"].get("ignore_marked", False)])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -404,6 +406,9 @@ def instructions(report):
         turn = report["trials"][report["alternative"]["preferred"]]
         note = (f"Wall turns favours {100*turn['scale']:g}% with {turn['count']} mapped sherds. "
                 "See turns.csv and turns/models/ for this second layout.\n")
+    if report["reference"].get("ignore_marked"):
+        note += ("The search uses only unmarked triangles. Amber areas remain visible.\n"
+                 "The guide dimensions, footprint and clay check use the full drawing.\n")
     return f"""SHERD FIT    /    VESSEL STUDY
 
 Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
@@ -437,7 +442,7 @@ to connect sherds. Original scans are required to repeat the comparison.
 
 def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEFAULT_SIZES,
                tolerance=4., workers=1, quality="standard", glb=True, progress=print,
-               reference_name=None):
+               reference_name=None, ignore_marked=False):
     """Apply a guide after assembly. Input order, review and geometry stay intact."""
     from .record import dump
     from .vessel_gallery import build_gallery, write_page
@@ -453,7 +458,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
     started = time.monotonic()
     saved = digest(placements)
     data = load_placement(source, placements)
-    vessel = read_vessel(reference, reference_units)
+    vessel = read_vessel(reference, reference_units, ignore_marked=ignore_marked)
     if reference_name is not None:
         if (not isinstance(reference_name, str) or not reference_name.strip()
                 or any(c in reference_name for c in "/\\\n\r\x00")):
