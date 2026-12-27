@@ -17,6 +17,7 @@ from .vessel import Samples, combine, sample_vessel
 
 
 MAX_ANGLE_DEG = 35.
+POSITION_RADIUS_MM = 8.
 
 
 def _pairs(points, left, right):
@@ -247,7 +248,7 @@ def compatible(row):
 
 
 def search(index, group, scale, tolerance):
-    """Return spatially distinct alternatives, without a preferred orientation."""
+    """Fit independent rigid starts without a preferred orientation."""
     if not group.eligible:
         return []
     rng = np.random.default_rng(3918)
@@ -283,13 +284,41 @@ def search(index, group, scale, tolerance):
             old = measure(index, scale, group, before, tolerance)
             if ((compatible(old) and not compatible(row)) or
                     (compatible(old) == compatible(row) and quality(old) > quality(row)+.06)):
-                rr[j], tt[j], row = r[i], t[i], old
+                row = old
         results.append(row)
-    # Different starts can now converge on one solution. Avoid calling
-    # that an alternative. Prefer a passing pose for each neighbourhood.
-    grades = np.array([float(compatible(x))+quality(x) for x in results])
-    keep = _different(rr, tt, probes, grades, 9, 8.)
-    return [results[j] for j in keep]
+    return rank_positions(group, results)
+
+
+def rank_positions(group, rows):
+    """Keep every rigid option, grouping similar views only after fitting.
+
+    A shift smaller than the display radius can change a clash with a
+    neighbour. Store direct neighbours: nearness need not be transitive.
+    The displacement uses the same points and convention as repeat checks.
+    """
+    ranked = sorted(rows, key=lambda row: (compatible(row), quality(row)), reverse=True)
+    cloud = np.vstack([p.test.points for p in group.parts])
+    posed = [move(np.asarray(row["pose"]), cloud) for row in ranked]
+    for i, row in enumerate(ranked):
+        row["nearby"] = []
+        for j in range(i):
+            delta = posed[i]-posed[j]
+            if dot(delta, delta).mean() <= POSITION_RADIUS_MM**2:
+                row["nearby"].append(j)
+                ranked[j]["nearby"].append(i)
+    return ranked
+
+
+def display_choices(rows, picked, limit=3):
+    """Show the selected pose first, then spatially distinct alternatives."""
+    active = []
+    for i in sorted(range(len(rows)), key=lambda i: (i != picked, i)):
+        if any(other in rows[i]["nearby"] for other in active):
+            continue
+        active.append(i)
+        if len(active) >= limit:
+            break
+    return active
 
 
 def quality(row):

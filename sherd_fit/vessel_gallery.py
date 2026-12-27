@@ -20,7 +20,7 @@ from .geometry import Mesh, move
 from .render import camera, font, render
 from .sections import _slice
 from .vessel_recheck import repeated_footprints
-from .vessel_search import ReferenceIndex, wall_readings
+from .vessel_search import ReferenceIndex, display_choices, wall_readings
 
 
 def _rgba(rgb, mask):
@@ -294,9 +294,7 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
         preferred = entry["preferred"]
         for row in entry["sections"]:
             key = f'{preferred}:{row["id"]}'
-            first = row["choice"] if row["choice"] is not None else 0
-            order = sorted(range(len(row["offers"])), key=lambda i: (i != first, i))
-            proposals[key] = order[:3]
+            proposals[key] = display_choices(row["offers"], row["choice"])
             for j in proposals[key]:
                 poses = _poses(row, row["offers"][j], cfg)
                 jobs.append((f"{key}-{j}", trials[preferred]["scale"], poses, basic, True,

@@ -8,11 +8,11 @@ from .geometry import Mesh, move
 from .vessel import combine
 from .vessel_layout import footprint_owners, footprint_samples
 from .vessel_pair import focus_sections, share_guide
-from .vessel_search import ReferenceIndex
+from .vessel_search import POSITION_RADIUS_MM, ReferenceIndex
 
 
 REPEATS = 4
-TOLERANCE_MM = 8.
+TOLERANCE_MM = POSITION_RADIUS_MM
 
 
 def _reordered(tray, vessel, seed):

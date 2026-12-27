@@ -62,7 +62,8 @@ reports movement with one section fixed. Since 0.5.1, the mapper limits
 material around the core at broken edges and refines finalists at a finer
 distance. Compare sizes shows whether competition changes the leading
 size. The turn ranking weights closeness at both ends and keeps the raw
-pass fraction available separately. These isolated checks leave the
+pass fraction available separately. From 0.5.2 small shifts are retained
+for the clearance checks even when they give nearly identical views. These isolated checks leave the
 original map, exported geometry and saved assembly unchanged. Map jobs also
 screen closed surfaces for self-crossings and record conditional material
 limits for different scan margins. When both studies include matching

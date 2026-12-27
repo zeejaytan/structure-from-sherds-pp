@@ -49,15 +49,36 @@ class EdgeClearance(unittest.TestCase):
 
 
 class ScaleSignals(unittest.TestCase):
-    def test_local_score_excludes_held_and_ineligible_sections(self):
-        def example(fraction):
-            return dict(weakest=fraction, score=fraction, support=fraction,
-                        members={"S": dict(fraction=fraction)})
+    def test_same_area_kept_before_and_after_placing(self):
+        # Eligible values already contain weighted quality. A held third
+        # section contributes area to the denominator and no candidates.
+        self.assertAlmostEqual(separate_fit(["A", "A", "B"], [1.8, 2.7, .6], 6.), .55)
+        self.assertAlmostEqual(separate_fit(["A", "B", "A"], [2.7, .6, 1.8], 6.), .55)
+        self.assertEqual(separate_fit([], [], 0.), 0.)
 
-        groups = [Row(key=k, area=a) for k, a in zip("ABCD", [3., 1., 1., 1.])]
-        offers = dict(A=[example(.72), example(.96)], B=[example(.5)], C=[example(1.)], D=[])
-        self.assertAlmostEqual(separate_fit(groups, offers, {"C"}), .96*3/6)
-        self.assertEqual(separate_fit(groups, offers, {"A", "C"}), 0.)
+    def test_nearby_positions_stay_in_solver_but_do_not_inflate_ambiguity(self):
+        from sherd_fit.vessel_search import display_choices, rank_positions
+        from sherd_fit.vessel_layout import outcome
+        group = Row(parts=[Row(test=Row(points=np.array([[0., 0., 0.], [1., 2., 3.]])))])
+        def at(x, score):
+            return dict(pose=rigid(np.eye(3), [x, 0., 0.]).tolist(), support=score, score=score,
+                        members={"K": {"fraction": score}}, weakest=score)
+        rows = rank_positions(group, [at(0, .99), at(6.3, .98), at(11., .97)])
+        # The centre is near both ends, but the ends are different.
+        self.assertEqual([row["nearby"] for row in rows], [[1], [0, 2], [1]])
+        self.assertEqual(display_choices(rows, 1), [1])
+        self.assertEqual(display_choices(rows, 0), [0, 2])
+        self.assertEqual(outcome("K", {"K": rows}, {"selected": {"K": 1}}, set()), "proposed")
+        self.assertEqual(outcome("K", {"K": rows}, {"selected": {"K": 0}}, set()), "ambiguous")
+
+    def test_rotation_can_separate_positions_with_identical_centres(self):
+        from sherd_fit.vessel_search import display_choices, rank_positions
+        group = Row(parts=[Row(test=Row(points=np.array([[-24., 0., 0.], [24., 0., 0.]])))])
+        def at(r):
+            return dict(pose=rigid(r, [0., 0., 0.]).tolist(), support=1., score=1.,
+                        members={"K": {"fraction": 1.}}, weakest=1.)
+        rows = rank_positions(group, [at(np.eye(3)), at(np.diag([-1., -1., 1.]))])
+        self.assertEqual(display_choices(rows, None), [0, 1])
 
     def test_both_ends_have_to_pass_and_the_weaker_match_limits_the_turn(self):
         i, j = np.array([0, 1, 0]), np.array([1, 2, 3])

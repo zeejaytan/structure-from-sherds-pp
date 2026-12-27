@@ -313,8 +313,12 @@ at most 1 mm. Lower damping allows small movements along a gently curved
 wall. Each step is limited to 2 mm and 0.08 radians. Retain a previously
 passing position if the fine pass disqualifies it. With equal eligibility,
 retain the earlier one if its quality exceeds the new quality by more
-than 0.06. Merge starts whose probes converge within 8 mm, favouring
-eligible proposals. The wall distance used for reporting stays as chosen.
+than 0.06. Keep all refined options for the layout solver. A small shift can
+avoid a clash. In 0.5.2, two positions within 8 mm of one another count as
+one for the alternative display and ambiguity check. Compare movement of
+the same measured points as in the repeat check. Compare to the actual
+selection directly since two positions can both be close to a third yet
+far from each other. The wall distance used for reporting stays as chosen.
 
 For reporting, the search uses the closest triangle among those identified
 by the three closest reference samples. The distance is an upper bound

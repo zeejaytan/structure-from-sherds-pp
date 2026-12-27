@@ -306,6 +306,8 @@ class LayoutTest(unittest.TestCase):
             result = place([group("S001"), group("S002")], dict(S001=poses[:1], S002=poses), set(),
                            dict(S001=left, S002=right))
         self.assertEqual(result["selected"], {"S001": 0, "S002": 1})
+        self.assertAlmostEqual(result["separate_fit"], .95)
+        self.assertAlmostEqual(result["objective"], .85)
         self.assertEqual(result["vetoes"][0]["status"], "crossing")
         self.assertEqual(result["overlap"]["found"], [])
         self.assertEqual(result["overlap"]["surface_pairs"], 1)

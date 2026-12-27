@@ -140,17 +140,17 @@ def candidates(groups, offers, held):
     return unit_ids, alternatives, benefit, conflict
 
 
-def separate_fit(groups, offers, held):
-    """Upper envelope before sections have to share the drawing.
+def separate_fit(ids, benefit, total):
+    """Best eligible benefit per section, before requiring shared space.
 
-    Use the same quality and denominator as the simultaneous objective.
-    Multiple sections may want the same position. These scores can guide
-    inspection but their poses must never be exported together.
+    Use exactly the weighted candidates considered by the layout solver.
+    Held or unsupported sections have no candidates but still contribute
+    to the denominator. The poses here cannot be exported together.
     """
-    total = sum(g.area for g in groups)
-    score = sum(g.area * max((quality(p) for p in offers[g.key] if compatible(p)), default=0.)
-                for g in groups if g.key not in held)
-    return score / max(1., total)
+    by_section = {}
+    for key, value in zip(ids, benefit, strict=True):
+        by_section[key] = max(by_section.get(key, 0.), value)
+    return sum(by_section.values()) / max(1., total)
 
 
 def place(groups, offers, held, meshes):
@@ -184,7 +184,8 @@ def place(groups, offers, held, meshes):
     if test["found"]:
         raise RuntimeError("could not resolve conflicting positions. No model was exported")
     total = sum(g.area for g in groups)
-    return dict(selected=chosen, separate_fit=separate_fit(groups, offers, held), optimisation=status, screens=screens,
+    return dict(selected=chosen, separate_fit=separate_fit(ids, benefit, total),
+                optimisation=status, screens=screens,
                 overlap=test, vetoes=vetoes, objective=sum(benefit[i] for i in included)/max(total, 1.))
 
 
@@ -235,6 +236,7 @@ def outcome(key, offers, layout, held):
         return "competing" if any(compatible(r) for r in poses) else "weak"
     selected = layout["selected"][key]
     value = quality(poses[selected])
-    if any(compatible(x) and quality(x) >= value-.06 for i, x in enumerate(poses) if i != selected):
+    same = set(poses[selected]["nearby"]) | {selected}
+    if any(compatible(x) and quality(x) >= value-.06 for i, x in enumerate(poses) if i not in same):
         return "ambiguous"
     return "proposed"
