@@ -57,7 +57,7 @@ class SharedGuide(unittest.TestCase):
 
     def compare(self, trials, layouts=None, measure=None):
         source = copy.deepcopy(trials)
-        def rescore(index, group, matrix, scale, tolerance):
+        def rescore(index, scale, group, matrix, tolerance):
             self.assertEqual((index, scale, tolerance), ("common", 1.25, 3.5))
             return candidate(group, matrix.tolist(), measure(matrix) if measure else .8)
         with patch("sherd_fit.vessel_pair.measure", side_effect=rescore):
