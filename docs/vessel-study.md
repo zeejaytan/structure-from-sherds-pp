@@ -220,6 +220,41 @@ Use `--quality quick`, `standard` or `fine` for the rendered views.
 inventory and hashes, refuses a reference identical to a scan, preserves
 the source files and refuses to reuse an output directory.
 
+## Check actual position errors on a generated tray
+
+On a compute node, from the repository root, choose two new directories.
+
+```sh
+python -m hpc.analysis.vessel_control generated-surfaces control-results --workers 8
+```
+
+This exercise gives the mapper 40 independently moved pieces of a synthetic
+oval tray. Eight cells and the central area are missing. It supplies correct
+relative positions within seven sections of 29 pieces and leaves 11 loose.
+It tests the guide stage. Use a separate blind assembly to test join finding.
+Both centimetre guides start at five sixths of the simulated dimensions.
+One fills a dip in the lip. The correct nominal scale is 120%.
+
+Compare the known positions with the returned layouts in the pictures.
+The two drawings and five search orders share the same 40 pieces. Look at
+`cases.csv` for the sizes favoured by each ranking and the number returned
+within 2, 4 and 8 mm. In `errors.csv` compare the selected pose with the
+closest eligible option. The latter can conflict with a neighbour. It uses
+the hidden answer for evaluation only. The denominator includes every
+unplaced piece. A repeating position can still be wrong.
+
+For a point x in homogeneous coordinates, integrate the squared
+displacement between its chosen and true rigid maps over its triangle.
+If the three vertex displacements are d₁, d₂ and d₃, the triangle mean is
+
+    (‖d₁‖² + ‖d₂‖² + ‖d₃‖² + ‖d₁ + d₂ + d₃‖²) / 12.
+
+Average these means by triangle area, then take the square root. No
+alignment of the returned layout to the answer is allowed. This weights
+surface uniformly even where mesh vertices are clustered.
+`known.json` and `verification.json` retain the transforms and surface
+moments for checking the figures. Keep generated geometry out of git.
+
 ## What is saved
 
 | File | Contents |
