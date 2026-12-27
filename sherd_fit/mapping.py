@@ -414,7 +414,9 @@ def instructions(report):
 Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
 {note}Pick a section to see alternative positions, wall checks and a cut.
 Open Repeat check to see whether the same geometry leads to the same
-positions. A repeatable position alone cannot establish a join.
+positions. When two joined sections are eligible, compare their alternative
+placements together. These examples leave the original layout unchanged.
+A repeatable position alone cannot establish a join.
 {t['count']} of {report['eligible']} active sherds are shown in one possible layout.
 {t['ambiguous_count']} of those have competing positions. A physical join
 cannot be confirmed by this comparison. No scan or original join was changed.

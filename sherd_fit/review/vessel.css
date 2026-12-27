@@ -178,3 +178,25 @@ dialog .close{float:right;margin-left:12px}
 .margin-control{width:fit-content;max-width:100%;margin:10px 0;padding:7px 10px;background:#eef3ef;border-radius:6px;font-size:13px;font-weight:600}
 .margin-control select{max-width:100%;min-width:0;background:var(--paper);color:var(--ink);font:14px "Segoe UI",sans-serif;border:1px solid var(--line);border-radius:5px;padding:6px 8px}
 .margin-control select:focus-visible{outline:3px solid #cc753a;outline-offset:2px}
+#pair-check{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+#pair-check h2{margin-top:6px}
+#pair-check p{font-size:14px}
+.pair-controls,#pair-shifts{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+#pair-check .pair-controls label{display:flex;align-items:center;gap:5px}
+#pair-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+#pair-comparison figure{padding:14px;background:#f7f7f2;border-radius:10px;border:1px solid var(--line);margin:0;min-width:0}
+#pair-comparison h3{margin:0 0 10px;font-size:17px}
+#pair-comparison .replica{background:#faf9f4;overflow:hidden;border-radius:7px}
+#pair-comparison .pair-data{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pair-comparison .pair-data span,#pair-comparison .pair-data b{display:block}
+#pair-comparison .pair-data b{font-size:16px;margin:9px 0 3px}
+#pair-comparison .pair-data span{font-size:14px}
+#pair-comparison .pair-data .warn{color:var(--warn)}
+#pair-comparison figure p{font-size:13px;margin-bottom:0}
+#pair-check summary{font-weight:600;cursor:pointer;color:var(--green);margin-top:15px}
+#pair-shifts{gap:8px}
+#pair-shifts span{flex:1;min-width:100px;padding:10px 12px;border-radius:7px;background:var(--wash);font-size:13px}
+#pair-shifts b{font-size:16px;display:block}
+@media(max-width:790px){#pair-comparison{grid-template-columns:1fr}#pair-comparison figure{padding:11px}}
+@media(max-width:480px){.pair-controls .seg button{font-size:12px;padding:6px}#pair-comparison .pair-data span{font-size:13px}}
+@media print{#pair-comparison{grid-template-columns:1fr 1fr;break-inside:avoid}.pair-controls{display:none}}

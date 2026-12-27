@@ -70,6 +70,13 @@ defensible tolerance and keep it fixed across competing drawings.
   With a Z-up guide, a large displacement and a small Z component can mean
   a section moved along the wall at a similar height. Neither confirms
   a physical join.
+- **Can two sections fit together?** appears in Repeat check when at
+  least two joined sections are eligible. Inspect the results within a
+  single search and across different searches. Turn on **Wall check**
+  and look at the weakest sherd on each side. These two sections are
+  considered on their own. They can still clash with other pieces.
+  The movement table here holds the first section fixed to show how
+  far the second moved relative to it in the original layouts.
 - **Where does clay keep returning?** marks points near measured wall in
   some or all five layouts. Switch off **Some layouts only** to isolate
   the points found every time. Green means the same sherd was closest
@@ -440,3 +447,36 @@ Every point goes into one category, regardless of how many nearby sherds
 there are. The coloured overlays show the visible side only. A sherd can
 slide across a point without leaving it uncovered. These counts cannot
 establish its position or the proportion of the original vessel missing.
+
+### Two sections on the same guide
+
+The [pair comparison](../sherd_fit/vessel_pair.py) works at the detailed
+sizes, one size at a time. It chooses two eligible joined sections outside
+the overlap holds. Rank them by their contributions to the denominator
+of the wall-turn test, measured wall area times the number of qualifying
+turn pairs. Break ties by larger wall area then section ID. If no turns
+can be measured, this picks the two largest eligible joined sections.
+
+Collect eligible placements from the first search and four repeats.
+Reapply the wall test using the original guide sample index for all five,
+including the original setting for marked reconstruction. Collapse only
+identical rigid transforms. Each retains all the searches that proposed
+it. A combination that any single search offered goes in the first column.
+Only combinations requiring different searches go in the second.
+
+Within each column compare every combination by the lowest member support,
+then the weaker section's support, then the sum of section scores. In
+descending order, test for competing claims on the same volume and then
+for surface conflicts. Stop at the first acceptable pair or after 64
+surface tests per column. The review distinguishes a limited search from
+an exhausted list. Even exhausting the list leaves unexplored positions.
+A close neighbour can still be a different placement. The comparison
+checks coexistence only. It never inserts a join, moves the exported
+model or counts either proposal as a repeat.
+
+For the unmodified layouts containing both sections, let $A_i$ and $B_i$
+map their measured points into the guide frame. Hold A fixed by computing
+$Q_i=A_i^{-1}B_i$. With $j$ the first layout containing both, the displayed
+distance is $\sqrt{\sum_x \|Q_i x-Q_j x\|^2/N}$ on the $N$ measured wall
+points of B. Applying the same rigid motion to both leaves this distance
+unchanged. A small value still cannot prove that the two sections touch.

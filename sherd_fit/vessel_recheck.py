@@ -7,6 +7,8 @@ import numpy as np
 from .geometry import Mesh, move
 from .vessel import combine
 from .vessel_layout import footprint_owners, footprint_samples
+from .vessel_pair import focus_sections, share_guide
+from .vessel_search import ReferenceIndex
 
 
 REPEATS = 4
@@ -69,15 +71,27 @@ def recheck(tray, vessel, trials, report, workers, progress):
         return {}
     sizes = [trials[i]["scale"] for i in indices]
     repeats = {i: [] for i in indices}
+    focus = focus_sections(tray, report["turn_check"]["population"])
+    offers = {i: [trials[i]["offers"]] for i in indices}
     for j in range(1, REPEATS+1):
         seed = 90110+j
         progress(f"Checking repeat placement {j}/{REPEATS} with the same geometry")
         shuffled, model = _reordered(tray, vessel, seed)
         runs = compare_vessel(shuffled, model, sizes, report["tolerance_mm"], workers, progress)
         for i, run in zip(indices, runs):
+            if focus:
+                offers[i].append({g.key: run["offers"][g.key] for g in focus})
             repeats[i].append(dict(seed=seed, count=run["count"], support=run["observed_support"],
                                    poses=_positions(run)))
-    return {str(i): summarize(tray.groups, trials[i], repeats[i]) for i in indices}
+    result = {str(i): summarize(tray.groups, trials[i], repeats[i]) for i in indices}
+    if focus:
+        progress("Checking two joined sections together across the repeated searches")
+        index = ReferenceIndex(vessel)
+        for i in indices:
+            layouts = [_positions(trials[i])] + [r["poses"] for r in repeats[i]]
+            result[str(i)]["pair"] = share_guide(focus, tray.meshes, offers[i], layouts, index,
+                                                 trials[i]["scale"], report["tolerance_mm"])
+    return result
 
 
 def area_classes(owners, marked):

@@ -310,6 +310,19 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
                 if pose is not None:
                     positions.update(_poses(row, {"pose": pose}, cfg))
             jobs.append((f"repeat{i}-{j}", trials[int(i)]["scale"], positions, ["plan"], False, None))
+        pair = check.get("pair")
+        if pair:
+            for lane in ("same", "mixed"):
+                choice = pair[lane]["choice"]
+                if not choice:
+                    continue
+                positions, checks = {}, {}
+                for row in record["sections"]:
+                    if row["id"] in choice:
+                        pose = choice[row["id"]]
+                        positions.update(_poses(row, pose, cfg))
+                        checks.update(_checks(row, pose))
+                jobs.append((f"pair{i}-{lane}", trials[int(i)]["scale"], positions, basic, False, checks))
     progress(f"Drawing {len(trials)} layouts, alternatives and cuts through the original triangles")
     surfaces = {p.key: p.test for group in groups for p in group.parts}
     coverage = repeated_footprints(groups, vessel, record)

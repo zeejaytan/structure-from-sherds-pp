@@ -129,6 +129,32 @@
   </table></div>
   <p>Each repeat shows movement in 3D and the part of that movement along the guide’s Z axis. Interpret Z as height only when the guide is upright. Movement around a vessel can leave the wall at a similar height.</p>
   <p>Distances compare the same wall points in two poses, including rotation. We square the distance each point travelled, average those values, then take the square root. This root mean square distance is in millimetres. A dash means at least one layout omitted that section.</p>
+  <section id="pair-check" hidden>
+   <div class="eyebrow">Two joined sections · Other sherds set aside</div>
+   <h2 id="pair-title"></h2>
+   <p id="pair-reading"></p>
+   <div class="pair-controls">
+    <div class="seg" role="group" aria-label="View both pairs">
+     <button data-pair-view="angle">Angle</button><button data-pair-view="plan">Top</button>
+     <button data-pair-view="side">Side</button><button data-pair-view="end">End</button>
+     <button data-pair-view="base">Base</button>
+    </div>
+    <label><input id="pair-numbers" type="checkbox" checked> Numbers</label>
+    <label><input id="pair-test" type="checkbox"> Wall check</label>
+   </div>
+   <p id="pair-key" hidden>Visible samples only. Green agrees with the guide, ochre agrees on marked reconstruction and red falls outside the wall test.</p>
+   <div id="pair-comparison"></div>
+   <div id="pair-motion" hidden>
+    <h3 id="pair-origin"></h3>
+    <div id="pair-shifts"></div>
+    <p>Movement of the second section relative to the first in the original layouts. Each distance compares the same wall points with their positions in the first layout showing both. The two examples above are excluded from this measurement.</p>
+   </div>
+   <details><summary>How the pair was chosen and checked</summary>
+    <p>Among eligible joined sections, the two contributing most to the wall-turn test were chosen before looking at how well they fit. Where counts tie, larger wall area comes first. Positions keep the original joins and scale. Each qualifying proposal is checked again against the same sampled drawing. Identical positions count once.</p>
+    <p>A pair available within any one search stays in the first column. The second column tests combinations that require different searches. Within each column we favour the most support on the weakest sherd, then the weaker section, then the combined fit. We stop at the first pair that passes the usual space and surface checks, or the stated limit.</p>
+    <p>The other sections could still conflict with either example. A shortfall on one sherd may reflect a local difference in the drawing or a poor placement. A passing pair cannot confirm a join or a common origin. This comparison leaves the map, models and repeat results unchanged.</p>
+   </details>
+  </section>
  </section>
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>

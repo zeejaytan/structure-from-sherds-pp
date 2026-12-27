@@ -379,12 +379,90 @@ function areaCheck(id,record){
     dots[i].hidden=!input.checked;
   }
 }
+let pairView="angle";
+function pairCheck(id,reading){
+  const pair=reading.pair;
+  $("pair-check").hidden=!pair;
+  if(!pair)return;
+  const [a,b]=pair.sections,orders=["First map",...reading.repeats.map((_,j)=>"Repeat "+(j+1))];
+  const n=pair.relative_mm.filter(x=>x!=null).length;
+  put("pair-title","Can "+a+" and "+b+" fit together?");
+  put("pair-reading","Both appeared in "+n+" of "+orders.length+" original layouts at this size. "+
+    "With the other sections set aside we can compare "+pair.counts[a]+" qualifying positions for "+a+" and "+
+    pair.counts[b]+" for "+b+". These are separate tests of the drawing.");
+  $("pair-motion").hidden=n<2;
+  put("pair-origin","Hold "+a+" still and follow "+b);
+  $("pair-shifts").replaceChildren();
+  pair.relative_mm.forEach((value,j)=>{
+    const box=node("span",orders[j]);
+    box.append(node("b",value==null?"Pair absent":value.toFixed(1)+" mm"));
+    $("pair-shifts").append(box);
+  });
+  function picture(lane,name){
+    const r=pair[lane],choice=r.choice;
+    const box=node("figure");
+    box.append(node("h3",name));
+    const checked=r.wall_conflicts+r.tested;
+    let result="Checked "+checked+" of "+r.count+" combinations. "+
+      r.wall_conflicts+" ruled out for competing for space, "+r.surface_conflicts+" for a scan conflict.";
+    if(r.status==="limited")result+=" Stopped at "+pair.surface_limit+" surface tests. Other combinations remain unchecked.";
+    if(!choice){
+      box.append(node("b",!r.count?"No eligible combination":r.status==="limited"?"Search limit reached":"No pair passed both checks"));
+    }else{
+      const stage=node("div",undefined,"replica");
+      stage.style.aspectRatio=G.dims[0]+"/"+G.dims[1];
+      const f=G.frames["pair"+id+"-"+lane].views[pairView];
+      const add=(src,alt)=>{
+        const img=node("img");img.src=src;img.alt=alt;stage.append(img);
+      };
+      add(f.background||G.backgrounds[pairView],"");
+      add(f.image,a+" and "+b+" together, "+pairView+" view");
+      if($("pair-test").checked)add(f.dots,"Visible surface agreement");
+      if($("pair-numbers").checked){
+        for(const [key,x,y] of f.labels){
+          const pin=node("span",number(key));
+          pin.style.left=100*x/G.dims[0]+"%";
+          pin.style.top=100*y/G.dims[1]+"%";
+          stage.append(pin);
+        }
+      }
+      const info=node("div",undefined,"pair-data");
+      const sources=k=>choice[k].sources.map(row=>row[0]);
+      const shared=sources(a).find(i=>sources(b).includes(i));
+      for(const k of pair.sections){
+        const row=choice[k],slot=shared??sources(k)[0];
+        const d=node("div"),low=Object.entries(row.members).sort((u,v)=>u[1].fraction-v[1].fraction)[0];
+        d.append(node("b",k+" · "+orders[slot]),node("span",pct(row.support)+" wall support"),
+          node("span","Weakest · "+number(low[0])+" at "+pct(low[1].fraction),low[1].fraction<.5?"warn":""));
+        info.append(d);
+      }
+      box.append(stage,info);
+      result+=(r.all_members?" Every sherd reaches half support.":" Some sherds fall below half support.");
+    }
+    if(r.count)box.append(node("p",result));
+    return box;
+  }
+  function paint(){
+    const visible=pair.same.choice||pair.mixed.choice;
+    $("pair-check").querySelector(".pair-controls").hidden=!visible;
+    $("pair-key").hidden=!visible||!$("pair-test").checked;
+    for(const btn of document.querySelectorAll("[data-pair-view]")){
+      btn.setAttribute("aria-pressed",String(btn.dataset.pairView===pairView));
+      btn.onclick=()=>{pairView=btn.dataset.pairView;paint()};
+    }
+    $("pair-comparison").replaceChildren(picture("same","Within one search"),picture("mixed","Across different searches"));
+  }
+  $("pair-test").onchange=$("pair-numbers").onchange=paint;
+  paint();
+}
+
 function repeatView(){
   const id=inspectable()?chosen:best;
   const reading=R.stability[String(id)];
   if(!reading)return;
   setPage(false,true);
   areaCheck(id,reading);
+  pairCheck(id,reading);
   const total=reading.repeats.length;
   put("repeat-title","Repeat check · "+sizeText(id));
   put("repeat-explain","The search was repeated "+total+" times with the same sherds, joins, model and size. Only the order of the model triangles and sampled wall points changed. "+
@@ -578,10 +656,14 @@ for(const x of ["both","only","guide","evidence"])$(x).onclick=()=>{layer=x;draw
 window.addEventListener("resize",scaleBar);
 function openLinkedSize(){
   const repeats=location.hash.startsWith("#repeats-");
-  const prefix=repeats?"#repeats-":"#size-";
+  const pair=location.hash.startsWith("#pair-");
+  const prefix=repeats?"#repeats-":pair?"#pair-":"#size-";
   const index=R.trials.findIndex(t=>prefix+percent(t.scale).slice(0,-1)===location.hash);
   size(index>=0?index:location.hash==="#turns"&&turn!==null?turn:best);
-  if(repeats&&R.stability?.[String(index)])repeatView();
+  if((repeats||pair)&&R.stability?.[String(index)]){
+    repeatView();
+    if(pair&&!$("pair-check").hidden)$("pair-check").scrollIntoView();
+  }
 }
 window.addEventListener("hashchange",openLinkedSize);
 openLinkedSize();

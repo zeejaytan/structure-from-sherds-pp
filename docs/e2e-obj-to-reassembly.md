@@ -56,7 +56,10 @@ are in `out/fit/turns/models/`. **Compare maps** in the Windows client
 uses saved projections from matching assemblies. Selecting a section shows
 its movement across repeat searches at each tested position. In a single
 map, **Repeat check** also shows where the same or different sherds come
-near fixed points on the drawing in every layout. Map jobs also
+near fixed points on the drawing in every layout. For two eligible joined
+sections it compares placements across searches at the same size and
+reports movement with one section fixed. These isolated checks leave the
+original map, exported geometry and saved assembly unchanged. Map jobs also
 screen closed surfaces for self-crossings and record conditional material
 limits for different scan margins. When both studies include matching
 limits, one **Scan assumption** controls both. Neither test changes the
