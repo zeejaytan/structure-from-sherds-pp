@@ -1,3 +1,3 @@
 """Rigid reassembly of scanned pottery, in millimetres."""
 
-__version__ = "0.5.2"
+__version__ = "0.5.3"

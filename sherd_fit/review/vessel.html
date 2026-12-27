@@ -61,6 +61,7 @@
    </details>
   </div>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p><p id="layout-check"></p></div>
+  <div id="span-inline" hidden><p id="span-brief"></p><button id="span-compare">Inspect measured tips</button></div>
   <div id="clay"><b>Could the scans fill this shape?</b>
    <label class="margin-control" hidden>Scan assumption<select id="map-margin"></select></label>
    <p id="clay-reading" role="status"></p><p id="clay-assumption"></p></div>
@@ -159,9 +160,35 @@
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
+  <section id="span-check" aria-labelledby="span-heading" hidden>
+   <div class="span-title">
+    <div><h3 id="span-heading" tabindex="-1">Is the drawing long enough for the surviving clay?</h3>
+    <p id="span-summary" role="status"></p></div>
+    <button id="span-open">View selected size</button>
+   </div>
+   <div class="span-controls">
+    <label>Guide size<select id="span-size"></select></label>
+    <label>Measure<select id="span-source"><option value="strongest">Keep proposed joins</option><option value="single">Single sherds only</option></select></label>
+    <label>Allowance per tip<select id="span-margin"><option value="0">None</option><option value="0.5">0.5 mm</option>
+     <option value="1">1 mm</option><option value="2">2 mm</option><option value="4">4 mm</option><option value="8">8 mm</option></select></label>
+   </div>
+   <div id="span-figures">
+    <figure><figcaption id="span-start"></figcaption>
+     <div class="span-scene"><div class="span-frame"><img alt="Measured sherds turned to show the straight tip distance"><i></i></div></div></figure>
+    <figure><figcaption id="span-finish"></figcaption>
+     <div class="span-scene"><div class="span-frame"><img alt="Full drawing turned to show its measured tip distance"><i></i></div></div></figure>
+   </div>
+   <p id="span-caption"></p>
+   <details id="span-method"><summary>What can the two limits tell us?</summary>
+    <p id="span-range"></p>
+    <p>The line joins two actual scan tips. A turn or slide cannot shorten it. Each view is rotated separately to show its line at full length. The pictures use the same scale. On large meshes the longest possible distance may still be uncertain. The check uses the longer limit on the drawing and the measured tips on the clay.</p>
+    <p>An allowance lets each measured tip move inward by the chosen distance. This is a sensitivity test. A broken scan, changed feature or incorrect join can have a larger effect. The volume test below has a separate scan assumption.</p>
+    <p id="span-held"></p>
+   </details>
+  </section>
   <label class="margin-control" hidden>Scan assumption<select id="table-margin"></select></label>
   <p class="comparison" id="material" role="status"></p>
-  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th>Above scan limit?</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide dimensions in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th>Above scan limit?</th><th>Too short?</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
   <section id="spacing" aria-labelledby="space-question">
    <h3 id="space-question">Does extra room change which size wins?</h3>

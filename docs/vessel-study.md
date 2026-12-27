@@ -95,6 +95,14 @@ defensible tolerance and keep it fixed across competing drawings.
   Its original positions stay available. An unreported overlap can
   still exist. Return to the original review before changing
   a join and make a new fit from the saved decisions.
+- **Inspect measured tips** compares a distance between two surviving
+  points with the full span of the drawing. In **Compare sizes**, switch
+  between single sherds and proposed joins. The pictures show the two
+  measured lines at a common scale. Give each tip an allowance to see
+  whether a small discrepancy matters. **Too short** flags an exact
+  drawing that cannot contain both tips at that size. **Open** leaves
+  the question unresolved. A missing part of the drawing or an incorrect
+  feature can explain a shortfall.
 - **Could the scans fill this shape?** Compare the solid model to a
   deliberately generous volume for every active sherd, including loose
   and held pieces. A shortfall can exclude one exact size, thickness and
@@ -264,10 +272,10 @@ moments for checking the figures. Keep generated geometry out of git.
 | --- | --- |
 | `review.html` | Self-contained, offline views and tables. Each frame is a rendered projection. |
 | `placements.json` | Byte-for-byte copy of the input assembly, suitable for another comparison. |
-| `vessel.json` | Guide hash, unit conversions, scores for all sizes, local alternatives, transforms, repeat checks and positions for each detailed study. |
+| `vessel.json` | Guide hash, unit conversions, scores for all sizes, local alternatives, transforms, repeat checks, measured spans, vertex indices and positions for each detailed study. |
 | `map.csv` | One row per input file at the wall-fit size. Blank distances indicate no position in this layout. |
 | `turns.csv` | Equivalent rows when wall turns favours a different size. |
-| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and volume checks at each scan margin. The separate wall score and continuous turn score appear alongside the simultaneous score and turn fraction. Blank checks are unavailable. Fractions run from zero to one. |
+| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and volume checks at each scan margin. The tip checks use no allowance in this file. The separate wall score and continuous turn score appear alongside the simultaneous score and turn fraction. Blank checks are unavailable. Fractions run from zero to one. |
 | `models/Guide.obj` | Separate hypothetical vessel at the wall-fit size, with MTL. |
 | `models/Surviving.obj`, `models/Surviving.glb` | Only the sherds placed at that size. Omitted for an empty layout. |
 | `models/Study.glb` | Guide and scans as distinct objects. Hide the guide to inspect gaps. |
@@ -410,6 +418,55 @@ first percentages for mapped sections sets a ceiling for the current
 selection. A very low reading can arise because a large section carrying
 many turns had to be left off the drawing. Check that section separately
 before concluding that its wall has a different form.
+
+### A distance that survives turning a sherd
+
+[Span check](../sherd_fit/vessel_span.py) works before considering any
+positions on the guide. It uses all referenced vertices of each active
+scan. It repeats the measurement on each unheld joined section using
+the original rigid transforms. It never measures between two separate
+groups. The two options compare a single sherd with the strongest
+distance including the proposed joins. A section set aside for possible
+overlap contributes its individual pieces only.
+
+Let $D$ be the distance between two measured tips and $G$ an upper bound
+on the greatest distance between any two points in the complete drawing
+at its original size. A slide or rotation preserves $D$. If the tips
+each have an allowance $e$ and the drawing is scaled uniformly by $s$,
+a necessary condition for both tips to fall inside the drawing is
+
+$
+s G \geq \max(0, D-2e).
+$
+
+For a mesh of triangles the diameter is attained at vertices. For a fixed
+second point, distance to a convex combination of three vertices is at
+most the greatest distance to a vertex. Apply this to both triangles.
+The same bound holds throughout their convex enclosure.
+
+The algorithm keeps a measured pair as a lower bound. For each pair of
+axis-aligned boxes it takes the greatest possible coordinate differences
+and computes the length of that diagonal. A sphere enclosing all vertices
+also bounds the diameter. The smaller upper bound determines the next
+pair of boxes to split. Small pairs use direct distances. At most 4,096
+pairs are visited per measurement. If an unresolved box pair could still
+beat the measured distance, its ceiling stays in the reported upper bound.
+The smaller measured distance on the scans and larger upper bound on the
+drawing make a shortfall conservative, subject to input quality.
+
+This is a distance through space. A view from above can show a shorter
+line. Each illustration turns the measured line into the image plane and
+uses the same display scale for both views. The marks identify scan tips,
+which may be on broken edges. Check for stray scan surfaces before
+trusting them. The pictures do not establish their locations on a rim.
+
+When a valid solid drawing has volume $V$ and the active inventory has
+a conditional volume ceiling $U$, filling that exact shell would also
+require $s \le (U/V)^{1/3}$. A vessel with missing material may exceed
+this upper limit. The span condition still applies if those particular
+tips survive. A different handle, a different shape, a mistaken join or a
+mixed inventory can invalidate either interpretation. The two checks
+leave positions and rankings unchanged.
 
 ### A necessary volume check
 

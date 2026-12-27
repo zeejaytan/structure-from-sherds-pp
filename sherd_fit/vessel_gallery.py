@@ -347,6 +347,51 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
                 proposals=proposals, basic=basic)
 
 
+def _span_picture(scene, measurement):
+    """Rotate the two witnessed tips into the image plane at true length."""
+    v = np.vstack([m.v for m, _ in scene])
+    a, b = v[measurement["vertices"]]
+    width = measurement["measured_mm"]
+    if width <= 0.:
+        return None
+    side = (b-a)/width
+    centre = v.mean(axis=0)
+    # Look across the measured line. Use the larger remaining variation
+    # for the vertical axis to show a face rather than an edge if possible.
+    planar = (v-centre) @ (np.eye(3) - np.outer(side, side))
+    up = np.linalg.eigh(planar.T @ planar)[1][:, -1]
+    if abs(up @ side) > .99:
+        up = np.eye(3)[np.argmin(np.abs(side))]
+    if up[np.abs(up).argmax()] < 0.:
+        up = -up
+    depth = np.cross(up, side)
+    depth /= np.linalg.norm(depth)
+    rotation = np.stack((side, depth, np.cross(side, depth)))
+    pose = np.eye(4)
+    pose[:3, :3] = rotation
+    pose[:3, 3] = -rotation @ centre
+    dims = (980, 490)
+    capture = {}
+    rendered, ppm = render([(m, pose, colour) for m, colour in scene],
+                           dims, 0., 0., BACKGROUND, samples=2, capture=capture)
+    tips = np.column_stack((move(pose, np.array([a, b])), np.ones(2)))
+    xy = tips @ capture["projection"].T
+    if not np.isclose(np.linalg.norm(xy[0]-xy[1])/ppm, width):
+        raise ValueError("measured tips are out of the projection plane")
+    return dict(image=_encode(rendered), ppm=ppm, tips=(xy/dims).tolist())
+
+
+def span_pictures(tray, vessel, span):
+    """Use real survey and guide triangles. Each image has its own scale."""
+    colours = {p["id"]: p["colour"] for p in tray.record["pieces"]}
+    photos = {"guide": _span_picture([(vessel.mesh, "#99aeae")], span["guide"])}
+    for key in dict.fromkeys([span["single"], span["strongest"]]):
+        test = span["measurements"][key]
+        scene = [(tray.meshes[k], colours[k]) for k in test["members"]]
+        photos[key] = _span_picture(scene, test)
+    return photos
+
+
 def write_page(folder, record, gallery):
     assets = Path(__file__).parent/"review"
     value = json.dumps({"record": record, "gallery": gallery}, ensure_ascii=False,

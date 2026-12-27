@@ -88,6 +88,96 @@ if(!problem&&margins.length){
     };
   }
 }
+const span=R.span;
+let spanIndex=chosen;
+const spanRecord=()=>span.measurements[span[$("span-source").value]];
+const tipLoss=()=>2*Number($("span-margin").value);
+const minimumSpan=()=>Math.max(0,spanRecord().measured_mm-tipLoss());
+function tooShort(i){
+  if(!span)return false;
+  const upper=span.guide.upper_mm*R.trials[i].scale;
+  return minimumSpan()>upper+1.e-8*Math.max(1,upper,minimumSpan());
+}
+function spanReading(){
+  if(!span)return;
+  const i=spanIndex, candidate=R.trials[i], tips=spanRecord(), rigid=tips.members.length>1;
+  const a=number(tips.tips[0]), b=number(tips.tips[1]);
+  const tag=rigid?"Section "+tips.id+" · "+a+" to "+b:"Sherd "+a;
+  const short=tooShort(i), width=minimumSpan(), ceiling=span.guide.upper_mm*candidate.scale;
+  const enough=short?"This exact drawing is too short.":"This distance alone leaves the fit open.";
+  const loss=tipLoss()?" after the tip allowance":"";
+  const mm=x=>x.toFixed(1)+" mm";
+  const down=x=>mm(Math.floor(10*x)/10), up=x=>mm(Math.ceil(10*x)/10);
+  const left=G.spans?.[tips.id], right=G.spans?.guide;
+  $("span-size").value=String(i);
+  $("span-check").classList.toggle("short",short);
+  $("span-inline").classList.toggle("short",tooShort(chosen));
+  put("span-brief",tag+" spans "+mm(tips.measured_mm)+". "+(tooShort(chosen)?
+    "The drawing at "+sizeText(chosen)+" is too short for these tips"+loss+".":
+    "Check the minimum size before inferring a complete vessel."));
+  put("span-summary","The measured clay requires at least "+down(width)+loss+
+    ". At "+sizeText(i)+", the drawing spans at most "+up(ceiling)+". "+enough);
+  put("span-start",tag+" · "+mm(tips.measured_mm));
+  put("span-finish","Full drawing at "+sizeText(i)+" · "+mm(span.guide.measured_mm*candidate.scale));
+  $("span-figures").hidden=!(left&&right);
+  if(left&&right){
+    const common=Math.min(left.ppm,right.ppm/candidate.scale);
+    document.querySelectorAll("#span-figures figure").forEach((el,j)=>{
+      const photo=j?right:left;
+      const factor=common*(j?candidate.scale:1)/photo.ppm;
+      const layer=el.querySelector(".span-frame");
+      layer.style.transform="scale("+factor+")";
+      const img=layer.querySelector("img");
+      if(img.src!==photo.image)img.src=photo.image;
+      const line=layer.querySelector("i"),[lo,hi]=photo.tips;
+      line.style.left=100*lo[0]+"%";
+      line.style.top=100*lo[1]+"%";
+      line.style.width=100*(hi[0]-lo[0])+"%";
+    });
+  }
+  put("span-caption","Straight distances in space, independent of the placements on the guide. "+
+    (rigid?"These tips depend on the proposed joins. Switch to single sherds to test that assumption. ":
+      "This distance requires no joins. ")+
+    (tipLoss()?"The pictures show the original tips. ":"")+
+    (span.guide.upper_mm-span.guide.measured_mm>.001?"The drawing could span more than the line shown. ":"")+
+    "Check the units and the tips for scan artefacts.");
+  const minimum=width/span.guide.upper_mm;
+  const bound=margins[assumption]?.upper_mm3??clay.total_mm3;
+  const maximum=problem?null:Math.cbrt(bound/ref.volume_mm3);
+  const lower=Math.floor(1000*minimum)/10+"%", upper=Math.ceil(1000*maximum)/10+"%";
+  const gap=maximum!==null&&minimum>maximum+1.e-8*Math.max(1,minimum);
+  const fits=R.trials.filter((v,n)=>!tooShort(n)&&exceedsAt(n)===false);
+  const list=fits.map(v=>percent(v.scale)).join(", ");
+  put("span-range","Keeping the model’s proportions, the span requires at least "+lower+" of the supplied size. "+
+    (maximum===null?"There is no reliable material limit for a complete shell here.":
+      "To fill that exact shell, the clay check allows at most "+upper+" under the selected scan assumption. "+
+      (gap?"No uniform size meets both conditions.":
+       fits.length?list+" passed both initial checks. A match to the shape is still unproven.":
+       "No tested size passes both checks. Sizes in between may remain possible.")+
+      " A vessel with missing clay can exceed the material limit."));
+  put("span-held","All distinct sherds are checked individually, including loose pieces."+
+    (span.held.length?" Sections on hold ("+span.held.join(", ")+") contribute single sherds only.":"")+
+    " A mixed tray can include pieces that belong elsewhere. Neither check changes the placements.");
+}
+if(span){
+  $("span-check").hidden=false;
+  $("span-inline").hidden=false;
+  R.trials.forEach((t,i)=>$("span-size").add(new Option(sizeText(i),String(i))));
+  if(span.single===span.strongest){
+    $("span-source").value="single";
+    $("span-source").parentElement.hidden=true;
+  }
+  $("span-size").onchange=()=>{spanIndex=Number($("span-size").value);spanReading()};
+  $("span-source").onchange=$("span-margin").onchange=stats;
+  $("span-open").onclick=()=>{size(spanIndex);window.scrollTo(0,0)};
+  $("span-compare").onclick=()=>{
+    spanIndex=chosen;
+    spanReading();
+    setPage(true);
+    $("span-heading").focus({preventScroll:true});
+    $("span-check").scrollIntoView({block:"center"});
+  };
+}
 function inventory(t){
   const exceeds=exceedsAt(chosen);
   const item=margins[assumption];
@@ -185,6 +275,7 @@ function turnBasis(t){
 function stats(){
   const t=trial();
   inventory(t);
+  spanReading();
   put("scale",percent(t.scale));
   put("dimensions",dim(t.extent_mm));
   put("mapped",t.count+" / "+R.eligible);
@@ -247,9 +338,10 @@ function stats(){
     const values=[sizeText(i)+(i===best?" · wall fit":"")+(i===turn?" · turns":"")+(i===native?" · original":""),
       dim(v.extent_mm),v.count,v.ambiguous_count,pct(v.observed_support),reading(v.turns.fraction),pct(v.footprint.fraction),v.sensitivity.at_2mm.count,
       marked?v.sensitivity.without_marked.count:"Unmarked",clay.guide_usable?cc(v.volume_mm3):"Unavailable",
-      exceedsAt(i)===null?"—":exceedsAt(i)?"Yes":"No"];
+      exceedsAt(i)===null?"—":exceedsAt(i)?"Yes":"No",span?(tooShort(i)?"Yes":"Open"):"—"];
     values.forEach((val,n)=>{
       const td=node("td",String(val));
+      if(n===11&&tooShort(i))td.classList.add("too-short");
       if(n===4){
         const bar=node("i");
         bar.style.width=100*v.observed_support+"%";
@@ -642,6 +734,7 @@ function refresh(){
 function size(i){
   zoomed=false;
   chosen=i;
+  spanIndex=i;
   part=null;
   if(!screens().includes(view))view="angle";
   layer="both";

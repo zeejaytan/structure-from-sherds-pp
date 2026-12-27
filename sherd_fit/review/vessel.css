@@ -207,3 +207,31 @@ dialog .close{float:right;margin-left:12px}
 #spacing td,#spacing th{font-size:14px;min-width:0;font-variant-numeric:tabular-nums}
 #score-rows strong{font-size:12px;color:var(--green)}
 @media(max-width:660px){#spacing{padding:12px}#spacing td,#spacing th{padding:8px 9px}}
+#span-check{padding:16px 19px;margin:18px 0 12px;border:1px solid var(--line);border-radius:9px;background:var(--wash)}
+#span-check.short{background:var(--pale)}
+#span-check h3{margin:0 0 5px}
+#span-check p{font-size:14px;line-height:1.5;max-width:94ch}
+#span-check summary{cursor:pointer;color:var(--green);font-size:14px;font-weight:600}
+#span-check details{margin-top:11px}
+#span-check details p{margin-top:8px}
+.span-title,.span-controls{display:flex;gap:9px 16px;flex-wrap:wrap;align-items:center}
+.span-title{justify-content:space-between}
+.span-title>div{flex:1 1 430px}
+.span-controls{margin:12px 0}
+.span-controls label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;font-size:14px;font-weight:600}
+.span-controls select{background:var(--paper);font:14px "Segoe UI",sans-serif;color:var(--ink);border:1px solid #adc1b7;border-radius:6px;padding:6px;min-height:34px;min-width:0;max-width:100%}
+.span-controls select:focus-visible{outline:3px solid #cc753a;outline-offset:2px}
+#span-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1000px;margin:12px auto}
+#span-figures figure{overflow:hidden;border-radius:7px;border:1px solid var(--line);background:#f5f3ed;margin:0}
+#span-figures figcaption{background:var(--paper);padding:7px 12px;font-weight:600;font-size:14px;text-align:center}
+.span-scene{position:relative;width:100%;aspect-ratio:2}
+.span-frame,.span-frame img{position:absolute;inset:0;width:100%;height:100%}
+.span-frame i{position:absolute;display:block;height:3px;background:#153b34;box-shadow:0 0 0 1.5px #fffef1;transform:translateY(-50%)}
+.span-frame i:before,.span-frame i:after{content:"";width:9px;height:9px;border-radius:50%;border:2px solid #153b34;background:#ffd672;position:absolute;top:50%;transform:translate(-50%,-50%)}
+.span-frame i:before{left:0}.span-frame i:after{left:100%}
+#span-caption,#span-inline{color:var(--quiet);font-size:14px}
+#span-inline{padding:13px 20px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px 15px;flex-wrap:wrap}
+#span-inline p{flex:1 1 310px}
+#span-inline.short{background:var(--pale);color:var(--warn)}
+td.too-short{color:var(--warn);font-weight:600}
+@media(max-width:660px){#span-check{padding:12px}#span-figures{grid-template-columns:1fr}.span-controls label{flex:1 1 155px}.span-controls select{width:100%}#span-inline{padding:13px}}

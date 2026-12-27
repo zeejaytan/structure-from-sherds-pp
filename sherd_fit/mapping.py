@@ -16,6 +16,7 @@ from .geometry import Mesh, move
 from .intake import digest, paths_in
 from .vessel import prepare_skin, read_vessel, sections
 from .vessel_clay import clay_check
+from .vessel_span import span_check, span_columns
 from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
@@ -247,6 +248,7 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 comparable=[t["scale"] for t in others],
                 scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
                 tolerance_mm=tolerance, trials=results, turn_check=turns, alternative=alternative,
+                span=span_check(tray, vessel),
                 clay=clay_check(tray.meshes, vessel.info, trials, tray.pieces),
                 scan_volume_mm3=sum(p["volume_mm3"] for p in tray.pieces.values()),
                 unclosed=sum(not p["closed"] for p in tray.pieces.values()), eligible=len(tray.pieces),
@@ -375,7 +377,9 @@ def _tables(folder, report):
                          "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls",
                          *[f"upper_at_{x['margin_mm']:g}mm_cm3" for x in margins],
                          *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins],
-                         "ignore_marked_in_search", "separate_wall_score", "turn_score"])
+                         "ignore_marked_in_search", "separate_wall_score", "turn_score",
+                         "guide_3d_span_ceiling_mm", "single_witness", "single_span_mm", "too_short_single",
+                         "rigid_witness", "rigid_span_mm", "too_short_rigid"])
         limit = report["clay"]["total_mm3"]
         for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
@@ -387,7 +391,7 @@ def _tables(folder, report):
                              limit/1000. if limit is not None else "", test["exceeds_enclosures"],
                              *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", []),
                              report["reference"].get("ignore_marked", False),
-                             t["separate_fit"], t["turns"]["score"]])
+                             t["separate_fit"], t["turns"]["score"], *span_columns(report, t["scale"])])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -422,6 +426,8 @@ Open Repeat check to see whether the same geometry leads to the same
 positions. When two joined sections are eligible, compare their alternative
 placements together. These examples leave the original layout unchanged.
 A position can repeat at the wrong size or on the wrong side of a guide.
+In Compare sizes, check the straight distance between measured tips with
+and without proposed joins. The span and clay checks never veto a layout.
 Compare the wall scores before and after fitting the pieces together.
 The turn score gives more weight to closer matches at both ends.
 {t['count']} of {report['eligible']} active sherds are shown in one possible layout.
@@ -454,7 +460,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
                reference_name=None, ignore_marked=False):
     """Apply a guide after assembly. Input order, review and geometry stay intact."""
     from .record import dump
-    from .vessel_gallery import build_gallery, write_page
+    from .vessel_gallery import build_gallery, span_pictures, write_page
     from .workbench import _destination, _staging, _check_source
     source = Path(source)
     out = _destination(source, out)
@@ -483,6 +489,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         record["stability"] = recheck(tray, vessel, trials, record, workers, progress)
         export_studies(source, folder, data, vessel, record, workers, glb, progress)
         gallery = build_gallery(source, data, vessel, trials, record, workers, quality, progress, tray.groups)
+        gallery["spans"] = span_pictures(tray, vessel, record["span"])
         (folder/"placements.json").write_bytes(placements.read_bytes())
         if digest(reference) != vessel.info["sha256"] or digest(folder/"placements.json") != saved:
             raise ValueError("reference or saved placements changed during the comparison")
