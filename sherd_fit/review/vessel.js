@@ -107,6 +107,20 @@ function inventory(t){
     premise+(exceeds?" Under this assumption there is too little clay for this exact solid model. A thinner wall, different shape or smaller size can change the result.":
     " The guide is within this limit. Completeness and common origin remain unresolved."));
 }
+const separate=R.separate_preferred;
+const score=x=>x==null?"—":x>0&&x<.0005?"<0.001":x.toFixed(3);
+const split=separate!=null&&separate!==best;
+$("spacing").hidden=separate==null;
+if(separate!=null){
+  const span=R.trials[best].scale>R.trials[separate].scale;
+  const detail=R.trials.length===1?"Only one size was tested. ":
+    split?"Considered separately, the sections favour "+sizeText(separate)+". Together they favour "+
+      sizeText(best)+". "+(span?"The larger drawing may simply allow them more room. ":""):
+    "The sections favour "+sizeText(best)+" both separately and together. ";
+  put("space-summary",detail+"Positions can repeat at the wrong size or on the wrong side of a vessel.");
+  $("score-detail").open=split;
+  $("spacing").classList.toggle("difference",split);
+}
 put("score-note","Wall fit favours agreement in a simultaneous layout. "+
   (R.comparable.length?"Other sizes within 5% of its score are "+R.comparable.map(percent).join(", ")+". ":"")+
   (R.scale_edge?"The highest score is at the end of the tested range. ":"")+
@@ -193,6 +207,7 @@ function stats(){
     if(R.turn_check.comparable.length)notes.push("Similar readings at "+R.turn_check.comparable.map(percent).join(", ")+".");
   }else if(R.comparable.length) notes.push("Similar wall support at "+R.comparable.map(percent).join(", ")+".");
   if((chosen===best&&R.scale_edge)||(chosen===turn&&R.trials.length>1&&(turn===0||turn===R.trials.length-1)))notes.push("Highest score at a range limit.");
+  if(split)notes.push("The sections favour "+sizeText(separate)+" when tested separately. See Compare sizes.");
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
   if(ref.ignore_marked) notes.unshift("Only unmarked areas guided the search. Amber areas remain visible. The footprint and clay check use the full drawing.");
@@ -209,7 +224,7 @@ function stats(){
     turnBasis(t);
     put("turn-reading",pct(tw.fraction)+" of the sampled pairs that turn agree at both ends. "+
       (marked&&!ref.ignore_marked?pct(tw.unmarked)+" agree with both ends outside marked reconstruction. ":"")+
-      pct(tw.close)+" agree at 2 mm.");
+      pct(tw.close)+" agree at 2 mm. "+(tw.score==null?"":"Closeness at both ends gives a turn score of "+score(tw.score)+" out of 1."));
     const contributors=Object.entries(tw.sections).sort((a,b)=>b[1].share-a[1].share)
       .filter(([,r])=>r.share>=.005).map(([id])=>partTitle(lookup[id]));
     put("turn-sections",(contributors.length?"Main contributions from "+contributors.join(", ")+". ":"")+
@@ -224,6 +239,7 @@ function stats(){
   put("close-check","At 2 mm, "+check.at_2mm.count+" of "+t.count+" mapped sherds remain in passing sections. Positions are held fixed."+
     (part?" Counts refer to the whole layout.":""));
   $("rows").replaceChildren();
+  $("score-rows").replaceChildren();
   R.trials.forEach((v,i)=>{
     const tr=node("tr");
     if(i===chosen)tr.classList.add("current");
@@ -245,6 +261,22 @@ function stats(){
     b.setAttribute("aria-label","View size "+sizeText(i));
     b.onclick=()=>{size(i);window.scrollTo(0,0)};
     cell.append(b);tr.append(cell);$("rows").append(tr);
+    if(separate!=null){
+      const line=node("tr"),first=node("th",sizeText(i));
+      first.scope="row";
+      line.append(first);
+      if(i===chosen)line.classList.add("current");
+      for(const [value,lead] of [[v.separate_fit,i===separate],[v.objective,i===best],
+           [Math.max(0,v.separate_fit-v.objective),false],[v.turns.score,i===turn]]){
+        const cell=node("td",score(value));
+        if(lead)cell.append(node("strong"," • best"));
+        line.append(cell);
+      }
+      const link=node("td"),open=node("button","View");
+      open.setAttribute("aria-label","See layout at "+sizeText(i));
+      open.onclick=()=>{size(i);window.scrollTo(0,0)};
+      link.append(open);line.append(link);$("score-rows").append(line);
+    }
   });
 }
 function chooseUnit(key){
@@ -465,7 +497,7 @@ function repeatView(){
   pairCheck(id,reading);
   const total=reading.repeats.length;
   put("repeat-title","Repeat check · "+sizeText(id));
-  put("repeat-explain","The search was repeated "+total+" times with the same sherds, joins, model and size. Only the order of the model triangles and sampled wall points changed. "+
+  put("repeat-explain","The search was repeated "+total+" times with the same sherds, joins, model and size. A position can recur on the wrong side or at the wrong size. Only the order of the model triangles and sampled wall points changed. "+
     reading.consistent_count+" of "+R.trials[id].count+" mapped sherds stayed within "+reading.radius_mm+
     " mm in every repeat. Similar or repeating features can give different positions. Repetition alone cannot confirm them.");
   const names=R.sections.filter(s=>(s.id in R.trials[id].selected)||reading.groups[s.id].seen);

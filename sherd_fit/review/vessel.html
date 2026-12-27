@@ -163,6 +163,17 @@
   <p class="comparison" id="material" role="status"></p>
   <div class="tablewrap"><table><thead><tr><th>Size</th><th>Guide span in cm</th><th>Mapped</th><th>Ambiguous</th><th>Wall supported</th><th>Turn pairs</th><th>Footprint</th><th>At 2 mm</th><th>Without marked areas</th><th>Clay in model</th><th>Above scan limit?</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="score-note"></p>
+  <section id="spacing" aria-labelledby="space-question">
+   <h3 id="space-question">Does extra room change which size wins?</h3>
+   <p id="space-summary"></p>
+   <details id="score-detail"><summary>Compare the scores at each size</summary>
+    <p>First let each section choose its best qualifying position. Then require the sections to share the guide without competing for space. The difference measures how much agreement is lost when they have to fit together. A larger drawing can give them more room.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Scores with and without spacing constraints">
+     <table><thead><tr><th>Size</th><th>Separately</th><th>Together</th><th>Difference</th><th>Turn score</th><th></th></tr></thead><tbody id="score-rows"></tbody></table>
+    </div>
+    <p>Scores run from 0 to 1. Higher scores mean closer agreement. In the turn score each passing pair takes the lower of its two point scores, so a near miss counts less than a close match. The turn percentage above counts every passing pair equally within a section. Neither score estimates how much of the vessel survives.</p>
+   </details>
+  </section>
  </section>
  <footer><span id="exclude"></span><span id="version"></span></footer>
 </main>
@@ -181,7 +192,7 @@
  <p>Change the scan assumption to test an upper limit within narrow bands. The selected distance must cover every point on every real surface, including fractures. Scanner precision alone cannot establish this. A gap larger than the allowance can invalidate the limit. The wall distance used to fit a drawing is a different setting.</p>
  <p>For each scan we take 128 parallel bands, allow for the chosen distance along and across them, and wrap the projected triangles in each band. We add the volumes of these envelopes and use the tightest of three perpendicular directions. This works even on an open mesh if the stated assumption holds. Empty parts of the envelopes still count.</p>
  <h3>Why compare wall turns?</h3>
- <p>Flat sherds can fit many places and different vessels. Wall fit favours total agreement, including these broad areas. Wall turns compares the same layouts using only pairs of points on one rigid section or loose sherd. The two buttons can favour different sizes. Both readings are exploratory.</p>
+ <p>Flat sherds can fit many places and different vessels. Wall fit favours total agreement, including these broad areas. Wall turns ranks the same layouts by how closely both ends of a bend agree. Only pairs on a single section or loose sherd count. The percentage of pairs passing the test is reported separately. The two buttons can favour different sizes. Both readings are exploratory.</p>
  <p id="turn-method"></p>
  <p>Each end must agree separately. Two sides of one plane cannot meet that test for such a pair. A model edge, a break, scan noise or a mistaken join can also produce a turn. A high percentage on very few pairs gives little evidence. The samples are reused and do not count independent features.</p>
  <h3>What counts towards coverage?</h3><p id="samples"></p>

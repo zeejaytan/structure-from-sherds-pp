@@ -58,7 +58,11 @@ its movement across repeat searches at each tested position. In a single
 map, **Repeat check** also shows where the same or different sherds come
 near fixed points on the drawing in every layout. For two eligible joined
 sections it compares placements across searches at the same size and
-reports movement with one section fixed. These isolated checks leave the
+reports movement with one section fixed. Since 0.5.1, the mapper limits
+material around the core at broken edges and refines finalists at a finer
+distance. Compare sizes shows whether competition changes the leading
+size. The turn ranking weights closeness at both ends and keeps the raw
+pass fraction available separately. These isolated checks leave the
 original map, exported geometry and saved assembly unchanged. Map jobs also
 screen closed surfaces for self-crossings and record conditional material
 limits for different scan margins. When both studies include matching

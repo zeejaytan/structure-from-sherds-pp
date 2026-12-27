@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 import trimesh
+from trimesh.triangles import closest_point
 
 from .geometry import Mesh, dot, move, unit
 from .intake import UNITS, EXTENSIONS, digest
@@ -144,7 +145,7 @@ class PieceSkin:
     train: Samples
     test: Samples
     core: np.ndarray
-    thickness: np.ndarray
+    clearance: np.ndarray
     area: float
     stats: dict
 
@@ -166,6 +167,49 @@ def _subset(samples, limit, rng):
     if len(samples) <= limit:
         return samples
     return samples.take(rng.choice(len(samples), limit, replace=False))
+
+
+def wall_clearance(mesh, centres, widths):
+    """Limit the coarse occupancy radius at a break, thin edge or nearby face.
+
+    Two thick sherds can sit close edge to edge. Extending 30% of the
+    thickness in every direction then claims air outside their scans.
+    Check every triangle close enough to reduce that radius, once in scan
+    coordinates. On an open surface this is still a screen. There is no
+    assumption that the centre is inside a closed body.
+    """
+    radius = .30*np.asarray(widths, dtype=float)
+    if not len(radius):
+        return radius
+    tri = mesh.v[mesh.f]
+    lo, hi = tri.min(axis=1), tri.max(axis=1)
+    mid = .5*(hi+lo)
+    reach = .5*np.linalg.norm(hi-lo, axis=1)
+    # One long triangle mustn't inflate every query on a finely meshed scan.
+    levels = np.ceil(np.log2(np.maximum(1., reach)))
+    for level in np.unique(levels):
+        ids = np.flatnonzero(levels == level)
+        tree = cKDTree(mid[ids])
+        extent = reach[ids].max()
+        for start in range(0, len(radius), 128):
+            p = centres[start:start+128]
+            cap = radius[start:start+len(p)]
+            near = tree.query_ball_point(p, cap+extent+1.e-8)
+            lens = np.fromiter(map(len, near), int)
+            if not lens.sum():
+                continue
+            row = np.repeat(np.arange(len(p)), lens)
+            face = ids[np.concatenate([v for v in near if v])]
+            # Roundoff at the bounding plane must never drop a closer triangle.
+            delta = np.maximum(np.maximum(lo[face]-p[row], p[row]-hi[face]), 0.)
+            keep = np.flatnonzero(dot(delta, delta) < (cap[row]+1.e-8)**2)
+            for j in range(0, len(keep), 12000):
+                take = keep[j:j+12000]
+                idx = row[take]
+                closest = closest_point(tri[face[take]], p[idx])
+                d = np.linalg.norm(closest-p[idx], axis=1)
+                np.minimum.at(cap, idx, np.where(np.isfinite(d), d, 0.))
+    return radius
 
 
 def prepare_skin(spec):
@@ -192,8 +236,9 @@ def prepare_skin(spec):
         train = test = Samples(empty, empty)
         portion = 0.
     index = rng.choice(len(core), min(len(core), 1500), replace=False)
+    clearance = wall_clearance(mesh, core[index], width[index])
     return PieceSkin(piece["id"], train.transformed(transform), test.transformed(transform),
-                     move(transform, core[index]), width[index], area*portion, stats)
+                     move(transform, core[index]), clearance, area*portion, stats)
 
 
 @dataclass

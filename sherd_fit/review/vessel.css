@@ -200,3 +200,10 @@ dialog .close{float:right;margin-left:12px}
 @media(max-width:790px){#pair-comparison{grid-template-columns:1fr}#pair-comparison figure{padding:11px}}
 @media(max-width:480px){.pair-controls .seg button{font-size:12px;padding:6px}#pair-comparison .pair-data span{font-size:13px}}
 @media print{#pair-comparison{grid-template-columns:1fr 1fr;break-inside:avoid}.pair-controls{display:none}}
+#spacing{background:var(--wash);border-radius:8px;margin-top:18px;padding:17px 19px}
+#spacing.difference{background:var(--pale)}
+#spacing summary{color:var(--green);font-weight:600;cursor:pointer}
+#spacing .tablewrap{background:var(--paper);border:1px solid var(--line);border-radius:6px;margin-top:14px}
+#spacing td,#spacing th{font-size:14px;min-width:0;font-variant-numeric:tabular-nums}
+#score-rows strong{font-size:12px;color:var(--green)}
+@media(max-width:660px){#spacing{padding:12px}#spacing td,#spacing th{padding:8px 9px}}

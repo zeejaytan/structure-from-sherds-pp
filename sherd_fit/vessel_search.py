@@ -137,8 +137,10 @@ def _different(r, t, probes, values, count, radius):
     return np.array(chosen, dtype=int)
 
 
-def _refine(index, scale, cloud, r, t, steps, bandwidth):
+def _refine(index, scale, cloud, r, t, steps, bandwidth, *, polish=False):
     """Point-to-plane ICP with a normal term and a damped rigid increment."""
+    damping = [.10]*3+[.00012]*3 if polish else [1.]*3+[.008]*3
+    rotation_step, translation_step = (.08, 2.) if polish else (.21, 5.)
     for step in range(steps):
         broad = hasattr(index, "oriented") and step < steps-3
         q, n, target, delta, d = _project(index, scale, cloud, r, t, broad)
@@ -170,10 +172,10 @@ def _refine(index, scale, cloud, r, t, steps, bandwidth):
         system[:, :3, :3] += (np.eye(3)*nw.sum(axis=1)[:, None, None]
                                - (n*nw[:, :, None]).transpose(0, 2, 1) @ n)
         rhs[:, :3] += (nw[:, :, None]*np.cross(n, target)).sum(axis=1)
-        system += np.diag([1., 1., 1., .008, .008, .008])[None]*strength[:, None, None]
+        system += np.diag(damping)[None]*strength[:, None, None]
         inc = np.linalg.solve(system, rhs[..., None])[..., 0]
-        limiter = np.maximum(np.linalg.norm(inc[:, :3], axis=1)/.21,
-                             np.linalg.norm(inc[:, 3:], axis=1)/5.)
+        limiter = np.maximum(np.linalg.norm(inc[:, :3], axis=1)/rotation_step,
+                             np.linalg.norm(inc[:, 3:], axis=1)/translation_step)
         inc /= np.maximum(1., limiter)[:, None]
         r = Rotation.from_rotvec(inc[:, :3]).as_matrix() @ r
         t = t+inc[:, 3:]
@@ -232,6 +234,18 @@ def measure(index, scale, group, pose, tolerance):
                 weakest=min(m["fraction"] for m in parts.values()))
 
 
+def compatible(row):
+    """A constrained sketch may include a locally different feature.
+
+    A majority of members must each have at least half of their measured
+    wall supported. A feature with poorer support travels rigidly with the
+    group and is labelled separately, never counted as a close match.
+    """
+    pieces = list(row["members"].values())
+    return (row["support"] >= 2./3. and
+            2*sum(p["fraction"] >= .5 for p in pieces) > len(pieces))
+
+
 def search(index, group, scale, tolerance):
     """Return spatially distinct alternatives, without a preferred orientation."""
     if not group.eligible:
@@ -252,11 +266,30 @@ def search(index, group, scale, tolerance):
     r, t = _refine(index.fine, scale, draw(415), r[select], t[select], 13, tolerance)
     rank = _merit(index.fine, scale, draw(725), r, t, tolerance)
     select = _different(r, t, probes, rank, 9, 8.)
+    # An acceptable fit at several millimetres can still push the broken
+    # edge of a section through a neighbour. Polish the finalists using
+    # training points only. Keep the broad proposal if a local discrepancy
+    # such as a different lip makes the finer fit materially worse.
+    rng = np.random.default_rng(918304)
+    sample = cloud.take(rng.choice(len(cloud), min(1450, len(cloud)), replace=False))
+    rr, tt = _refine(index.fine, scale, sample, r[select], t[select], 16, min(1., tolerance),
+                     polish=True)
     results = []
-    for i in select:
-        pose = rigid(r[i], t[i]-r[i] @ group.centre)
-        results.append(measure(index, scale, group, pose, tolerance))
-    return sorted(results, key=quality, reverse=True)
+    for j, i in enumerate(select):
+        pose = rigid(rr[j], tt[j]-rr[j] @ group.centre)
+        row = measure(index, scale, group, pose, tolerance)
+        if quality(row) < .94 or not compatible(row):
+            before = rigid(r[i], t[i]-r[i] @ group.centre)
+            old = measure(index, scale, group, before, tolerance)
+            if ((compatible(old) and not compatible(row)) or
+                    (compatible(old) == compatible(row) and quality(old) > quality(row)+.06)):
+                rr[j], tt[j], row = r[i], t[i], old
+        results.append(row)
+    # Different starts can now converge on one solution. Avoid calling
+    # that an alternative. Prefer a passing pose for each neighbourhood.
+    grades = np.array([float(compatible(x))+quality(x) for x in results])
+    keep = _different(rr, tt, probes, grades, 9, 8.)
+    return [results[j] for j in keep]
 
 
 def quality(row):

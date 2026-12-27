@@ -20,7 +20,7 @@ def group(name, first, area=10.):
     for j in range(2):
         cloud = np.array([[0., j*10.+2., 0.], [1., j*10.+3., 0.]])
         parts.append(Row(key=f"S{first+j:03d}", test=Row(points=cloud), core=cloud,
-                         thickness=np.ones(2), stats={"closed": False}))
+                         clearance=np.full(2, .3), stats={"closed": False}))
     return Row(key=name, eligible=True, parts=parts, area=area)
 
 

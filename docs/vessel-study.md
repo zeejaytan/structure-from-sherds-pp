@@ -46,7 +46,10 @@ defensible tolerance and keep it fixed across competing drawings.
   rise, a wall rolls over or a rim returns. The two buttons combine when
   the checks favour the same size. An absence of measurable turns can
   leave just the wall fit.
-- **Compare sizes** shows every size tried. A high score at the end of
+- **Compare sizes** shows every size tried. Open **Compare the scores at
+  each size** to see which size the sections favour before having to
+  share the surface. When this differs from the simultaneous layout,
+  compare both drawings. A high score at the end of
   the tested range leaves size unresolved. Similar scores at several
   dimensions also deserve inspection. Check the scale bar as you switch.
 - **Overlay** deliberately draws sherds through the guide. Inspect both
@@ -264,7 +267,7 @@ moments for checking the figures. Keep generated geometry out of git.
 | `vessel.json` | Guide hash, unit conversions, scores for all sizes, local alternatives, transforms, repeat checks and positions for each detailed study. |
 | `map.csv` | One row per input file at the wall-fit size. Blank distances indicate no position in this layout. |
 | `turns.csv` | Equivalent rows when wall turns favours a different size. |
-| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and volume checks at each scan margin. Blank checks are unavailable. Fractions run from zero to one. |
+| `sizes.csv` | Tested dimensions, support, footprint, volume, diagnostics, solver status and volume checks at each scan margin. The separate wall score and continuous turn score appear alongside the simultaneous score and turn fraction. Blank checks are unavailable. Fractions run from zero to one. |
 | `models/Guide.obj` | Separate hypothetical vessel at the wall-fit size, with MTL. |
 | `models/Surviving.obj`, `models/Surviving.glb` | Only the sherds placed at that size. Omitted for an empty layout. |
 | `models/Study.glb` | Guide and scans as distinct objects. Hide the guide to inspect gaps. |
@@ -304,8 +307,14 @@ their normals by separation and three angles. For $u=(y-x)/\|y-x\|$ the
 angles are between $u$ and each normal and between the two normals.
 Scale changes only the separation term. Compatible pairs provide rigid
 starts. Robust point-to-plane refinement uses a direction penalty, with a
-point-to-point term during the coarse stage. Up to nine spatially distinct
-proposals per section reach the layout step.
+point-to-point term during the coarse stage. On up to nine finalists, a
+last pass uses up to 1,450 training points for 16 steps at a bandwidth of
+at most 1 mm. Lower damping allows small movements along a gently curved
+wall. Each step is limited to 2 mm and 0.08 radians. Retain a previously
+passing position if the fine pass disqualifies it. With equal eligibility,
+retain the earlier one if its quality exceeds the new quality by more
+than 0.06. Merge starts whose probes converge within 8 mm, favouring
+eligible proposals. The wall distance used for reporting stays as chosen.
 
 For reporting, the search uses the closest triangle among those identified
 by the three closest reference samples. The distance is an upper bound
@@ -331,13 +340,25 @@ $$
 The [layout step](../sherd_fit/vessel_layout.py) uses
 [SciPy's mixed-integer solver](https://docs.scipy.org/doc/scipy-1.15.2/reference/generated/scipy.optimize.milp.html)
 to choose at most one pose per section. Material cores screen competing
-positions. The [surface check](../sherd_fit/vessel_surface.py) rejects
+positions. Each sampled core point initially claims a radius of 30% of its
+local wall thickness. Cap the radius at the distance to the nearest scan
+triangle, including fracture faces. This prevents the radius extending
+past a recorded break. A core point on an open mesh is still an estimate.
+The [surface check](../sherd_fit/vessel_surface.py) rejects
 proper edge-through-triangle crossings between different sections, even
 on an open scan. For closed scans it also looks for a shared interior.
 The solver adds conflicts and retries. After twelve passes it can keep a
 checked subset (`filtered`). The limited-time solve may report a feasible
 or greedy solution. Even an optimal solve covers only the candidates
 supplied. Empty space has no cost.
+
+The separate wall score uses the same denominator as Q. Replace the chosen
+quality in each section by the highest eligible quality from that section
+or zero if it has no proposal or is held. Several sections can claim the
+same place. This bounds the simultaneous score from above for these offers.
+A difference between the two scores can reflect competing proposals,
+clearance checks or limits of the search. Look at both when comparing sizes.
+Particularly on a broad floor, extra room can favour a larger drawing.
 
 A small crossing inside a previously joined section is recorded separately,
 since two scans can interpenetrate slightly at a proposed physical join.
@@ -364,7 +385,17 @@ with both ends supported. The reported fraction is
 $\sum_g A_g C_g/\sum_g A_g B_g$. Empty and withheld sections contribute
 no supported pairs. When there are no qualifying pairs the fraction is
 undefined. The comparison also checks both ends at 2 mm and both ends
-away from reconstructed faces. This is an exploratory diagnostic. Edges,
+away from reconstructed faces.
+
+From 0.5.1, **Wall turns** ranks sizes by a continuous score. In the
+numerator above replace each passing pair’s unit weight by the smaller
+of its two soft agreements $m$. A failing pair still contributes zero.
+All other weights and the denominator stay the same. This gives closer
+agreement on both sides of a turn more weight when many pairs pass at
+several sizes. The fraction in the table retains the original binary
+count. Earlier reports ranked sizes using that fraction alone.
+Repeating a placement on the wrong size or the opposite wall is possible.
+This is an exploratory diagnostic. Edges,
 damaged surfaces and incorrectly joined sections can also produce turns.
 
 In **Which sections carry this reading?**, the first percentage for a

@@ -222,6 +222,10 @@ def report_record(tray, vessel, trials, tolerance, seconds):
     # Prefer the native scale in an exact tie. Empty space incurs no penalty.
     best = max(range(len(trials)), key=lambda i: (trials[i]["objective"], -abs(trials[i]["scale"]-1.)))
     trial = trials[best]
+    separate = max(range(len(trials)), key=lambda i: (trials[i]["separate_fit"], trials[i]["objective"],
+                                                       -abs(trials[i]["scale"]-1.)))
+    if not trials[separate]["separate_fit"]:
+        separate = None
     others = [x for i, x in enumerate(trials) if i != best and trial["objective"] > 0
               and x["objective"] >= .95*trial["objective"]]
     turns, checks = direction_check(tray.groups, vessel, trials, tolerance)
@@ -239,7 +243,7 @@ def report_record(tray, vessel, trials, tolerance, seconds):
                 input_units=data["input_units"], mm_per_unit=data["mm_per_unit"], reference=vessel.info,
                 convention="Scan coordinates in mm. Column-vector poses in the scaled, centred reference frame. "
                            "Reference point in mm = scale * (original point in mm - centre_mm).",
-                scans=scans, sections=layout, internal=tray.diagnostics, preferred=best,
+                scans=scans, sections=layout, internal=tray.diagnostics, preferred=best, separate_preferred=separate,
                 comparable=[t["scale"] for t in others],
                 scale_edge=bool(trial["count"] and len(trials) > 1 and best in (0, len(trials)-1)),
                 tolerance_mm=tolerance, trials=results, turn_check=turns, alternative=alternative,
@@ -371,7 +375,7 @@ def _tables(folder, report):
                          "sum_of_scan_hulls_cm3", "guide_exceeds_scan_hulls",
                          *[f"upper_at_{x['margin_mm']:g}mm_cm3" for x in margins],
                          *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins],
-                         "ignore_marked_in_search"])
+                         "ignore_marked_in_search", "separate_wall_score", "turn_score"])
         limit = report["clay"]["total_mm3"]
         for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
@@ -382,7 +386,8 @@ def _tables(folder, report):
                              t["turns"]["fraction"], t["turns"]["unmarked"], t["turns"]["close"],
                              limit/1000. if limit is not None else "", test["exceeds_enclosures"],
                              *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", []),
-                             report["reference"].get("ignore_marked", False)])
+                             report["reference"].get("ignore_marked", False),
+                             t["separate_fit"], t["turns"]["score"]])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -416,7 +421,9 @@ Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
 Open Repeat check to see whether the same geometry leads to the same
 positions. When two joined sections are eligible, compare their alternative
 placements together. These examples leave the original layout unchanged.
-A repeatable position alone cannot establish a join.
+A position can repeat at the wrong size or on the wrong side of a guide.
+Compare the wall scores before and after fitting the pieces together.
+The turn score gives more weight to closer matches at both ends.
 {t['count']} of {report['eligible']} active sherds are shown in one possible layout.
 {t['ambiguous_count']} of those have competing positions. A physical join
 cannot be confirmed by this comparison. No scan or original join was changed.

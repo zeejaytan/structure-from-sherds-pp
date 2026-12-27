@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 from .geometry import dot, move
 from .overlap import _coarse, witness
 from .vessel import combine, sample_vessel
-from .vessel_search import MAX_ANGLE_DEG, quality
+from .vessel_search import MAX_ANGLE_DEG, compatible, quality
 from .vessel_surface import PlacementChecks
 
 
@@ -33,7 +33,7 @@ class Occupancy:
     def at(cls, group, row):
         pose = np.asarray(row["pose"])
         middle = move(pose, np.vstack([part.core for part in group.parts]))
-        radii = np.hstack([p.thickness for p in group.parts])*.30
+        radii = np.hstack([p.clearance for p in group.parts])
         return cls(middle, radii, cKDTree(middle), (middle-radii[:, None]).min(axis=0),
                    (middle+radii[:, None]).max(axis=0))
 
@@ -117,18 +117,6 @@ def qualified(row):
     return row["support"] >= 2./3. and row["weakest"] >= .5
 
 
-def compatible(row):
-    """A constrained sketch may include a locally different feature.
-
-    A majority of members must each have at least half of their measured
-    wall supported. A feature with poorer support travels rigidly with the
-    group and is labelled separately, never counted as a close match.
-    """
-    pieces = list(row["members"].values())
-    return (row["support"] >= 2./3. and
-            2*sum(p["fraction"] >= .5 for p in pieces) > len(pieces))
-
-
 def candidates(groups, offers, held):
     unit_ids, occupancy, alternatives, benefit = [], [], [], []
     for g in groups:
@@ -150,6 +138,19 @@ def candidates(groups, offers, held):
         if unit_ids[i] != unit_ids[j] and competing(occupancy[i], occupancy[j]):
             conflict.add((i, j))
     return unit_ids, alternatives, benefit, conflict
+
+
+def separate_fit(groups, offers, held):
+    """Upper envelope before sections have to share the drawing.
+
+    Use the same quality and denominator as the simultaneous objective.
+    Multiple sections may want the same position. These scores can guide
+    inspection but their poses must never be exported together.
+    """
+    total = sum(g.area for g in groups)
+    score = sum(g.area * max((quality(p) for p in offers[g.key] if compatible(p)), default=0.)
+                for g in groups if g.key not in held)
+    return score / max(1., total)
 
 
 def place(groups, offers, held, meshes):
@@ -183,7 +184,7 @@ def place(groups, offers, held, meshes):
     if test["found"]:
         raise RuntimeError("could not resolve conflicting positions. No model was exported")
     total = sum(g.area for g in groups)
-    return dict(selected=chosen, optimisation=status, screens=screens,
+    return dict(selected=chosen, separate_fit=separate_fit(groups, offers, held), optimisation=status, screens=screens,
                 overlap=test, vetoes=vetoes, objective=sum(benefit[i] for i in included)/max(total, 1.))
 
 

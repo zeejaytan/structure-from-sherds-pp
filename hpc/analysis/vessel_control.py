@@ -225,6 +225,7 @@ def evaluate(tray, answer, trials, report, guide, order):
                            eligible=len(points), best_available_mm=min((v for _, v in points), default=None),
                            picked=selected, wall=support, rms_mm=error, rotation_deg=axis, pose=pose,
                            wall_fit=trial["objective"], turns=summary["turns"]["fraction"],
+                           separate=trial["separate_fit"], turn_score=summary["turns"]["score"],
                            observed=trial["observed_support"], mapped=trial["count"])
                 rows.append(row)
     return rows
@@ -252,7 +253,7 @@ def summarise(rows):
                 if len(q) != 40 or sum(r["picked"] is not None for r in q) != head["mapped"]:
                     raise ValueError("case lost a piece")
                 item = {k: head[k] for k in ("guide", "search", "percent", "wall_pick", "turn_pick",
-                                              "mapped", "wall_fit", "turns", "observed")}
+                                              "mapped", "wall_fit", "turns", "observed", "separate", "turn_score")}
                 item.update(at_2=count(q, "rms_mm", 2), at_4=count(q, "rms_mm", 4),
                             at_8=count(q, "rms_mm", 8), available=count(q, "best_available_mm", 8),
                             wrong=sum(r["rms_mm"] is not None and r["rms_mm"] > 8 for r in q),

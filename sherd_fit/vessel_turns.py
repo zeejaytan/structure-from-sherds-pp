@@ -34,6 +34,12 @@ def _pairs(group):
     return cloud, a[use], b[use]
 
 
+def turn_agreement(a, b, passes, merit):
+    """Retain the existing count and weight a pair by its weaker endpoint."""
+    both = passes[a] & passes[b]
+    return both, float(np.minimum(merit[a[both]], merit[b[both]]).sum())
+
+
 def direction_check(groups, vessel, trials, tolerance):
     """Keep every position fixed. Count support for both ends of each pair.
 
@@ -54,28 +60,30 @@ def direction_check(groups, vessel, trials, tolerance):
     index = ReferenceIndex(vessel) if total else None
     results = []
     for trial in trials:
-        values = np.zeros(3)
+        values = np.zeros(4)
         by_section = {}
         for key, i in trial["selected"].items():
             if key not in samples:
                 continue
             cloud, a, b, weight = samples[key]
             pose = np.asarray(trial["offers"][key][i]["pose"])
-            _, hit, near, flagged, _ = wall_readings(index, trial["scale"], cloud.transformed(pose), tolerance)
-            both = hit[a] & hit[b]
+            _, hit, near, flagged, merit = wall_readings(
+                index, trial["scale"], cloud.transformed(pose), tolerance)
+            both, score = turn_agreement(a, b, hit, merit)
             n = int(both.sum())
             outside = int((both & ~flagged[a] & ~flagged[b]).sum())
             close = int((near[a] & near[b]).sum())
-            values += weight*np.array([n, outside, close])
+            values += weight*np.array([n, outside, close, score])
             by_section[key] = dict(agrees=n, unmarked=outside, close=close, share=float(weight*n/total))
-        ratios = (values/total).tolist() if total else [None]*3
-        results.append(dict(fraction=ratios[0], unmarked=ratios[1], close=ratios[2], sections=by_section))
+        ratios = (values/total).tolist() if total else [None]*4
+        results.append(dict(fraction=ratios[0], unmarked=ratios[1], close=ratios[2],
+                            score=ratios[3], sections=by_section))
     preferred, comparable = None, []
-    if total and any(r["fraction"] for r in results):
-        preferred = max(range(len(trials)), key=lambda i: (results[i]["fraction"], trials[i]["objective"],
+    if total and any(r["score"] for r in results):
+        preferred = max(range(len(trials)), key=lambda i: (results[i]["score"], trials[i]["objective"],
                                                             -abs(trials[i]["scale"]-1.)))
         comparable = [t["scale"] for i, t in enumerate(trials) if i != preferred
-                      and results[i]["fraction"] >= .95*results[preferred]["fraction"]]
+                      and results[i]["score"] >= .95*results[preferred]["score"]]
     summary = dict(preferred=preferred, comparable=comparable, min_mm=MIN_MM, angle_deg=ANGLE_DEG,
                    draws=DRAWS, population=population, prevalence=float(total/max(area*DRAWS, 1.)))
     return summary, results
