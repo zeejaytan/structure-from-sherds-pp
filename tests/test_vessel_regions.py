@@ -1,4 +1,5 @@
 """Region selections must leave the original shape and existing flags intact."""
+import base64
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from sherd_fit.geometry import Mesh
 from sherd_fit.intake import digest
 from sherd_fit.mapping import Tray
 from sherd_fit.vessel import Samples, read_vessel, sample_vessel
+from sherd_fit.vessel_gallery import _guide_contacts
 from sherd_fit.vessel_options import region_record
 from sherd_fit.vessel_recheck import _reordered
 from sherd_fit.vessel_regions import partition, material_groups
@@ -31,6 +33,36 @@ def areas(mesh):
 
 
 class RegionTests(unittest.TestCase):
+    def test_contacts_follow_guide_coordinates_and_preserve_missing_wall(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"guide.obj"
+            path.write_text("v 10 20 3\nv 110 20 3\nv 110 120 3\nv 10 120 3\n"
+                            "f 1 2 3\nf 3 4 1\n", encoding="ascii")
+            model = read_vessel(path, "mm")
+            guide = replace(model, flagged=np.array([True, False]))
+            index = ReferenceIndex(guide)
+            xy = np.array([[41., 0.], [-31., 19.], [-40., 0.]])
+            for scale in (.7, 1., 1.4):
+                sample = Samples(np.column_stack((xy*scale, [1., -2., 6.])),
+                                 np.tile(model.normals[0], (3, 1)))
+                result = wall_readings(index, scale, sample, 4., projections=True)
+                *evidence, contacts = result
+                for before, after in zip(wall_readings(index, scale, sample, 4.), evidence):
+                    np.testing.assert_array_equal(before, after)
+                _, hit, _, flags, _ = evidence
+                np.testing.assert_array_equal(hit, [True, True, False])
+                np.testing.assert_allclose(contacts[:, :2], scale*xy, atol=1.e-9)
+                np.testing.assert_allclose(contacts[:, 2], 0., atol=1.e-10)
+                row = _guide_contacts(guide, scale, contacts[hit], flags[hit], len(hit))
+                self.assertEqual((row["samples"], row["marked"]), (3, 1))
+                code = np.frombuffer(base64.b64decode(row["xyz"]), dtype="<u2").reshape(-1, 3)
+                expected = np.array([[.19, .69, .5], [.91, .50, .50]])
+                np.testing.assert_allclose(code/65535., expected, atol=.50001/65535., rtol=0)
+            empty = _guide_contacts(guide, scale, contacts[:0], flags[:0], 3)
+            self.assertEqual(empty, dict(samples=3, marked=0, xyz=""))
+            with self.assertRaises(RuntimeError):
+                _guide_contacts(guide, 1., contacts*20., flags, 3)
+
     def test_area_on_a_coarse_wall_and_nested_boxes(self):
         square = Mesh(np.array([[0., 0., 0.], [100., 0., 0.], [100., 100., 0.], [0., 100., 0.]]),
                       np.array([[0, 1, 2], [2, 3, 0]]))

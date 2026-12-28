@@ -135,17 +135,44 @@ including on a guide without author markings.
    its supplied size. The box scales with the drawing. Use up to twelve
    boxes. Overlapping selections count once. **Undo** steps back through
    changes. Closing the tab loses unsaved changes.
-4. **Save areas** downloads a small JSON file. In **Recent trays** select
+4. From 0.5.6, choose a saved layout under **Hold layout at**. Watch
+   which matches fall inside the boxes. Red points represent those
+   matches on either face of the drawing, including points hidden behind
+   the near wall. Open **Check individual sherds** to see the figures,
+   isolate a sherd or **Save check as CSV**. **Withhold amber too** tests
+   the union with the author's reconstruction in this preview only.
+5. **Save areas** downloads a small JSON file. In **Recent trays** select
    the original map, choose **Map to vessel…**, then **Load areas…**.
    Use the same model file and units. A different scan assembly can use
    the same selection with that drawing. The selection is bound to the
    guide file by its SHA-256 digest. **Clear areas** omits the selection
    from the next run. **Ignore marked reconstruction** is independent.
-5. Open the new map beside the original in **Compare maps**. Compare
+6. Open the new map beside the original in **Compare maps**. Compare
    the same sizes. Violet marks surface left out of fitting in the new
    pictures and cuts. Check the fraction of the surface still available.
    A box entirely inside an empty vessel cannot remove a feature. A
    selection leaving no usable guide will give an error.
+
+The preview holds every sherd still and uses the contacts already
+credited to the saved layout at that size. Alternative proposals viewed
+on their own do not enter it. For sherd `i`, let `Nᵢ` count all tested
+wall points, `Hᵢ` count passes, and `Dᵢ` count passes whose credited guide
+point lies in the selected union. Its retained fraction is
+`fᵢ = (Hᵢ − Dᵢ) / Nᵢ`. Apply the usual section rule to these fractions.
+A sherd can remain in a section with a low individual reading.
+Exclusions already applied in this map cannot be restored interactively.
+To start again, open the original map made with the entire drawing.
+
+To keep the offline file small, each credited projection uses three
+unsigned 16-bit coordinates in the original guide bounds. For an axis
+of length `L` at the chosen size the rounding distance is at most
+`L / 131070`. The check tests the lower and upper possible losses for
+points that close to a box edge. If the decision differs it reports
+a range. The CSV gives both counts and the boxes as fractions of the
+guide bounds. It records only the saved point correspondences.
+The closest point can change when a cut exposes an edge. A new search
+can also move the entire section. Neither the preview nor the search
+establishes a physical join.
 
 The editor overlays rectangular limits on the complete drawing. The next
 run intersects the actual triangles with those volumes. For each boundary

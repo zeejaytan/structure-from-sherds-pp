@@ -785,7 +785,7 @@ window.addEventListener("resize",scaleBar);
 function openLinkedSize(){
   const repeats=location.hash.startsWith("#repeats-");
   const pair=location.hash.startsWith("#pair-");
-  const prefix=repeats?"#repeats-":pair?"#pair-":"#size-";
+  const prefix=repeats?"#repeats-":pair?"#pair-":location.hash.startsWith("#guide-areas-")?"#guide-areas-":"#size-";
   const index=R.trials.findIndex(t=>prefix+percent(t.scale).slice(0,-1)===location.hash);
   size(index>=0?index:location.hash==="#turns"&&turn!==null?turn:best);
   if((repeats||pair)&&R.stability?.[String(index)]){

@@ -273,3 +273,23 @@ td.too-short{color:var(--warn);font-weight:600}
 .legend .violet{background:#af91ce}
 @media(max-width:845px){.area-layout{grid-template-columns:1fr;gap:8px}#area-picture{min-height:120px}.area-settings{padding:12px}}
 @media(max-width:480px){#guide-areas button,#guide-areas select{font-size:13px;padding:6px 9px}#area-minis button{padding:3px}#area-dimensions{font-size:12px}#guide-areas p{font-size:13px}.area-layout{margin-top:9px}#area-picture{padding:4px}#guide-areas #area-edits input{padding-inline:4px}}
+
+/* Preview credit at the saved poses. Keep these controls outside the main map. */
+#area-preview{padding:11px 15px;border:1px solid #c7d5ce;background:#f4f7f3;border-radius:8px;margin-top:13px}
+#area-preview label{font-size:14px;font-weight:600}
+#area-preview input{accent-color:var(--green);width:16px;height:16px;margin:0}
+#area-preview select{font:inherit;background:var(--paper);color:var(--ink);padding:4px 7px;border:1px solid #a2b9ae;border-radius:5px}
+#area-preview summary{font-weight:600;color:var(--green);cursor:pointer}
+#credit-summary{margin:6px 0 4px;min-height:1.5em;font-weight:600}
+#credit-summary span{color:var(--warn)}
+#credit-overlay{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
+#credit-details .area-head{margin:9px 0}
+#credit-details .tablewrap{max-height:230px;background:var(--paper);border-radius:5px;border:1px solid #cad6ce}
+#credit-details td,#credit-details th{min-width:0;padding:6px 9px;font-size:14px;text-align:right}
+#credit-details td:first-child,#credit-details th:first-child{text-align:left}
+#credit-details th{position:sticky;top:0;background:var(--paper)}
+#credit-details .below{background:var(--pale);color:var(--warn);font-weight:600}
+#credit-details td:nth-child(4){color:var(--warn)}
+#credit-details p{font-size:14px;color:var(--quiet);margin-top:7px}
+#credit-details td b{display:block;font-size:12px;font-weight:500}
+@media(max-width:660px){#area-preview{padding:10px}#area-preview label,#credit-summary,#credit-details summary{font-size:13px}#credit-details td,#credit-details th{padding:5px;font-size:13px}}

@@ -233,7 +233,30 @@
 <dialog id="guide-areas" aria-labelledby="areas-title">
  <div class="area-head"><div><span class="eyebrow">A test for a new fit</span>
  <h2 id="areas-title">Edit guide areas</h2></div><button id="areas-close">Close</button></div>
- <p id="areas-description">Mark a feature that may differ from the surviving clay. This setting affects a new fit only. The guide, joins and open map stay unchanged.</p>
+ <p id="areas-description">Mark a feature that may differ from the surviving clay. Preview its effect with the sherds held still. Only a new fit changes the map.</p>
+
+ <div id="area-preview" hidden>
+  <div class="area-head">
+   <label>Hold layout at <select id="credit-size"></select></label>
+   <label id="credit-marked-wrap"><input type="checkbox" id="credit-marked"> Withhold amber too</label>
+   <label><input type="checkbox" id="credit-marks" checked> Show affected points</label>
+  </div>
+  <div id="credit-summary" role="status"></div>
+  <details id="credit-details">
+   <summary>Check individual sherds</summary>
+   <div class="area-head">
+    <label>Show points on <select id="credit-select"></select></label>
+    <button id="credit-file">Save check as CSV</button>
+   </div>
+   <div class="tablewrap" tabindex="0" role="region" aria-label="Wall readings in the saved layout">
+    <table><thead><tr><th>Sherd</th><th>Before</th><th>Retained</th><th>Set aside</th><th>Section</th><th>Section wall</th><th>Passes</th></tr></thead>
+    <tbody id="credit-rows"></tbody></table>
+   </div>
+   <p id="credit-precision"></p>
+   <p>These are the original matches credited to the guide. A red point falls in a selected box or on amber if checked. Points on both sides show through the guide. Each match counts once. This check cannot find a nearby surface, restore a match, move a sherd or test a different arrangement. The new fit can do so.</p>
+   <p>All measured wall points stay in the denominator. Each section needs at least two thirds of its measured wall, weighted by area, and more than half of its members must each retain at least half. A member can be weak even when its section passes.</p>
+  </details>
+ </div>
  <div class="area-layout">
   <div>
    <div class="area-head"><div id="area-angles" class="seg" aria-label="View of drawing"></div>
@@ -242,6 +265,7 @@
     <div id="area-canvas">
      <img id="area-image" alt="Drawing at its supplied size" draggable="false">
      <div id="area-bounds"></div>
+     <canvas id="credit-overlay" aria-hidden="true"></canvas>
     </div>
    </div>
    <div id="area-minis" aria-label="Linked views"></div>
@@ -255,12 +279,13 @@
    <p id="area-message" role="status"></p>
    <div class="area-actions"><button id="area-load">Load areas…</button><button class="primary" id="area-save">Save areas</button></div>
    <input id="area-file" type="file" accept="application/json,.json" hidden>
-   <p>In Sherd Fit, choose <b>Map to vessel</b> for this map. Select <b>Load areas…</b> and the saved JSON. Keep the same drawing and model units. Its amber reconstruction setting is separate.</p>
+   <p>In Sherd Fit, choose <b>Map to vessel</b> for this map. Select <b>Load areas…</b> and the saved JSON. Keep the same drawing and model units. Set Ignore marked reconstruction separately for the amber test.</p>
   </div>
  </div>
 </dialog>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
+<script>/*CREDIT_SCRIPT*/</script>
 <script>/*AREA_SCRIPT*/</script>
 </body>
 </html>

@@ -197,22 +197,24 @@ def _distance(index, scale, samples):
     mesh = index.vessel.mesh
     tri = mesh.v[mesh.f[face.ravel()]] * scale
     p = np.repeat(samples.points, 3, axis=0)
-    distance = np.linalg.norm(closest_point(tri, p)-p, axis=1).reshape(d.shape)
+    projected = closest_point(tri, p)
+    distance = np.linalg.norm(projected-p, axis=1).reshape(d.shape)
     column = np.argmin(distance, axis=1)
     row = np.arange(len(samples))
     f = face[row, column]
     cos = dot(index.vessel.normals[f], samples.normals)
-    return distance[row, column], cos, index.vessel.flagged[f]
+    return distance[row, column], cos, index.vessel.flagged[f], projected[3*row+column]
 
 
-def wall_readings(index, scale, samples, tolerance):
+def wall_readings(index, scale, samples, tolerance, *, projections=False):
     """Share the same distance and angle check between numbers and pictures."""
-    distances, cosines, flagged = _distance(index, scale, samples)
+    distances, cosines, flagged, points = _distance(index, scale, samples)
     facing = cosines >= np.cos(np.deg2rad(MAX_ANGLE_DEG))
     support = (distances <= tolerance) & facing
     close = (distances <= 2.) & facing
     soft = np.maximum(0., cosines)**2 / (1.+(distances/tolerance)**2)
-    return distances, support, close, flagged, soft
+    result = distances, support, close, flagged, soft
+    return (*result, points) if projections else result
 
 
 def measure(index, scale, group, pose, tolerance):

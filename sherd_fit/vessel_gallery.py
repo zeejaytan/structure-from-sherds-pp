@@ -111,11 +111,30 @@ def _profile(scene, vessel, scale):
     return dict(image=_encode(canvas), grid=step, origin_mm=origin.tolist(), axes=basis.tolist())
 
 
-def _samples(index, checks, surfaces, scale, tolerance):
+def _guide_contacts(guide, scale, xyz, flagged, samples):
+    """Store accepted projections in authored axes for offline area previews.
+
+    Three little-endian uint16 values per contact. Keep pooled counts, never
+    a mesh or the sherd coordinates. Amber matches go last for a union test.
+    The preview bounds quantisation at half a tick on each axis.
+    """
+    span = np.asarray(guide.info["extent_mm"])
+    normal = np.divide(xyz/scale, span, out=np.zeros_like(xyz), where=span > 0.)+.5
+    if not np.all(np.isfinite(normal)) or np.any((normal < -1.e-6) | (normal > 1.+1.e-6)):
+        raise RuntimeError("a guide contact lies outside the original drawing")
+    ticks = np.rint(np.clip(normal, 0., 1.)*65535.).astype("<u2")
+    ordered = np.vstack((ticks[~flagged], ticks[flagged]))
+    return dict(samples=int(samples), marked=int(flagged.sum()),
+                xyz=base64.b64encode(ordered.tobytes()).decode("ascii"))
+
+
+def _samples(index, checks, surfaces, scale, tolerance, contacts=None):
     observed = []
     for i, (key, (pose, reading)) in enumerate(checks.items(), 1):
         sample = surfaces[key].transformed(np.asarray(pose))
-        _, hit, close, flag, _ = wall_readings(index, scale, sample, tolerance)
+        _, hit, close, flag, _, xyz = wall_readings(index, scale, sample, tolerance, projections=True)
+        if contacts is not None:
+            contacts[key] = _guide_contacts(index.vessel, scale, xyz[hit], flag[hit], len(hit))
         if (abs(float(hit.mean()) - reading["fraction"]) > 1.e-8
                 or abs(float(close.mean()) - reading["close"]) > 1.e-8
                 or abs(float((hit & flag).mean()) - reading["on_guess"]) > 1.e-8):
@@ -157,10 +176,11 @@ def _init(vessel, meshes, cfg, dims, views, index, surfaces, tolerance, coverage
 def _frames(job):
     vessel, meshes, cfg, dims, cameras, index, surfaces, tolerance = _state
     key, scale, positions, angles, detail, checks = job
-    observed = _samples(index, checks, surfaces, scale, tolerance) if checks else []
+    contacts = {} if key.startswith("size") else None
+    observed = _samples(index, checks, surfaces, scale, tolerance, contacts) if checks else []
     if checks and list(checks) != list(positions):
         raise RuntimeError("sample labels do not follow the order of rendered meshes")
-    result = {}
+    result = {} if contacts is None else {"contacts": contacts}
     scene = [(meshes[k], np.array(positions[k]), cfg[k]["colour"]) for k in positions]
     if detail:
         result["section"] = _profile(scene, vessel, scale)
@@ -367,7 +387,9 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
     finally:
         if pool:
             pool.shutdown(cancel_futures=True)
+    contacts = [frames[f"size{i}"].pop("contacts") for i in range(len(trials))]
     return dict(dims=dims, cameras=cameras, backgrounds=backgrounds, frames=frames, areas=areas,
+                contacts=contacts,
                 proposals=proposals, basic=basic, region_views=_area_views(vessel))
 
 
@@ -423,6 +445,7 @@ def write_page(folder, record, gallery):
     text = ((assets/"vessel.html").read_text(encoding="utf-8")
             .replace("/*STYLES*/", (assets/"vessel.css").read_text(encoding="utf-8"))
             .replace("/*SCRIPT*/", (assets/"vessel.js").read_text(encoding="utf-8"))
+            .replace("/*CREDIT_SCRIPT*/", (assets/"credits.js").read_text(encoding="utf-8"))
             .replace("/*AREA_SCRIPT*/", (assets/"regions.js").read_text(encoding="utf-8"))
             .replace("/*PAYLOAD*/", value))
     (folder/"review.html").write_text(text, encoding="utf-8")

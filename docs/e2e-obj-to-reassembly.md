@@ -41,6 +41,9 @@ From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map
 dialog or `--regions guide-areas.json` excludes those parts from a new
 fit. The full drawing still supplies the dimensions and volume.
+From 0.5.6, the editor shows which sherds rely on the selected areas
+before a new search. Hold each saved layout still, test the contribution
+of amber and export the wall readings as a CSV.
 See [the local feature test](vessel-study.md#mark-a-feature-on-any-drawing).
 
 From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a

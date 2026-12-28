@@ -1,5 +1,6 @@
 """Small geometric controls. Run on a compute node without external data."""
 
+import base64
 import json
 import re
 from pathlib import Path
@@ -457,6 +458,8 @@ class MapProductTest(unittest.TestCase):
             self.assertEqual(len(ids), len(set(ids)), "Duplicate controls can hide the editor")
             self.assertIn('<dialog id="guide-areas"', page)
             self.assertIn('<img id="area-model"', page)
+            self.assertIn('id="credit-rows"', page)
+            self.assertNotIn("/*CREDIT_SCRIPT*/", page)
             self.assertIn('id="map-margin"', page)
             self.assertIn('id="table-margin"', page)
             self.assertEqual(len(report["clay"]["margins"]), 8)
@@ -479,6 +482,15 @@ class MapProductTest(unittest.TestCase):
             self.assertEqual(sum(check["visits"]), 75000)
             payload = json.loads(page.split('id="payload">')[1].split('</script>')[0])
             gallery = payload["gallery"]
+            self.assertEqual(len(gallery["contacts"]), len(report["trials"]))
+            for t, tables in zip(report["trials"], gallery["contacts"]):
+                self.assertEqual(len(tables), t["count"])
+                for k, observation in tables.items():
+                    n = len(base64.b64decode(observation["xyz"]))//6
+                    self.assertLessEqual(observation["marked"], n)
+                    self.assertLessEqual(n, observation["samples"])
+                    self.assertAlmostEqual(n/observation["samples"], t["observed_support"])
+                    self.assertAlmostEqual(observation["marked"]/observation["samples"], t["on_guess"])
             self.assertEqual(set(gallery["areas"]), set(gallery["basic"]))
             for layers in gallery["areas"].values():
                 self.assertEqual(len(layers["1"]), 3)

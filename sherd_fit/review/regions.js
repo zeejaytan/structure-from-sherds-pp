@@ -17,6 +17,8 @@
     put("area-message",s);
     $("area-message").classList.toggle("error",bad);
   };
+  const preview=createGuidePreview();
+  let refreshSize=false;
   const controls=[];
   const angles=[], previews=[];
   const dimensions=b=>span.map((d,i)=>d*(b[1][i]-b[0][i]));
@@ -43,6 +45,8 @@
   function draw(all=boxes,selected=active){
     rectangles(bounds,views[index],all,selected);
     views.forEach((v,i)=>rectangles(previews[i].overlay,v,all,selected));
+    preview(all,views[index],!!drag,refreshSize);
+    refreshSize=false;
   }
   function view(i){
     index=i;
@@ -212,7 +216,7 @@
       if(file.size>16384)throw new Error();
       const r=JSON.parse(await file.text());
       const vector=p=>Array.isArray(p)&&p.length===3&&p.every(d=>Number.isFinite(d)&&d>=0&&d<=1);
-      if(!r||r.schema!==schema||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>12||
+      if(!r||Object.keys(r).length!==4||r.schema!==schema||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>12||
         !r.boxes.every(b=>Array.isArray(b)&&b.length===2&&b.every(vector)&&b[0].every((x,i)=>x<b[1][i])))
         throw new Error();
       if(r.guide_sha256!==ref.sha256||r.units!==ref.units){
@@ -242,12 +246,17 @@
   makeEditors();
   button.hidden=false;
   button.onclick=()=>{
-    editor.showModal();
+    if(!editor.open)editor.showModal();
+    refreshSize=true;
     editor.scrollTop=0;
     put("area-dimensions","100% · "+size(span)+" · "+ref.sha256.slice(0,8));
     view(index);refresh();
   };
   $("areas-close").onclick=()=>editor.close();
   editor.addEventListener("close",()=>{drag=null});
-  if(location.hash==="#guide-areas")button.click();
+  function linked(){
+    if(location.hash==="#guide-areas"||location.hash.startsWith("#guide-areas-"))button.click();
+  }
+  window.addEventListener("hashchange",linked);
+  linked();
 })();
