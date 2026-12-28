@@ -237,26 +237,26 @@ td.too-short{color:var(--warn);font-weight:600}
 @media(max-width:660px){#span-check{padding:12px}#span-figures{grid-template-columns:1fr}.span-controls label{flex:1 1 155px}.span-controls select{width:100%}#span-inline{padding:13px}}
 
 /* Editing guide regions is independent of the result in the main view. */
-#areas{width:min(96%,1210px);max-width:96%;max-height:94vh;padding:clamp(13px,2vw,25px);margin:auto}
-#areas button,#areas input,#areas select{max-width:100%;min-width:0}
-#areas :focus-visible{outline:3px solid #c66234;outline-offset:3px}
+#guide-areas{width:min(96%,1210px);max-width:96%;max-height:94vh;padding:clamp(13px,2vw,25px);margin:auto}
+#guide-areas button,#guide-areas input,#guide-areas select{max-width:100%;min-width:0}
+#guide-areas :focus-visible{outline:3px solid #c66234;outline-offset:3px}
 .area-head,.area-actions,#area-minis{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .area-head{justify-content:space-between}
 .area-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,340px);align-items:start;gap:20px;margin-top:18px}
 .area-layout>*{min-width:0}
-#area-model{font-size:13px;color:var(--quiet);overflow-wrap:anywhere}
+#area-dimensions{font-size:13px;color:var(--quiet);overflow-wrap:anywhere}
 #area-picture{display:grid;place-items:center;min-height:230px;padding:10px;margin:10px 0;background:#f5f3ed;border:1px solid var(--line);border-radius:8px}
 #area-canvas,.area-thumb{position:relative;min-width:0}
 #area-canvas{touch-action:none;user-select:none;cursor:crosshair;width:100%}
-#areas img{width:100%;height:auto;display:block;pointer-events:none}
+#guide-areas img{width:100%;height:auto;display:block;pointer-events:none}
 #area-bounds,.area-veil{position:absolute;pointer-events:none}
-#areas .region{position:absolute;border:2px solid #71438c;background:#825da929;box-shadow:0 0 0 1px #fff8 inset}
-#areas .region.active{background:#8450ac4a;border-color:#522574}
+#guide-areas .region{position:absolute;border:2px solid #71438c;background:#825da929;box-shadow:0 0 0 1px #fff8 inset}
+#guide-areas .region.active{background:#8450ac4a;border-color:#522574}
 #area-bounds .region.active::before{content:attr(data-label);position:absolute;top:0;left:0;font-size:12px;font-weight:700;background:#542875;color:white;padding:1px 5px;border-radius:0 0 5px 0}
 #area-minis button{flex:1 1 0;padding:5px;display:grid;justify-items:center;gap:5px;background:#f5f3ed;color:var(--ink);font-size:13px}
 #area-minis button[aria-pressed=true]{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
 .area-thumb{width:100%;align-self:center}
-#areas .area-veil .region{border-width:1px;box-shadow:none}
+#guide-areas .area-veil .region{border-width:1px;box-shadow:none}
 .area-settings{padding:15px 16px;background:var(--wash);border-radius:10px}
 .area-settings>*+*{margin-top:10px}
 .area-settings label{font-weight:600}
@@ -272,4 +272,4 @@ td.too-short{color:var(--warn);font-weight:600}
 .area-actions button{flex:auto;padding-inline:8px}
 .legend .violet{background:#af91ce}
 @media(max-width:845px){.area-layout{grid-template-columns:1fr;gap:8px}#area-picture{min-height:120px}.area-settings{padding:12px}}
-@media(max-width:480px){#areas button,#areas select{font-size:13px;padding:6px 9px}#area-minis button{padding:3px}#area-model{font-size:12px}#areas p{font-size:13px}.area-layout{margin-top:9px}#area-picture{padding:4px}#areas #area-edits input{padding-inline:4px}}
+@media(max-width:480px){#guide-areas button,#guide-areas select{font-size:13px;padding:6px 9px}#area-minis button{padding:3px}#area-dimensions{font-size:12px}#guide-areas p{font-size:13px}.area-layout{margin-top:9px}#area-picture{padding:4px}#guide-areas #area-edits input{padding-inline:4px}}

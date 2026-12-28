@@ -2,7 +2,7 @@
 (() => {
   const views=G.region_views;
   if(!views?.length) return;
-  const button=$("areas-open"), editor=$("areas"), bounds=$("area-bounds");
+  const button=$("areas-open"), editor=$("guide-areas"), bounds=$("area-bounds");
   const select=$("area-select"), save=$("area-save"), stage=$("area-canvas");
   const span=ref.extent_mm, axes=["Left → right","Front → back","Base → top"];
   const copy=x=>JSON.parse(JSON.stringify(x));
@@ -244,10 +244,10 @@
   button.onclick=()=>{
     editor.showModal();
     editor.scrollTop=0;
-    put("area-model","100% · "+size(span)+" · "+ref.sha256.slice(0,8));
+    put("area-dimensions","100% · "+size(span)+" · "+ref.sha256.slice(0,8));
     view(index);refresh();
   };
   $("areas-close").onclick=()=>editor.close();
   editor.addEventListener("close",()=>{drag=null});
-  if(location.hash==="#areas")button.click();
+  if(location.hash==="#guide-areas")button.click();
 })();

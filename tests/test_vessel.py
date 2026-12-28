@@ -1,6 +1,7 @@
 """Small geometric controls. Run on a compute node without external data."""
 
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -452,6 +453,10 @@ class MapProductTest(unittest.TestCase):
             self.assertNotIn("A tray </script>", page)
             self.assertNotIn("/*PAYLOAD*/", page)
             self.assertIn("data:image/", page)
+            ids = re.findall(r'\sid="([^"]+)"', page.split('id="payload">')[0])
+            self.assertEqual(len(ids), len(set(ids)), "Duplicate controls can hide the editor")
+            self.assertIn('<dialog id="guide-areas"', page)
+            self.assertIn('<img id="area-model"', page)
             self.assertIn('id="map-margin"', page)
             self.assertIn('id="table-margin"', page)
             self.assertEqual(len(report["clay"]["margins"]), 8)
