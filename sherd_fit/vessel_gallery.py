@@ -20,6 +20,7 @@ from .geometry import Mesh, move
 from .render import camera, font, render
 from .sections import _slice
 from .vessel_recheck import repeated_footprints
+from .vessel_regions import material_groups
 from .vessel_search import ReferenceIndex, display_choices, wall_readings
 
 
@@ -92,9 +93,9 @@ def _profile(scene, vessel, scale):
     def trace(lines, colour, width):
         for line in project(lines):
             pen.line(tuple(line.ravel()), fill=colour, width=width)
-    model = vessel.mesh
+    model, parts = material_groups(vessel)
     vv = (model.v*scale-origin) @ basis.T
-    for selection, ink in [(~vessel.flagged, "#788795"), (vessel.flagged, "#d5912b")]:
+    for selection, ink in zip(parts, ["#788795", "#d5912b", "#8452a5"]):
         if selection.any():
             mm = Mesh(vv, model.f[selection])
             trace(_slice(mm, 0., window)[0], ink, 8)
@@ -236,9 +237,9 @@ def _background(task):
 
 
 def _draw_guide(vessel, dims, az, el, ppm, focus, capture=None):
-    model = vessel.mesh
-    scene = [(Mesh(model.v, model.f[indices]), np.eye(4), colour) for indices, colour in (
-        (~vessel.flagged, "#aab9bd"), (vessel.flagged, "#efc48a")) if indices.any()]
+    model, parts = material_groups(vessel)
+    scene = [(Mesh(model.v, model.f[indices]), np.eye(4), colour) for indices, colour in
+             zip(parts, ["#aab9bd", "#efc48a", "#af91ce"]) if indices.any()]
     img = render(scene, dims, az, el, BACKGROUND, scale=ppm, focus=np.array(focus),
                  samples=2, capture=capture)[0]
     return _encode(img)

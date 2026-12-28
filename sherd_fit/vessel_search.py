@@ -14,6 +14,7 @@ from trimesh.triangles import closest_point
 
 from .geometry import dot, move, rigid, unit
 from .vessel import Samples, combine, sample_vessel
+from .vessel_regions import for_search
 
 
 MAX_ANGLE_DEG = 35.
@@ -53,9 +54,11 @@ class ReferenceIndex:
     """Built once per vessel and shared across sizes, groups and workers."""
 
     def __init__(self, vessel):
-        self.vessel = vessel
+        self.vessel = vessel = for_search(vessel)
         area = vessel.info["area_mm2"]
-        if vessel.info.get("ignore_marked"):
+        if "fit_share" in vessel.info:
+            area *= vessel.info["fit_share"]
+        elif vessel.info.get("ignore_marked"):
             area *= 1. - vessel.info["flagged_share"]
         self.coarse = SurfaceIndex.build(vessel, int(np.clip(area/3., 5500, 150000)), 391)
         self.fine = SurfaceIndex.build(vessel, int(np.clip(area/.56, 15500, 610000)), 943)

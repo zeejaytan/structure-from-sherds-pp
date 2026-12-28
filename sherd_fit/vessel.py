@@ -17,6 +17,8 @@ from .geometry import Mesh, dot, move, unit
 from .intake import UNITS, EXTENSIONS, digest
 from .vessel_bounds import boundary_limits
 from .vessel_surface import self_crossing
+from .vessel_options import region_record
+from .vessel_regions import Partition, for_search, partition
 from .walls import _walls
 
 
@@ -67,6 +69,7 @@ class Vessel:
     flagged: np.ndarray
     centre: np.ndarray
     info: dict
+    partition: Partition | None = None
 
 
 def _flags(path, mesh):
@@ -85,7 +88,7 @@ def _flags(path, mesh):
     return np.zeros(len(mesh.f), bool), False
 
 
-def read_vessel(path, units, *, ignore_marked=False):
+def read_vessel(path, units, *, ignore_marked=False, regions=None):
     """Keep the full drawing for inspection, even when searching a subset."""
     path = Path(path)
     if not isinstance(ignore_marked, bool):
@@ -119,11 +122,35 @@ def read_vessel(path, units, *, ignore_marked=False):
         if not area[~flagged].sum():
             raise ValueError("the guide has no unmarked surface left to fit")
         info["ignore_marked"] = True
-    return Vessel(mesh, unit(faces), flagged, centre, info)
+    split = None
+    if regions is not None:
+        request = region_record(regions, units, fingerprint)
+        split = partition(mesh, request["boxes"])
+        a, b, c = split.mesh.v[split.mesh.f].transpose(1, 0, 2)
+        weights = np.linalg.norm(np.cross(b-a, c-a), axis=1)
+        summed = np.bincount(split.parent, weights=weights, minlength=len(area))
+        if not np.allclose(summed, area, atol=1.e-7, rtol=1.e-8):
+            raise ValueError("the selected regions could not be measured on this guide")
+        masked = weights[split.hidden].sum()
+        if masked <= 0.:
+            raise ValueError("the selected regions miss the surface of the guide")
+        used = ~split.hidden
+        if ignore_marked:
+            used &= ~flagged[split.parent]
+        available = weights[used].sum()
+        if available <= max(1.e-9, 1.e-12*area.sum()):
+            raise ValueError("no guide surface remains to fit after the selected exclusions")
+        info.update(regions=request, region_share=float(masked/area.sum()),
+                    fit_share=float(available/area.sum()))
+    return Vessel(mesh, unit(faces), flagged, centre, info, split)
 
 
 def sample_vessel(vessel, size, seed, *, for_fit=False):
     """Keep original face indices. The independent footprint uses all faces."""
+    if for_fit and vessel.partition is not None:
+        cloud, faces = sample_vessel(for_search(vessel), size, seed, for_fit=True)
+        split = vessel.partition
+        return cloud, split.parent[~split.hidden][faces]
     mesh = vessel.mesh
     a, b, c = mesh.v[mesh.f].transpose(1, 0, 2)
     weights = np.linalg.norm(np.cross(b-a, c-a), axis=1)

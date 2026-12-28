@@ -21,7 +21,8 @@ def _reordered(tray, vessel, seed):
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(vessel.mesh.f))
     shuffled = replace(vessel, mesh=Mesh(vessel.mesh.v, vessel.mesh.f[order]),
-                       flagged=vessel.flagged[order], normals=vessel.normals[order])
+                       flagged=vessel.flagged[order], normals=vessel.normals[order],
+                       partition=vessel.partition.reorder(order) if vessel.partition else None)
     groups = [replace(g, train=g.train.take(rng.permutation(len(g.train)))) for g in tray.groups]
     return replace(tray, groups=groups), shuffled
 
