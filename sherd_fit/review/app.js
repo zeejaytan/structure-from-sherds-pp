@@ -56,6 +56,9 @@ const note=id=>`<label class="note">Review note<textarea data-note="${id}" place
 const checked=c=>review.checked.includes(c.id);
 const apart=c=>hasPair("apart",piece[c.a].file,piece[c.b].file);
 let resetChecks=tray.checks_reset;
+const unusualLinks=new Set(tray.link_review?.flagged||[]);
+const unusual=c=>unusualLinks.has(c.id);
+const linkHint="This is the only connection. The gap varies more and the walls step further than usual in this tray. Check wear and scan quality before deciding.";
 const attention=c=>c.inspect.length||apart(c)||[c.a,c.b].some(id=>review.aside.includes(piece[id].file));
 const back=label=>`<button data-action="back" class="back">${svg("back")}${label}</button>`;
 function hasPair(key,a,b){
@@ -263,7 +266,7 @@ function at(event){
 
 
 function joinRow(c){
-    const subtitle=apart(c)?"Keep apart on next run":checked(c)?"Checked":c.smaller_side?`Only link · ${c.smaller_side} + ${c.larger_side}`:c.inspect.length?c.inspect[0]:"Alternate path";
+    const subtitle=apart(c)?"Keep apart on next run":checked(c)?"Checked":unusual(c)?"Unusual fit":c.smaller_side?`Only link · ${c.smaller_side} + ${c.larger_side}`:c.inspect.length?c.inspect[0]:"Alternate path";
     const label=`${c.a} · ${c.b}`;
     return `<button class="join" data-join="${c.id}">
         <span class="swatch">${swatch(c.a)}${swatch(c.b)}</span>
@@ -288,6 +291,7 @@ function inspect(){
           <div>${c.inspect.map(label=>badge(label,true)).join(" ")} ${marked?badge("Checked"):""}</div>
           <div class="buttons"><button data-action="section" class="primary inspect-section">${svg("photo")}Inspect section</button></div>
           <p class="subtle" style="margin-top:10px">${description}</p>
+          ${unusual(c)?`<p class="subtle">${linkHint}</p>`:""}
           ${details([["Estimated contact",contactSize(c)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
           <p class="subtle">A negative separation indicates local overlap. Measurements are estimates from sampled surfaces.</p>
           <div class="buttons">${button("check",svg("check")+(marked?"Checked":"Mark checked"),"secondary",marked)}

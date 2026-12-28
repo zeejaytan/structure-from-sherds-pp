@@ -14,12 +14,28 @@ for(const c of allJoins){
 }
 const joinTab=document.querySelector('[data-page="joins"]');
 joinTab.hidden=!allJoins.length||!allJoins.every(c=>cutIndex.get(c).centre?.samples);
+const linkCheck=tray.link_review;
+const testedLinks=new Set(linkCheck?.tested||[]);
+if(linkCheck&&linkCheck.comparable>=linkCheck.minimum){
+    $("join-filter").querySelector('[value="unusual"]').hidden=false;
+}
+function linkReviewNote(scope){
+    const note=$("link-review");
+    note.hidden=!linkCheck||(!["only","unusual"].includes(scope)&&!(scope==="all"&&unusualLinks.size));
+    if(note.hidden)return;
+    if(linkCheck.comparable<linkCheck.minimum){
+        note.textContent=`Only ${linkCheck.comparable} joins have both readings. The unusual fit check needs ${linkCheck.minimum}.`;
+        return;
+    }
+    note.textContent=`Unusual fit · ${unusualLinks.size} of ${testedLinks.size} sole links flagged across the tray. Compared ${linkCheck.comparable} joins with both readings. Look for a variable gap and a step between walls. A worn break can trigger this warning. Other joins can still be wrong.`;
+}
 function joinMatches(c,scope,search){
     const row=cutIndex.get(c);
     if(!search.every(s=>row.text.includes(s)))return false;
     if(scope==="open")return !checked(c);
     if(scope==="checked")return checked(c);
     if(scope==="priority")return attention(c)&&!checked(c);
+    if(scope==="unusual")return unusual(c);
     if(scope==="only")return row.impact>0;
     if(scope==="missing")return !!row.missing;
     return true;
@@ -54,6 +70,7 @@ function joinCells(c){
     return `<tr>
         <th scope="row"><button data-join="${c.id}" title="Open in assembly ${r.name}">${c.a} · ${c.b}</button>
           <small>${r.name}${state?" · "+state:""}${review.notes[c.id]?" · Note":""}</small>
+          ${unusual(c)?'<small><strong>Unusual fit</strong></small>':""}
           <small class="short-cuts">${r.impact?esc(support)+"<br>":""}${r.missing?missing+" cuts":""}</small></th>
         <td>${esc(support)}</td>${reading("low","least space")}${reading("centre","centre")}${reading("high","most space")}
         <td>${missing}</td>
@@ -61,6 +78,7 @@ function joinCells(c){
 }
 function joinTable(){
     const scope=$("join-filter").value;
+    linkReviewNote(scope);
     const search=$("join-search").value.trim().toLowerCase().split(/\s+/);
     joinSequence=allJoins.filter(c=>joinMatches(c,scope,search)).sort(compareJoins);
     for(const b of $$("#joins [data-order]")){
@@ -101,7 +119,7 @@ $("joins").addEventListener("click",e=>{
 });
 $("save-cuts").onclick=()=>{
     // Only generated IDs, numbers and flags. Do not export user text into spreadsheet cells.
-    const lines=["assembly,a,b,cut_mm,paired_lines,median_mm,least_mm,most_mm,only_link,smaller_side,checked,keep_apart"];
+    const lines=["assembly,a,b,cut_mm,paired_lines,median_mm,least_mm,most_mm,only_link,smaller_side,checked,keep_apart,unusual_fit"];
     const digits=v=>v==null?"":v.toFixed(4);
     for(const c of joinSequence){
         const row=cutIndex.get(c);
@@ -110,7 +128,8 @@ $("save-cuts").onclick=()=>{
             const low=cut.median_mm==null?null:Math.min(...values);
             const high=cut.median_mm==null?null:Math.max(...values);
             lines.push([row.name,c.a,c.b,cut.offset,values.length,digits(cut.median_mm),
-                        digits(low),digits(high),!!row.impact,row.impact||"",checked(c),apart(c)].join(","));
+                        digits(low),digits(high),!!row.impact,row.impact||"",checked(c),apart(c),
+                        testedLinks.has(c.id)?unusual(c):""].join(","));
         }
     }
     downloadFile(`cuts-${tray.tray.slice(0,8)}.csv`,lines.join("\r\n")+"\r\n","text/csv;charset=utf-8");

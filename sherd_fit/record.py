@@ -141,6 +141,34 @@ def _contact(group, f, ids):
                                   if not solid and f.scatter is not None else None))
 
 
+def link_review(contacts):
+    """Flag unusual sole links after assembly, using the exported readings.
+
+    Include all comparable edge contacts in the reference distribution,
+    even those with another path. A tray with few measurements, face-only
+    contacts or missing wall evidence must not manufacture a warning.
+    """
+    rows = [c for c in contacts
+            if c["evidence"] != "footprint"
+            and all(c[k] is not None and np.isfinite(c[k]) and c[k] > 0
+                    for k in ("gap_spread_mm", "wall_step_mm"))]
+    review = dict(comparable=len(rows), minimum=20, flagged=[])
+    if len(rows) < review["minimum"]:
+        return review
+    readings = np.array([[c["gap_spread_mm"], c["wall_step_mm"]] for c in rows])
+    typical = np.median(readings, axis=0)
+    score = np.log(readings).sum(axis=1)
+    lower, upper = np.quantile(score, [.25, .75])
+    limit = upper + 1.5*(upper-lower)
+    unusual = (readings > typical).all(axis=1) & (score > limit)
+    review.update(tested=sorted(c["id"] for c in rows if not c["alternate"]),
+                  median_gap_spread_mm=float(typical[0]), median_wall_step_mm=float(typical[1]),
+                  log_product_limit=float(limit),
+                  flagged=sorted(c["id"] for c, high in zip(rows, unusual)
+                                 if high and not c["alternate"]))
+    return review
+
+
 def manifest(result, title):
     order = result.accessions
     ids = {i: f"S{k:03}" for k, i in enumerate(order, 1)}
@@ -168,6 +196,11 @@ def manifest(result, title):
         contacts.sort(key=lambda c: (-(c["smaller_side"] or 0), -len(c["inspect"]), c["id"]))
         groups.append(dict(id=name, members=sorted(ids[i] for i in g.poses), contacts=contacts,
                            models=[]))
+    contacts = [c for g in groups for c in g["contacts"]]
+    links = link_review(contacts)
+    for c in contacts:
+        if c["id"] in links["flagged"]:
+            c["inspect"].append("Unusual gap and wall step")
     review = decision_record(result.decisions, result.tray_id, groups)
     review["inventory"] = [p["file"] for p in pieces.values()]
     previous = len(result.decisions.inventory)
@@ -184,7 +217,7 @@ def manifest(result, title):
                            "Loose pieces have no pose. No missing surface is filled.",
                 counts=result.counts, seconds={k: round(v, 3) for k, v in result.timings.items()},
                 pieces=list(pieces.values()), groups=groups,
-                separations=rejected,
+                separations=rejected, link_review=links,
                 review=review, checks_reset=len(result.decisions.checked)-len(review["checked"]))
 
 

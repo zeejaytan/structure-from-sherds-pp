@@ -28,7 +28,10 @@ reading each OBJ and GLB back. The close-ups and cross-sections in
 `review.html` use the original triangles in those same final positions.
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to
-inspect its cut. Save any exclusions, then use `--review` in a new run. Keep `placements.json`
+inspect its cut. From 0.5.4, **Unusual fit** draws attention to sole links
+with both a variable gap and a large wall step relative to other joins
+in this tray. This review step preserves all poses and decisions.
+Save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
 From 0.3, saved reviews include the earlier placements for a paired view.
 After a new fit and model export, **Compare fits** holds the largest

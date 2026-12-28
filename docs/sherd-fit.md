@@ -178,6 +178,27 @@ two sections together. On a wider screen, select **Support** to put the
 largest dependent sections first. **Missing readings** finds joins where
 at least one cut had insufficient evidence. Select the count to see why.
 
+**Unusual fit** helps decide which of the sole links to examine first.
+Compare the two walls and several cuts, checking for erosion or an
+incomplete scan. A worn join can trigger this warning. A wrong join
+can also escape it, including one with a second path. The warning never
+splits a section, moves a sherd or changes a check mark.
+
+The filter needs 20 or more edge contacts across this tray with positive,
+finite readings for both gap variation and wall step. Face contacts are
+excluded. All comparable contacts contribute to the reference, including
+those with other paths. Let *g* and *w* be the exported readings in mm.
+Use *s* = ln(*g*) + ln(*w*) and the linearly interpolated quartiles Q1,
+Q3 of *s*. A sole link is flagged only if each reading exceeds its own
+tray median and *s* > Q3 + 1.5 × (Q3 − Q1). This is an inspection rule.
+Its meaning can change with the mix of scans or with a new assembly.
+It cannot identify the vessel a sherd came from.
+
+The `link_review` entry in a new assembly’s `placements.json` gives the
+comparison count and, when available, the medians, limit and tested IDs.
+`joins.csv` includes the reason. In the saved cut table, `unusual_fit`
+is blank for untested contacts, including any in an older report.
+
 **Save cut table** exports the filtered list, one row per cut. The
 offset is measured along the break from its centre. For each cut, the
 table gives the sample count, median, least and greatest signed distance
