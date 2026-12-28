@@ -37,6 +37,12 @@ From 0.3, saved reviews include the earlier placements for a paired view.
 After a new fit and model export, **Compare fits** holds the largest
 shared sherd still and renders both groups at one scale. The solver
 receives the decisions alone.
+From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
+regions tied to that guide and its units. **Load areas…** in the map
+dialog or `--regions guide-areas.json` excludes those parts from a new
+fit. The full drawing still supplies the dimensions and volume.
+See [the local feature test](vessel-study.md#mark-a-feature-on-any-drawing).
+
 From the Windows workspace, open `scripts/remote/Sherd Fit.cmd` to choose a
 folder, set units and review the results. Its `tray_client.py` submits this
 route through `new_run.sh` and `hpc/sbatch/tray.sbatch`. The tray request

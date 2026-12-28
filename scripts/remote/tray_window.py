@@ -343,6 +343,8 @@ class Window:
                 text = stamp+"   ·   "+name
             if record.get("complete") and record.get("mapped"):
                 state = "Unmarked" if record["guide"].get("ignore_marked") else "Map"
+                if record["guide"].get("regions"):
+                    state = "Regions"
                 if not record.get("surface_checks"):
                     state = "Earlier"
             elif record.get("complete"):
@@ -529,7 +531,7 @@ class Window:
         """Choose a new hypothesis for the saved, unmodified assembly."""
         if self.busy or not self._selected():
             return
-        from sherd_fit.vessel_options import sizes_to_scales
+        from sherd_fit.vessel_options import region_record, sizes_to_scales
         dest, info = self._selected()
         path = dest/"placements.json"
         if not path.is_file():
@@ -543,8 +545,7 @@ class Window:
         pop.bind("<Escape>", lambda _: pop.destroy())
         label(pop, "Map to a vessel guide", 17, bold=True, face="Georgia").pack(anchor="w")
         label(pop, info["title"][:56]+"   ·   Scans in "+info["units"], 10, GREEN, True).pack(anchor="w", pady=(4, 8))
-        label(pop, "Keep the joins and sherd sizes fixed. Try different model sizes, leaving gaps for "
-              "missing material. A handle, rim or slope can differ from the drawing.",
+        label(pop, "Keep the joins and sherd sizes fixed. Missing clay and changes in the drawing are allowed.",
               10, MUTED, wraplength=500).pack(fill="x")
         remote = tk.BooleanVar(value=False)
         field = tk.StringVar()
@@ -607,8 +608,59 @@ class Window:
               9, MUTED, wraplength=485).pack(fill="x", pady=(5, 8))
         tk.Checkbutton(pop, text="Ignore marked reconstruction during fitting", variable=ignore_marked,
                        bg=WHITE, fg=GREEN, activebackground=WHITE, font=(FONT, 10, "bold")).pack(anchor="w")
-        label(pop, "Requires a PLY with a guessed field. The whole drawing stays visible.",
-              9, MUTED, wraplength=475).pack(fill="x", pady=(1, 13))
+        label(pop, "For a marked PLY only. To omit a local feature on any guide, use Edit guide areas in a map.",
+              9, MUTED, wraplength=495).pack(fill="x", pady=(1, 5))
+        selected_regions = None
+        strip = frame(pop)
+        strip.pack(fill="x", pady=(2, 11))
+
+        def set_regions(value):
+            nonlocal selected_regions
+            selected_regions = value
+            if value is None:
+                region_info.configure(text="Optional saved areas")
+                clear.configure(state="disabled")
+            else:
+                n = len(value["boxes"])
+                region_info.configure(text=f"{n} {'area' if n == 1 else 'areas'} to omit  ·  "
+                                      f"{value['units']}  ·  {value['guide_sha256'][:8]}")
+                clear.configure(state="normal")
+
+        def attach():
+            name = filedialog.askopenfilename(parent=pop, title="Choose regions saved in the vessel map",
+                                              filetypes=[("Guide areas", "*.json")])
+            if not name:
+                return
+            try:
+                if units.get() not in UNITS:
+                    raise ValueError("Choose the guide units first.")
+                selection = region_record(name, UNITS[units.get()])
+                if (info.get("mapped") and info["guide"].get("path") == field.get()
+                        and info["mapping"].get("sha256") != selection["guide_sha256"]):
+                    raise ValueError("Those areas were drawn on a different guide.")
+                set_regions(selection)
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Check the guide areas", str(exc), parent=pop)
+
+        button(strip, "Load areas…", attach, small=True).pack(side="left")
+        clear = button(strip, "Clear areas", lambda: set_regions(None), small=True)
+        clear.pack(side="right")
+        region_info = label(strip, "", 9, MUTED)
+        region_info.pack(side="left", padx=(9, 0))
+        set_regions(None)
+        if info.get("mapped"):
+            earlier = info["guide"]
+            if not earlier.get("sha256") and earlier.get("path"):
+                remote.set(True)
+                switch()
+                field.set(earlier["path"])
+                box.field.xview_moveto(1.)
+            units.set(next(k for k, v in UNITS.items() if v == earlier["units"]))
+            tolerance.set(f"{earlier['tolerance_mm']:g}")
+            levels.set(",".join(f"{n:g}" for n in earlier["sizes"]))
+            ignore_marked.set(earlier.get("ignore_marked", False))
+            if earlier.get("regions"):
+                set_regions(earlier["regions"])
         actions = frame(pop)
         actions.pack(fill="x")
 
@@ -637,6 +689,8 @@ class Window:
                     raise ValueError("Choose one OBJ, PLY or STL model.")
                 if ignore_marked.get() and model.suffix.lower() != ".ply":
                     raise ValueError("Use a marked PLY or turn off Ignore marked reconstruction.")
+                if selected_regions:
+                    region_record(selected_regions, UNITS[units.get()])
                 confirmed = client.selection([model]) if local else None
                 if local:
                     mb = confirmed[model.name][0]/1e6
@@ -650,7 +704,8 @@ class Window:
             options = dict(source=info["source"], title=info["title"], units=info["units"],
                            placements=path, quality=info.get("quality", "standard"), reference=ref,
                            reference_local=local, confirmed_reference=confirmed, reference_units=UNITS[units.get()],
-                           sizes=size_list, tolerance=limit, ignore_marked=ignore_marked.get())
+                           sizes=size_list, tolerance=limit, ignore_marked=ignore_marked.get(),
+                           regions=selected_regions)
             pop.destroy()
             self._start(options=options)
 

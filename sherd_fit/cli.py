@@ -39,6 +39,7 @@ def arguments():
                          help="comma-separated model sizes in percent, always including the original size")
     mapping.add_argument("--tolerance-mm", type=float, dest="tolerance", default=4.,
                          help="measured wall distance for comparison in mm (default 4)")
+    mapping.add_argument("--regions", type=Path, help="regions JSON saved with Edit guide areas")
     mapping.add_argument("--ignore-marked", action="store_true",
                          help="search only unmarked triangles of a PLY with a guessed vertex field")
     return parser

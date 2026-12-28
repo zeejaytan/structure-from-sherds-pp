@@ -11,7 +11,7 @@
 <header>
  <div class="brand"><svg viewBox="0 0 44 33" aria-hidden="true"><path d="M1 3h14l6 8-5 6 4 9H15C8 23 2 13 1 3Z"/><path d="M18 3h25c-1 11-7 19-16 23h-4l-4-8 6-7Z"/><path d="M15 29h14l1 3H14Z"/></svg>Sherd Fit</div>
  <span class="crumb">Vessel study</span>
- <nav><button id="main-tab" aria-pressed="true">Map</button><button id="size-tab" aria-pressed="false">Compare sizes</button><button id="repeat-tab" aria-pressed="false" hidden>Repeat check</button><button id="help">Method</button></nav>
+ <nav><button id="main-tab" aria-pressed="true">Map</button><button id="size-tab" aria-pressed="false">Compare sizes</button><button id="repeat-tab" aria-pressed="false" hidden>Repeat check</button><button id="areas-open" hidden>Edit guide areas</button><button id="help">Method</button></nav>
 </header>
 <main>
  <div class="intro"><div><div class="eyebrow" id="source"></div><h1 id="heading"></h1></div>
@@ -40,7 +40,7 @@
    <div class="switches"><button id="prev" title="Previous view" aria-label="Previous view">←</button><span id="counter"></span><button id="next" title="Next view" aria-label="Next view">→</button></div>
    <div class="switches"><button id="zoom" aria-pressed="false">Zoom</button><label><input type="checkbox" id="labels" checked> Numbers</label></div>
   </div>
-  <div class="legend"><div id="scan-key"><span><i class="cool"></i>Guide</span><span id="legend-guess"><i class="warm"></i>Reconstructed on guide</span><span><i class="rust"></i>Local difference</span></div>
+  <div class="legend"><div id="scan-key"><span><i class="cool"></i>Guide</span><span id="legend-guess"><i class="warm"></i>Reconstructed on guide</span><span id="legend-region" hidden><i class="violet"></i>Excluded area</span><span><i class="rust"></i>Local difference</span></div>
     <div id="sample-key" hidden><span><i class="match"></i>Agrees</span><span id="marked-key"><i class="drawn"></i>Agrees on reconstruction</span><span><i class="miss"></i>Outside check</span></div>
     <span class="soft" id="projection"></span>
   </div>
@@ -210,6 +210,7 @@
  <h3>Where does the shape agree?</h3><p id="criteria"></p>
  <p>A layout can include a section when two thirds of its sampled wall is supported and a majority of its sherds each reach half. Numbers with a red outline mark sherds below half. The original assembly record retains every section in “Inspect separately”.</p>
  <h3>What the colours mean</h3>
+ <p><b>Edit guide areas</b> lets you mark an uncertain feature for a new search. A violet patch in a finished map was excluded from fitting. The full drawing remains in the size, volume and footprint measurements.</p>
  <p>Scan colours help distinguish neighbours. Blue-grey is the guide and amber shows parts marked as reconstructed by its author. The entire reference remains hypothetical, including unmarked parts. The overlay shows sherds through the guide so no distant wall is hidden. The cut reveals when material lies above or below it.</p>
  <p>Wall check shows visible points from the actual measurement. Green passes the distance and direction check. Gold passes on an area the author marked as reconstructed. Red falls outside the check. Grey is unsampled or hidden. The colours are not a diagnosis of the cause.</p>
  <p>The two extra checks hold every section still. One uses a 2 mm tolerance. The other removes credit for every match on a marked part of the guide. Both keep all the sampled wall in the denominator and reapply the same section rules. A study labelled “Unmarked areas only” excluded marked triangles throughout the search and repeat checks. In that case the footprint and clay check still describe the full drawing. Unmarked areas can also be wrong.</p>
@@ -229,7 +230,37 @@
  <p id="checks"></p>
  <h3>Files and dimensions</h3><p id="sources"></p><p id="extra-export"></p>
 </dialog>
+<dialog id="areas" aria-labelledby="areas-title">
+ <div class="area-head"><div><span class="eyebrow">A test for a new fit</span>
+ <h2 id="areas-title">Edit guide areas</h2></div><button id="areas-close">Close</button></div>
+ <p id="areas-description">Mark a feature that may differ from the surviving clay. This setting affects a new fit only. The guide, joins and open map stay unchanged.</p>
+ <div class="area-layout">
+  <div>
+   <div class="area-head"><div id="area-angles" class="seg" aria-label="View of drawing"></div>
+    <span id="area-model"></span></div>
+   <div id="area-picture">
+    <div id="area-canvas">
+     <img id="area-image" alt="Drawing at its supplied size" draggable="false">
+     <div id="area-bounds"></div>
+    </div>
+   </div>
+   <div id="area-minis" aria-label="Linked views"></div>
+   <p id="area-help">Drag a rectangle to set two limits at once. Switch views to adjust its depth. A box can reach both walls. The preview shows its limits in space. Only drawing surfaces inside will be excluded.</p>
+  </div>
+  <div class="area-settings">
+   <div class="area-head"><label for="area-select">Areas to omit</label><button id="area-add">Add area</button></div>
+   <select id="area-select" aria-describedby="area-help"></select>
+   <div id="area-edits"></div>
+   <div class="area-actions"><button id="area-remove">Remove area</button><button id="area-undo">Undo</button></div>
+   <p id="area-message" role="status"></p>
+   <div class="area-actions"><button id="area-load">Load areas…</button><button class="primary" id="area-save">Save areas</button></div>
+   <input id="area-file" type="file" accept="application/json,.json" hidden>
+   <p>In Sherd Fit, choose <b>Map to vessel</b> for this map. Select <b>Load areas…</b> and the saved JSON. Keep the same drawing and model units. Its amber reconstruction setting is separate.</p>
+  </div>
+ </div>
+</dialog>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
+<script>/*AREA_SCRIPT*/</script>
 </body>
 </html>

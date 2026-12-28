@@ -39,6 +39,8 @@ def run_job(run, params, workers):
             from sherd_fit.mapping import map_vessel, instructions as study_instructions
             if config.get("rebuild") or config.get("review") or preview:
                 raise ValueError("a comparison requires a saved assembly and a separate guide")
+            if guide.get("regions") is not None and not isinstance(guide["regions"], dict):
+                raise ValueError("Expected a region selection in the guide request.")
             ref = Path(guide["path"])
             if (not ref.is_absolute() or not ref.is_file()
                     or (guide.get("sha256") and digest(ref) != guide["sha256"])):
@@ -50,7 +52,7 @@ def run_job(run, params, workers):
             study = map_vessel(source, product, placements=folder/"placements.json", reference=ref,
                                reference_units=guide["units"], reference_name=guide["file"],
                                sizes=guide["sizes"], tolerance=guide["tolerance_mm"],
-                               ignore_marked=guide.get("ignore_marked", False),
+                               ignore_marked=guide.get("ignore_marked", False), regions=guide.get("regions"),
                                workers=workers, quality=config["quality"], progress=update)
             if guide.get("sha256") and study["reference"]["sha256"] != guide["sha256"]:
                 raise ValueError("The uploaded guide changed during comparison.")
@@ -93,6 +95,7 @@ def run_job(run, params, workers):
                                         ambiguous=option["ambiguous_count"])
             info.update(mapped=True, surface_checks=True, mapping=dict(reference=study["reference"]["file"],
                         ignore_marked=study["reference"].get("ignore_marked", False),
+                        regions=study["reference"].get("regions"),
                         sha256=study["reference"]["sha256"], count=trial["count"],
                         eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))
         dump(keep/"spartan.json", info)

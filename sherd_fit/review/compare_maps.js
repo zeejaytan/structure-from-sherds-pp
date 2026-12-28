@@ -173,7 +173,13 @@ function accept(source) {
     const map = readMap(source);
     const ref = map.r.reference;
     const n = maps.length + 1;
-    map.label = n + "  ·  " + (ref.ignore_marked ? "Unmarked only  ·  " : "") + ref.file;
+    if (ref.regions) {
+      assert(Array.isArray(ref.regions.boxes) && ref.regions.guide_sha256 === ref.sha256 &&
+        ref.regions.units === ref.units && ref.region_share > 0 && ref.region_share <= 1 &&
+        ref.fit_share > 0 && ref.fit_share <= 1, "Check the saved areas for this guide.");
+    }
+    map.label = n + "  ·  " + (ref.ignore_marked ? "Unmarked only  ·  " : "") +
+      (ref.regions ? "Local exclusions  ·  " : "") + ref.file;
     maps.push(map);
     for (const c of cards) c.get(".guide").add(new Option(map.label, String(n-1)));
   } catch (error) {
@@ -210,7 +216,7 @@ function initialise(old) {
   // of switching between both a different surface and a different size.
   const [a,b] = cards.map(c => maps[c.index].r.reference);
   if (a.sha256 === b.sha256 && a.units && a.units === b.units &&
-      Boolean(a.ignore_marked) !== Boolean(b.ignore_marked)) {
+      (Boolean(a.ignore_marked) !== Boolean(b.ignore_marked) || JSON.stringify(a.regions) !== JSON.stringify(b.regions))) {
     if (!old) cards[0].size = maps[cards[0].index].native;
     const same = maps[cards[1].index].r.trials.findIndex(t => t.scale === row(cards[0]).scale);
     if (same >= 0) cards[1].size = same;
@@ -249,7 +255,8 @@ function setSource(c, index, preferTurn) {
   c.get(".guide").value = String(index);
   c.get(".guide").title = r.reference.file;
   c.get(".caption").textContent = r.title + "  ·  " + r.reference.sha256.slice(0, 8) +
-    (r.reference.ignore_marked ? "  ·  Amber excluded from fitting" : "");
+    (r.reference.ignore_marked ? "  ·  Amber excluded from fitting" : "") +
+    (r.reference.regions ? "  ·  Violet areas excluded (" + percent(r.reference.region_share) + ")" : "");
   c.get(".size").replaceChildren(...r.trials.map((t, i) => new Option(scale(t), String(i))));
   c.get("input").max = r.trials.length - 1;
   c.get("input").disabled = c.get(".size").disabled = r.trials.length === 1;
@@ -304,6 +311,10 @@ function readings(c) {
   fact("Wall supported at 2 mm", percent(t.close_support));
   fact("Share of support on marked areas", r.reference.ignore_marked ? "Excluded" :
     r.reference.has_flags && t.count ? percent(t.sensitivity.marked_share) : "—");
+  if (maps.some(m => m.r.reference.regions)) {
+    fact("Guide surface available", r.reference.regions ? percent(r.reference.fit_share) :
+      r.reference.ignore_marked ? "Unmarked only" : "Whole drawing");
+  }
   fact("Guide footprint", percent(t.footprint.fraction));
   const {checks, clay} = maps[c.index], test = checks.get(c.size);
   fact(test ? "Within " + test.radius + " mm in all " + test.count + " repeats" : "Repeat check",

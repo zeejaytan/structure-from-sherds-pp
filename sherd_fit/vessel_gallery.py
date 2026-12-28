@@ -7,6 +7,7 @@ No vertices from either mesh are embedded in the HTML.
 
 from concurrent.futures import ProcessPoolExecutor
 import base64
+from dataclasses import replace
 from io import BytesIO
 import json
 from pathlib import Path
@@ -245,6 +246,28 @@ def _draw_guide(vessel, dims, az, el, ppm, focus, capture=None):
     return _encode(img)
 
 
+def _area_views(vessel):
+    """Calibrate three straight-on views in the authored guide frame.
+
+    The editor needs only a raster and the projected limits. A saved box
+    follows those coordinates at any fitted size. Always start from the
+    uncut drawing so existing exclusions can be revised.
+    """
+    output = []
+    span = np.ptp(vessel.mesh.v, axis=0)
+    for name, axes, az, el in [("Top", [0, 1], 0, 90), ("Side", [0, 2], 0, 0),
+                                ("End", [1, 2], 90, 0)]:
+        extent = span[axes]
+        if min(extent) < 1.e-7:
+            continue
+        ppm = float(min(np.array([1030., 650.])/extent))
+        pixels = extent*ppm
+        size = tuple(max(60, int(np.ceil(k))+36) for k in pixels)
+        frame = _draw_guide(replace(vessel, partition=None), size, az, el, ppm, np.zeros(3))
+        output.append(dict(name=name, axes=axes, dims=size, ppm=ppm, image=frame))
+    return output
+
+
 def _cameras(vessel, quality, dims):
     result = {}
     count = {"quick": 8, "standard": 16, "fine": 24}[quality]
@@ -345,7 +368,7 @@ def build_gallery(source, data, vessel, trials, record, workers, quality, progre
         if pool:
             pool.shutdown(cancel_futures=True)
     return dict(dims=dims, cameras=cameras, backgrounds=backgrounds, frames=frames, areas=areas,
-                proposals=proposals, basic=basic)
+                proposals=proposals, basic=basic, region_views=_area_views(vessel))
 
 
 def _span_picture(scene, measurement):
@@ -400,6 +423,7 @@ def write_page(folder, record, gallery):
     text = ((assets/"vessel.html").read_text(encoding="utf-8")
             .replace("/*STYLES*/", (assets/"vessel.css").read_text(encoding="utf-8"))
             .replace("/*SCRIPT*/", (assets/"vessel.js").read_text(encoding="utf-8"))
+            .replace("/*AREA_SCRIPT*/", (assets/"regions.js").read_text(encoding="utf-8"))
             .replace("/*PAYLOAD*/", value))
     (folder/"review.html").write_text(text, encoding="utf-8")
     key = f"size{record['preferred']}"

@@ -379,7 +379,10 @@ def _tables(folder, report):
                          *[f"guide_exceeds_upper_at_{x['margin_mm']:g}mm" for x in margins],
                          "ignore_marked_in_search", "separate_wall_score", "turn_score",
                          "guide_3d_span_ceiling_mm", "single_witness", "single_span_mm", "too_short_single",
-                         "rigid_witness", "rigid_span_mm", "too_short_rigid"])
+                         "rigid_witness", "rigid_span_mm", "too_short_rigid",
+                         "region_fraction", "guide_fraction_available_for_fit"])
+        ref = report["reference"]
+        default = 1.-ref["flagged_share"] if ref.get("ignore_marked") else 1.
         limit = report["clay"]["total_mm3"]
         for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
@@ -391,7 +394,8 @@ def _tables(folder, report):
                              limit/1000. if limit is not None else "", test["exceeds_enclosures"],
                              *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", []),
                              report["reference"].get("ignore_marked", False),
-                             t["separate_fit"], t["turns"]["score"], *span_columns(report, t["scale"])])
+                             t["separate_fit"], t["turns"]["score"], *span_columns(report, t["scale"]),
+                             ref.get("region_share", 0.), ref.get("fit_share", default)])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -418,6 +422,9 @@ def instructions(report):
     if report["reference"].get("ignore_marked"):
         note += ("The search uses only unmarked triangles. Amber areas remain visible.\n"
                  "The guide dimensions, footprint and clay check use the full drawing.\n")
+    if report["reference"].get("regions"):
+        note += ("Violet marks the regions you excluded from fitting. The exported guide keeps its\n"
+                 "original triangles. The region selection is saved in vessel.json under reference.\n")
     return f"""SHERD FIT    /    VESSEL STUDY
 
 Open review.html offline. Wall fit favours {100*t['scale']:g}% of native size.
@@ -457,7 +464,7 @@ to connect sherds. Original scans are required to repeat the comparison.
 
 def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEFAULT_SIZES,
                tolerance=4., workers=1, quality="standard", glb=True, progress=print,
-               reference_name=None, ignore_marked=False):
+               reference_name=None, ignore_marked=False, regions=None):
     """Apply a guide after assembly. Input order, review and geometry stay intact."""
     from .record import dump
     from .vessel_gallery import build_gallery, span_pictures, write_page
@@ -473,7 +480,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
     started = time.monotonic()
     saved = digest(placements)
     data = load_placement(source, placements)
-    vessel = read_vessel(reference, reference_units, ignore_marked=ignore_marked)
+    vessel = read_vessel(reference, reference_units, ignore_marked=ignore_marked, regions=regions)
     if reference_name is not None:
         if (not isinstance(reference_name, str) or not reference_name.strip()
                 or any(c in reference_name for c in "/\\\n\r\x00")):

@@ -35,9 +35,9 @@ const reading=x=>x===null?"—":pct(x);
 const native=R.trials.findIndex(t=>t.scale===1);
 const ref=R.reference;
 const marked=ref.has_flags;
-if(ref.ignore_marked){
+if(ref.ignore_marked||ref.regions){
   names.weak="Limited support";
-  reasons.weak="No placement had enough support on the unmarked areas. A missing part of the drawing, a different feature or a proposed join may explain this.";
+  reasons.weak="No placement had enough support on the remaining areas. A missing part of the drawing, a different feature or a proposed join may explain this.";
 }
 let zoomed=false,magnify=1;
 let chosen=best,part=null,choice=0,view="angle",layer="both",down=null;
@@ -55,7 +55,8 @@ const caution=x=>"Check "+number(x.first)+" and "+number(x.second)+". "+
 const warn=R.internal.found.map(x=>number(x.first)+" and "+number(x.second)+" overlap by a shared volume containing a "+(2*x.radius_mm).toFixed(2)+" mm ball.");
 document.title=ref.file+" · Sherd Fit";
 put("heading",ref.file);
-put("source",R.title+"   /   "+(ref.ignore_marked?"Unmarked areas only":"Conservator’s guide"));
+put("source",R.title+"   /   "+(ref.regions?"Local exclusions":ref.ignore_marked?"Unmarked areas only":"Conservator’s guide"));
+$("legend-region").hidden=!ref.regions;
 put("version","Sherd Fit "+R.version+"   ·   Offline vessel study");
 put("criteria","We sample the two surviving faces of the wall. Support requires a point within "+
   R.tolerance_mm.toFixed(1)+" mm of the model surface and surface directions within 35°. The closer check uses 2 mm. These thresholds describe agreement. Measurement accuracy is unknown. Wall support counts the share of all measured wall area in the active inventory that the chosen layout explains.");
@@ -302,6 +303,8 @@ function stats(){
   const off=Object.values(t.departures).flat();
   if(off.length) notes.push("Local differences on "+off.map(number).join(", ")+".");
   if(ref.ignore_marked) notes.unshift("Only unmarked areas guided the search. Amber areas remain visible. The footprint and clay check use the full drawing.");
+  if(ref.regions) notes.unshift("Violet areas cover "+pct(ref.region_share)+" of the guide and were excluded. "+
+    pct(ref.fit_share)+" of the whole drawing was available for fitting. Size, volume and footprint use the full drawing.");
   if(ref.self_crossing_mm!=null) notes.push("The drawing crosses itself. Its material volume is unavailable.");
   if(R.internal.found.length) notes.push("Review the overlap between "+R.internal.found.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");
   if(suspect.length) notes.push("Check possible clashes on "+suspect.map(v=>number(v.first)+" + "+number(v.second)).join(", ")+".");

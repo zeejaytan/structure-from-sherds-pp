@@ -32,6 +32,9 @@ def _extract(source):
     keep["reference"] = _select(r["reference"], "file sha256 has_flags")
     keep["reference"]["units"] = r["reference"].get("units")
     keep["reference"]["ignore_marked"] = r["reference"].get("ignore_marked", False)
+    if "regions" in r["reference"]:
+        for key in ("regions", "region_share", "fit_share"):
+            keep["reference"][key] = r["reference"][key]
     keep["turn_check"] = _select(r["turn_check"], "preferred min_mm angle_deg draws population")
     keep["internal"] = _select(r["internal"], "crossings suspected")
     keep["sections"] = [_select(group, "id members") for group in r["sections"]]

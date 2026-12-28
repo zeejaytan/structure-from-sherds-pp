@@ -387,6 +387,43 @@ class MapProductTest(unittest.TestCase):
         (root/"placements.json").write_text(json.dumps(data), encoding="utf-8")
         return src, truth, part
 
+    def test_map_with_local_exclusion_preserves_guide_and_assembly(self):
+        from sherd_fit.cli import main
+        from sherd_fit.intake import digest
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, _, _ = self._tray(root)
+            guide = root/"vessel.ply"
+            saved = root/"placements.json"
+            before = saved.read_bytes()
+            areas = root/"areas.json"
+            request = dict(schema="sherd-fit/regions-1", guide_sha256=digest(guide), units="cm",
+                           boxes=[[[0., 0., 0.], [.12, 1., 1.]]])
+            areas.write_text(json.dumps(request), encoding="utf8")
+            out = root/"masked"
+            rc = main(["map", str(src), "--out", str(out), "--placements", str(saved),
+                       "--reference", str(guide), "--reference-units", "cm", "--regions", str(areas),
+                       "--workers", "2", "--quality", "quick", "--tolerance-mm", "2", "--sizes", "120"])
+            self.assertEqual(rc, 0)
+            self.assertEqual((out/"placements.json").read_bytes(), before)
+            self.assertEqual(digest(guide), request["guide_sha256"])
+            record = json.loads((out/"vessel.json").read_text(encoding="utf8"))
+            ref = record["reference"]
+            self.assertEqual(ref["regions"], request)
+            self.assertTrue(0. < ref["region_share"] < 1.)
+            self.assertAlmostEqual(ref["region_share"]+ref["fit_share"], 1.)
+            self.assertEqual(ref["volume_mm3"], read_vessel(guide, "cm").info["volume_mm3"])
+            self.assertLess(record["guide_error_mm"], .002)
+            html = (out/"review.html").read_text(encoding="utf8")
+            self.assertNotIn("/*AREA_SCRIPT*/", html)
+            self.assertIn('id="area-save"', html)
+            data = json.loads(html.split('id="payload">')[1].split('</script>')[0])
+            views = data["gallery"]["region_views"]
+            self.assertEqual([v["axes"] for v in views], [[0, 1], [0, 2], [1, 2]])
+            for view in views:
+                for n, ax in zip(view["dims"], view["axes"]):
+                    self.assertGreaterEqual(n, view["ppm"]*ref["extent_mm"][ax])
+
     def test_cli_to_verified_models_and_offline_review(self):
         from sherd_fit.cli import main
         from sherd_fit.intake import digest

@@ -29,6 +29,8 @@ a single origin or the proportion of a pot that survives.
    depend on what the model author filled in.
 6. Choose **Compare on Spartan**. Use **Open vessel map** when the study
    finishes. You can compare another guide using the same saved tray.
+7. For any model, [mark a feature to leave out of a new fit](#mark-a-feature-on-any-drawing)
+   if you want to test a local change.
 
 The wall distance defaults to 4 mm. A tighter tolerance can reject a good
 section on a rough drawing. A wider one can accept unrelated surfaces.
@@ -117,6 +119,60 @@ per-vertex property named `guessed`, amber marks faces with at least one
 flagged vertex. The study separately reports the agreement that remains
 when marked surfaces contribute no support. It holds the positions fixed.
 The marked regions may be useful and unmarked regions may also be wrong.
+
+### Mark a feature on any drawing
+
+Use this when a lip, handle or floor may differ from the actual vessel,
+including on a guide without author markings.
+
+1. Run the ordinary map first. In its offline review choose **Edit guide areas**.
+2. Drag across the uncertain feature. The first rectangle passes through
+   the whole guide. Use **Side** or **End** to limit its depth. Changing
+   views preserves the hidden dimension. Check all three projections.
+   The boxes can cross both walls. A flat model may offer only one view.
+3. For keyboard entry choose **Add area**, then enter the lower and upper
+   limits in millimetres measured from the low edge of each guide axis at
+   its supplied size. The box scales with the drawing. Use up to twelve
+   boxes. Overlapping selections count once. **Undo** steps back through
+   changes. Closing the tab loses unsaved changes.
+4. **Save areas** downloads a small JSON file. In **Recent trays** select
+   the original map, choose **Map to vessel…**, then **Load areas…**.
+   Use the same model file and units. A different scan assembly can use
+   the same selection with that drawing. The selection is bound to the
+   guide file by its SHA-256 digest. **Clear areas** omits the selection
+   from the next run. **Ignore marked reconstruction** is independent.
+5. Open the new map beside the original in **Compare maps**. Compare
+   the same sizes. Violet marks surface left out of fitting in the new
+   pictures and cuts. Check the fraction of the surface still available.
+   A box entirely inside an empty vessel cannot remove a feature. A
+   selection leaving no usable guide will give an error.
+
+The editor overlays rectangular limits on the complete drawing. The next
+run intersects the actual triangles with those volumes. For each boundary
+triangle, split its polygon at the six planes of the box in succession.
+Retain the outside fragments and exclude the final interior polygon.
+The algorithm uses the plane-by-plane method of I. E. Sutherland and
+G. W. Hodgman, [Reentrant polygon clipping](https://doi.org/10.1145/360767.360802).
+Check the sum of the fragment areas against each original triangle.
+The cut surfaces inherit the original normal and amber mark. Clipping
+adds no closing wall. Fitting, final distance checks, turn checks and
+repeated searches all use the retained surface. A nearby retained edge
+can still agree within the chosen distance. Sampling changes when a region
+is excluded, so compare several searches before interpreting a shift.
+
+The full drawing is used for volume, tip spans and footprint. OBJ and
+GLB keep the original guide triangles and their original materials. They
+do not contain the violet overlay. The selection is in
+`vessel.json → reference → regions`. Each box holds low and high XYZ
+coordinates as fractions of the unscaled guide bounds. `region_share`
+counts the union of your selected surfaces. `fit_share` also accounts
+for amber exclusion when requested. These values appear in `sizes.csv`
+as `region_fraction` and `guide_fraction_available_for_fit`.
+
+Both `sherd-fit map` and `scripts/remote/tray_client.py` accept
+`--regions guide-areas.json` alongside the usual model and units.
+Add `--ignore-marked` to omit both user-selected areas and author
+reconstruction on a marked PLY.
 
 ### Search again without marked features
 

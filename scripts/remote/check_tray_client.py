@@ -203,6 +203,25 @@ class ClientChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PLY"):
             client.reference_request("/a/tray.stl", False, "cm", "100", 4., "/input", ignore_marked=True)
 
+    def test_saved_areas_match_the_guide_and_units(self):
+        model = self.folder/"wall.obj"
+        model.write_bytes(b"first guide")
+        selection = dict(schema="sherd-fit/regions-1", guide_sha256=client._digest(model),
+                         units="cm", boxes=[[[0., 0., .5], [.75, .3, 1.]]])
+        saved = self.folder/"areas.json"
+        saved.write_text(json.dumps(selection), encoding="utf8")
+        row = client.reference_request(model, True, "cm", "100", 4., "/input", regions=saved)
+        self.assertEqual(row["regions"], selection)
+        self.assertFalse(row["ignore_marked"])
+        other = client.reference_request("/a/drawing.stl", False, "cm", "100", 4., "/input",
+                                         regions=selection)
+        self.assertEqual(other["regions"], selection)
+        with self.assertRaisesRegex(ValueError, "same guide units"):
+            client.reference_request(model, True, "mm", "100", 4., "/input", regions=saved)
+        model.write_bytes(b"second guide")
+        with self.assertRaisesRegex(ValueError, "different guide"):
+            client.reference_request(model, True, "cm", "100", 4., "/input", regions=selection)
+
     def test_map_reuses_original_receipt_but_verifies_its_own_positions(self):
         from types import SimpleNamespace
         p = self.folder/"placements.json"
@@ -240,6 +259,11 @@ class ClientChecks(unittest.TestCase):
         client._write(dest/"vessel.json", study)
         returned["sha256"] = {f: client._digest(dest/f) for f in client.MAP_FILES if f != "spartan.json"}
         client._verify(dest, client.MAP_FILES, saved, returned)
+        saved["guide"]["regions"] = dict(schema="sherd-fit/regions-1", guide_sha256="a"*64,
+                                          units="cm", boxes=[[[0., 0., 0.], [.25, .25, 1.]]])
+        with self.assertRaisesRegex(RuntimeError, "does not agree"):
+            client._verify(dest, client.MAP_FILES, saved, returned)
+        saved["guide"]["regions"] = None
         saved["guide"]["ignore_marked"] = True
         with self.assertRaisesRegex(RuntimeError, "does not agree"):
             client._verify(dest, client.MAP_FILES, saved, returned)
