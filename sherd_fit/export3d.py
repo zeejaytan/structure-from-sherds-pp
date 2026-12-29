@@ -181,6 +181,27 @@ def instructions(record):
     return "\n".join(text)+"\n"
 
 
+def _size_note(study, option):
+    """The size comparison uses the main saved layouts, never repeat poses."""
+    if option.trial is None or option.repeat is not None or "size_shifts" not in study:
+        return ""
+    check = study["size_shifts"]
+    index = option.trial
+    if index == check["baseline"]:
+        comparisons = [(i, t) for i, t in enumerate(check["trials"]) if t["comparable"]]
+    else:
+        comparisons = [(check["baseline"], check["trials"][index])]
+    moved = [(r["shift_mm"], i, k, r) for i, t in comparisons
+             for k, r in t["groups"].items() if k in t["changed"]]
+    if not moved:
+        return ""
+    shift, other, name, reading = max(moved)
+    size = 100*study["trials"][other]["scale"]
+    detail = "a similar score" if index == check["baseline"] else "the wall fit"
+    return (f" Compared with {size:g}% ({detail}), {name} differs by {shift:.1f} mm "
+            f"beyond resizing and turns {reading['rotation_deg']:.1f}°.")
+
+
 def export_model(source, out, *, placements, vessel=None, layout=None, reference=None,
                  workers=1, portable=True, progress=print):
     """Reconstruct exactly one saved layout and publish only verified models."""
@@ -218,6 +239,7 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
                 guide = _guide(Path(reference), study)
             meaning = ("One possible position on a hypothetical vessel. Gaps are left open. "
                        "A position on this guide is not evidence of a join.")
+            meaning += _size_note(study, option)
         if not placed or len(placed) != option.count:
             raise ValueError("the number of sherds differs from the saved layout")
         keys = {p["id"] for p in placed}
@@ -233,8 +255,8 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
                        "The saved assembly is unchanged.")
             retained = len(flags)-n
             if retained:
-                meaning += f" {retained} " + ("angle warning stays" if retained == 1 else
-                                              "angle warnings stay") + " together for review."
+                noun = "pair stays" if retained == 1 else "pairs stay"
+                meaning += f" {retained} flagged {noun} together for review."
             if singles:
                 meaning += f" {singles} " + ("sherd now stands" if singles == 1 else
                                             "sherds now stand") + " alone."

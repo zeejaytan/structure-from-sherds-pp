@@ -71,6 +71,11 @@ From 0.3, saved reviews include the earlier placements for a paired view.
 After a new fit and model export, **Compare fits** holds the largest
 shared sherd still and renders both groups at one scale. The solver
 receives the decisions alone.
+From 0.6.3, compare the same wall samples across saved guide sizes.
+Hold each section rigid and subtract only the movement due to guide
+resizing at the centre of those samples. Record residual movement,
+rotation and missing sections. Keep the comparison outside the search
+and include large changes at similar scores in the export description.
 From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map
 dialog or `--regions guide-areas.json` excludes those parts from a new

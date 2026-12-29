@@ -20,7 +20,7 @@ from .vessel_span import span_check, span_columns
 from .vessel_layout import compatible, footprint, outcome, paired_witnesses, place, qualified
 from .vessel_options import DEFAULT_SIZES, sizes_to_scales
 from .vessel_search import ReferenceIndex, search
-from .vessel_recheck import recheck
+from .vessel_recheck import recheck, size_shifts
 from .vessel_surface import internal_crossings
 from .vessel_turns import direction_check
 from .workbench import _check_placements
@@ -380,11 +380,15 @@ def _tables(folder, report):
                          "ignore_marked_in_search", "separate_wall_score", "turn_score",
                          "guide_3d_span_ceiling_mm", "single_witness", "single_span_mm", "too_short_single",
                          "rigid_witness", "rigid_span_mm", "too_short_rigid",
-                         "region_fraction", "guide_fraction_available_for_fit"])
+                         "region_fraction", "guide_fraction_available_for_fit",
+                         "mapped_at_both_sizes", "newly_mapped", "no_longer_mapped",
+                         "shifted_sherds", "shift_limit_mm", "max_shift_mm", "max_rotation_deg"])
         ref = report["reference"]
         default = 1.-ref["flagged_share"] if ref.get("ignore_marked") else 1.
         limit = report["clay"]["total_mm3"]
-        for t, test in zip(report["trials"], report["clay"]["sizes"], strict=True):
+        movement = report["size_shifts"]
+        for t, test, change in zip(report["trials"], report["clay"]["sizes"], movement["trials"], strict=True):
+            values = change["groups"].values()
             writer.writerow([round(100*t["scale"], 6), *t["extent_mm"], t["count"], t["ambiguous_count"],
                              t["observed_support"], t["close_support"], t["footprint"]["fraction"],
                              t["volume_mm3"]/1000. if report["clay"]["guide_usable"] else "",
@@ -395,7 +399,11 @@ def _tables(folder, report):
                              *[x["upper_mm3"]/1000. for x in margins], *test.get("exceeds_bands", []),
                              report["reference"].get("ignore_marked", False),
                              t["separate_fit"], t["turns"]["score"], *span_columns(report, t["scale"]),
-                             ref.get("region_share", 0.), ref.get("fit_share", default)])
+                             ref.get("region_share", 0.), ref.get("fit_share", default),
+                             change["shared_count"], change["added_count"], change["missing_count"],
+                             change["changed_count"], movement["radius_mm"],
+                             max((v["shift_mm"] for v in values), default=None),
+                             max((v["rotation_deg"] for v in values), default=None)])
 
 
 def export_studies(source, folder, data, vessel, report, workers, glb, progress):
@@ -433,6 +441,8 @@ Open Repeat check to see whether the same geometry leads to the same
 positions. When two joined sections are eligible, compare their alternative
 placements together. These examples leave the original layout unchanged.
 A position can repeat at the wrong size or on the wrong side of a guide.
+Compare sizes shows movement from the wall fit after accounting for guide
+resizing at the centre of each section. The measured sherds stay rigid.
 In Compare sizes, check the straight distance between measured tips with
 and without proposed joins. The span and clay checks never veto a layout.
 Compare the wall scores before and after fitting the pieces together.
@@ -496,6 +506,7 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         # size. Preserve all accepted rigid motions, including empty maps.
         record["layouts"] = [{k: t["offers"][k][j]["pose"] for k, j in t["selected"].items()}
                              for t in trials]
+        record["size_shifts"] = size_shifts(tray.groups, record)
         record["placements_sha256"] = saved
         record["stability"] = recheck(tray, vessel, trials, record, workers, progress)
         export_studies(source, folder, data, vessel, record, workers, glb, progress)

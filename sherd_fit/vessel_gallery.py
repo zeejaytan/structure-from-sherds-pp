@@ -445,6 +445,7 @@ def write_page(folder, record, gallery):
     text = ((assets/"vessel.html").read_text(encoding="utf-8")
             .replace("/*STYLES*/", (assets/"vessel.css").read_text(encoding="utf-8"))
             .replace("/*SCRIPT*/", (assets/"vessel.js").read_text(encoding="utf-8"))
+            .replace("/*MOTION_SCRIPT*/", (assets/"movement.js").read_text(encoding="utf-8"))
             .replace("/*CREDIT_SCRIPT*/", (assets/"credits.js").read_text(encoding="utf-8"))
             .replace("/*AREA_SCRIPT*/", (assets/"regions.js").read_text(encoding="utf-8"))
             .replace("/*PAYLOAD*/", value))

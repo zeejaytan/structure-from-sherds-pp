@@ -60,6 +60,7 @@
     It sums to the overall reading before rounding. Several pairs can include the same point.</p>
    </details>
   </div>
+  <button id="motion-jump" hidden></button>
   <div id="sensitivity"><b>How much depends on the guide?</b><p id="flag-check"></p><p id="close-check"></p><p id="layout-check"></p></div>
   <div id="span-inline" hidden><p id="span-brief"></p><button id="span-compare">Inspect measured tips</button></div>
   <div id="clay"><b>Could the scans fill this shape?</b>
@@ -160,6 +161,38 @@
  <section id="sizes" hidden>
   <div class="sizeintro"><div><h2>One size for the whole guide</h2><p>Choose a row to see the actual layout. Only the reference changes size. Empty areas can remain open.</p></div>
   <button id="back-map">Return to map</button></div>
+  <section id="movement" aria-labelledby="motion-title" hidden>
+   <div class="motion-head">
+    <div><small>Same sherds · different drawing sizes</small>
+     <h3 id="motion-title" tabindex="-1">Do the pieces stay in place?</h3>
+    </div>
+    <div class="motion-tools">
+     <label>Compare with<select id="motion-size"></select></label>
+     <label>View<select id="motion-view"></select></label>
+     <button id="motion-open">Open comparison map</button>
+    </div>
+   </div>
+   <p id="motion-summary" role="status"></p>
+   <div id="motion-compare">
+    <figure><figcaption id="motion-left-title"></figcaption><div id="motion-left"></div></figure>
+    <figure><figcaption id="motion-right-title"></figcaption><div id="motion-right"></div></figure>
+   </div>
+   <p id="motion-note"></p>
+   <div class="motion-tools">
+    <label>Locate<select id="motion-part"></select></label>
+    <button id="motion-save">Save comparison table</button>
+   </div>
+   <div class="tablewrap" tabindex="0" role="region" aria-label="Change in placement for each section">
+    <table><thead><tr><th>Section or sherd</th><th>Pieces</th><th>On guide</th><th>Movement</th><th>Beyond resizing</th><th>Rotation</th></tr></thead>
+     <tbody id="motion-rows"></tbody></table>
+   </div>
+   <details>
+    <summary>How to read these distances</summary>
+    <p>Movement measures how far the same wall points travel from the wall fit. To allow for resizing, move the centre of the section with the guide, keeping the section rigid. The distance still left includes changes of position and orientation. Both distances are root mean squares over sampled wall points. The angle is the change in orientation.</p>
+    <p>Each pair of pictures uses one camera with the drawing held at the same screen size. The clay keeps its physical size, so its size on the screen can change. Visible numbers locate individual sherds in the selected section. Hidden or small sherds may have no label. Turn the view to check the other side.</p>
+    <p>A similar score means at least 95% of the leading wall fit score. This is a way of choosing comparisons to inspect. A repeated position alone cannot establish a correct placement or a shared vessel.</p>
+   </details>
+  </section>
   <section id="span-check" aria-labelledby="span-heading" hidden>
    <div class="span-title">
     <div><h3 id="span-heading" tabindex="-1">Is the drawing long enough for the surviving clay?</h3>
@@ -285,6 +318,7 @@
 </dialog>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
+<script>/*MOTION_SCRIPT*/</script>
 <script>/*CREDIT_SCRIPT*/</script>
 <script>/*AREA_SCRIPT*/</script>
 </body>

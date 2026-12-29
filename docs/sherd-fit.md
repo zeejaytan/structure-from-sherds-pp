@@ -133,7 +133,9 @@ Select a completed tray in **Recent trays** and choose **Map to vessel…**.
 Supply one separate OBJ, PLY or STL file and its own length units. Sherd Fit
 tests model sizes, keeps the original joins fixed and leaves unmatched
 regions open. Inspect changes of wall direction, alternative placements
-and the repeat check before interpreting a layout. **Compare maps** opens
+and the repeat check before interpreting a layout. In **Compare sizes**,
+**Do the pieces stay in place?** compares the position of each section at
+two sizes with the drawing held at the same size on screen. **Compare maps** opens
 saved layouts side by side at one physical scale, including empty areas.
 
 [Read the vessel study guide](vessel-study.md) for commands, the map

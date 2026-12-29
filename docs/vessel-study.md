@@ -66,6 +66,13 @@ defensible tolerance and keep it fixed across competing drawings.
   visible measurement. An outlined number flags a sherd with less than
   half its measured wall supported. A different handle, scoop, wall
   thickness or floor slope can explain such a difference.
+- **Do the pieces stay in place?** in **Compare sizes** places the
+  same view of the guide beside itself at a second size. The wall fit is
+  on the left. Choose a section to see its visible sherd numbers. Use
+  **Save comparison table** for the movement and rotation at all tested
+  sizes, including sections absent from one of the two layouts. A half
+  turn can move most of the clay to a different side of a round pot
+  while leaving the fit against its walls nearly unchanged.
 - **Repeat check** shows whether the same positions return in four more
   searches. Choose one section to follow its visible numbers on all maps.
   A turn in the correct direction can still slide along the wall or move
@@ -660,6 +667,35 @@ Every point goes into one category, regardless of how many nearby sherds
 there are. The coloured overlays show the visible side only. A sherd can
 slide across a point without leaving it uncovered. These counts cannot
 establish its position or the proportion of the original vessel missing.
+
+### Sensitivity to the size of the drawing
+
+For each section mapped at the preferred wall fit size $s_0$ and at
+another size $s_i$, use the same held-out points as the repeat check.
+Let $a_j$ and $b_j$ be the two positions in mm of wall point $j$,
+measured from the centre of the respective guides. The measured movement
+is the root mean square length of $b_j-a_j$. If the section simply
+follows the enlargement of the drawing at its sample centre, its expected
+translation is $u=(s_i/s_0-1)\bar a$. The residual movement is
+
+$$d = \sqrt{\frac{1}{N}\sum_{j=1}^{N}\|b_j-a_j-u\|^2}.$$
+
+This removes a centre translation only. No measured sherd is scaled.
+A rotation about that centre still contributes to $d$. The separate
+angle is the principal rotation of $R_i R_0^T$ in degrees, between 0
+and 180. Use the existing 8 mm placement radius as an inspection cue.
+One section contributes all its members to a count. A missing section
+has no displacement reading. There is no further alignment to the
+preferred layout and no change to ranking or eligibility.
+
+The comparison highlights a move when another layout reaches 95% of the
+leading wall fit objective and $d$ exceeds the radius. Other sizes remain
+available for inspection. The pictures use the same camera and the same
+screen size for the guide. Compare physical dimensions with **Compare
+maps**. `size_shifts` in `vessel.json` holds the per-section readings.
+The last columns of `sizes.csv` give counts of sherds and the largest
+changes. New main-layout exports carry the largest qualifying warning
+in their description. Repeat exports represent separate searches.
 
 ### Two sections on the same guide
 

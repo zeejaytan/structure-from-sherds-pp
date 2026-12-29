@@ -289,6 +289,15 @@ function stats(){
   const recheck=R.stability?.[String(chosen)];
   $("repeat-tab").hidden=!recheck;
   if(recheck)notes.push(recheck.consistent_count+" of "+t.count+" stayed within "+recheck.radius_mm+" mm in all "+recheck.repeats.length+" repeats.");
+  if(t.count&&R.size_shifts){
+    const moves=R.size_shifts,rows=moves.trials;
+    const other=chosen===best?rows.filter(r=>r.comparable&&r.changed_count):[rows[chosen]];
+    if(other.some(r=>r.changed_count)){
+      const n=Math.max(...other.map(r=>r.changed_count));
+      const label=n+" sherd"+(n===1?" moves":"s move")+" more than "+moves.radius_mm+" mm beyond resizing";
+      notes.push(chosen===best?"At a similar wall score, "+label+". Compare positions across sizes.":label+" from the wall fit.");
+    }
+  }
   press("chosen",chosen===best);
   press("turns",chosen===turn);
   press("native",chosen===native&&chosen!==best&&chosen!==turn);

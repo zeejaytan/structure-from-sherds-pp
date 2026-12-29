@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from .geometry import Mesh, move
+from .geometry import Mesh, angle, move
 from .vessel import combine
 from .vessel_layout import footprint_owners, footprint_samples
 from .vessel_pair import focus_sections, share_guide
@@ -37,6 +37,60 @@ def _displacement(group, first, second):
     delta = move(np.asarray(first), points) - move(np.asarray(second), points)
     return (float(np.sqrt(np.mean(np.sum(delta**2, axis=1)))),
             float(np.sqrt(np.mean(delta[:, 2]**2))))
+
+
+def size_shifts(groups, report):
+    """Compare saved layouts to the preferred size without refitting.
+
+    Give each wall sample the same weight as in the repeat check. Predict
+    only the translation of the sample centre under a change of guide size.
+    Never expand, align or rotate the reference arrangement of clay.
+    """
+    base = report["preferred"]
+    trials, layouts = report["trials"], report["layouts"]
+    first = layouts[base]
+    sizes = {g.key: len(g.parts) for g in groups}
+    clouds = {}
+    for group in groups:
+        if group.key in first:
+            points = combine([p.test for p in group.parts]).points
+            if not len(points):
+                raise ValueError("a mapped section has no wall samples")
+            clouds[group.key] = (points, move(np.asarray(first[group.key]), points))
+
+    rows = []
+    for i, (trial, poses) in enumerate(zip(trials, layouts, strict=True)):
+        scale = trial["scale"]/trials[base]["scale"]
+        common = sorted(first.keys() & poses.keys())
+        missing = sorted(first.keys()-poses.keys())
+        added = sorted(poses.keys()-first.keys())
+        changed, readings = [], {}
+        for key in common:
+            a, b = np.asarray(first[key]), np.asarray(poses[key])
+            points, start = clouds[key]
+            delta = move(b, points) - start
+            centre = start.mean(axis=0)
+            rest = delta - (scale*centre-centre)
+            raw_mm = float(np.sqrt(np.mean(np.sum(delta**2, axis=1))))
+            shift_mm = float(np.sqrt(np.mean(np.sum(rest**2, axis=1))))
+            relative = b[:3, :3] @ a[:3, :3].T
+            rotation = 0. if np.array_equal(a, b) else float(angle(relative))
+            readings[key] = dict(rms_mm=raw_mm, shift_mm=shift_mm,
+                                 centre_shift_mm=float(np.linalg.norm(rest.mean(axis=0))),
+                                 rotation_deg=rotation)
+            if shift_mm > TOLERANCE_MM + 1.e-9:
+                changed.append(key)
+        shared_count = sum(sizes[k] for k in common)
+        added_count = sum(sizes[k] for k in added)
+        missing_count = sum(sizes[k] for k in missing)
+        if (shared_count + added_count != trial["count"] or
+                shared_count + missing_count != trials[base]["count"]):
+            raise ValueError("inconsistent trial membership in size comparison")
+        rows.append(dict(groups=readings, changed=changed, added=added, missing=missing,
+                         shared_count=shared_count, changed_count=sum(sizes[k] for k in changed),
+                         added_count=added_count, missing_count=missing_count,
+                         comparable=i != base and trial["scale"] in report["comparable"]))
+    return dict(baseline=base, radius_mm=TOLERANCE_MM, trials=rows)
 
 
 def summarize(groups, original, repeats):

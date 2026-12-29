@@ -293,3 +293,24 @@ td.too-short{color:var(--warn);font-weight:600}
 #credit-details p{font-size:14px;color:var(--quiet);margin-top:7px}
 #credit-details td b{display:block;font-size:12px;font-weight:500}
 @media(max-width:660px){#area-preview{padding:10px}#area-preview label,#credit-summary,#credit-details summary{font-size:13px}#credit-details td,#credit-details th{padding:5px;font-size:13px}}
+
+#movement{margin:18px 0 23px;border-radius:9px;background:var(--wash);padding:19px}
+#motion-jump{margin:12px 18px;max-width:calc(100% - 36px);background:var(--paper);border-color:#c78e51;color:#754216;white-space:normal;text-align:left}
+#motion-title{margin:4px 0}
+.motion-head,.motion-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.motion-head{justify-content:space-between}
+.motion-tools label{font-weight:600;font-size:13px}
+.motion-tools select{max-width:100%;border:1px solid var(--line);background:var(--paper);font:inherit;padding:7px;border-radius:5px;color:var(--ink)}
+#movement .tablewrap{background:var(--paper);max-height:292px;border:1px solid var(--line);border-radius:6px;margin:14px 0}
+#movement table{min-width:650px}
+#motion-rows .moved{font-weight:700;color:#974315}
+#motion-rows tr.current button{border-color:var(--green)}
+#motion-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px}
+#motion-compare figure{min-width:0;margin:0;background:#f5f3ed;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+#motion-compare figcaption{padding:10px 12px;font-weight:600;font-size:14px;background:var(--paper)}
+#motion-compare figure>div{position:relative;aspect-ratio:var(--ratio);width:100%;max-height:none}
+#motion-compare img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}
+#motion-compare span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:21px;height:21px;border-radius:15px;padding:0 4px;background:#fdfaf3;color:#183c34;font-size:11px;font-weight:700;border:1px solid #365141;box-shadow:0 1px 5px #23362a36}
+#movement summary{cursor:pointer;color:var(--green);font-weight:600}
+#motion-summary{color:var(--ink)!important}
+@media(max-width:710px){#motion-compare{grid-template-columns:1fr}#movement{padding:12px}.motion-tools label{min-width:0}.motion-tools select{min-width:0}}
