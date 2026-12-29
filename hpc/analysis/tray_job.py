@@ -35,7 +35,28 @@ def run_job(run, params, workers):
         raise ValueError("The uploaded placements have changed. Select the assembly again.")
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         product = (Path(tmp) if preview else run/"out")/"fit"
-        if guide:
+        export = config.get("export")
+        if export:
+            from sherd_fit.export3d import export_model
+            if guide or config.get("review") or config.get("rebuild") or preview:
+                raise ValueError("an export uses saved positions only")
+            positions = folder/"placements.json"
+            record = json.loads(positions.read_text(encoding="utf-8-sig"))
+            if config["units"] != record["input_units"]:
+                raise ValueError("Use the original scan units for this export.")
+            study = folder/"vessel.json" if export["vessel_sha256"] else None
+            if study and digest(study) != export["vessel_sha256"]:
+                raise ValueError("The saved map has changed. Choose it again.")
+            ref = Path(export["overlay"]) if export["overlay"] else None
+            if ref and (not ref.is_absolute() or not ref.is_file() or digest(ref) != export["reference_sha256"]):
+                raise ValueError("The guide changed. Export the scans alone or use the original guide.")
+            model = export_model(source, product, placements=positions, vessel=study, reference=ref,
+                                 layout=export["key"], workers=workers, progress=update)
+            if (sorted(p["id"] for p in model["pieces"]) != export["ids"]
+                    or model["placements_sha256"] != config["placements_sha256"]
+                    or model["vessel_sha256"] != export["vessel_sha256"]):
+                raise ValueError("The model inventory does not match the export request.")
+        elif guide:
             from sherd_fit.mapping import map_vessel, instructions as study_instructions
             if config.get("rebuild") or config.get("review") or preview:
                 raise ValueError("a comparison requires a saved assembly and a separate guide")
@@ -72,8 +93,15 @@ def run_job(run, params, workers):
             file = product/name
             if file.is_file():
                 (keep/name).write_bytes(file.read_bytes())
-        models = None if preview or not (guide or record["groups"]) else str(product/"models")
-        if guide:
+        models = None if preview or not (guide or export or record["groups"]) else str(product/"models")
+        if export:
+            for name in ("export.json", *model["portable"]):
+                if name not in ("export.json", "Sherds.glb", "With-guide.glb"):
+                    raise ValueError("Unexpected 3D display file")
+                (keep/name).write_bytes((product/name).read_bytes())
+            text = (product/"START-HERE.txt").read_text(encoding="utf8")
+            (keep/"START-HERE.txt").write_text(text+f"\nFull detail on Spartan\n{models}\n", encoding="utf8")
+        elif guide:
             text = study_instructions(study) + f"\nThe model files remain on Spartan in\n{models}\n"
             if study["alternative"]:
                 text += f"Wall turns models are in\n{product/'turns'/'models'}\n"
@@ -85,7 +113,10 @@ def run_job(run, params, workers):
                     units=record["input_units"], models=models, preview=preview,
                     counts=record["counts"], tray=record["tray"], thumbnail=not config.get("rebuild"),
                     commit=json.loads((run/"run.json").read_text())["commit"])
-        if guide:
+        if export:
+            info["exported"] = dict(portable=model["portable"], description=model["description"],
+                                    notice=model.get("notice"), guide=model["guide"])
+        elif guide:
             trial = study["trials"][study["preferred"]]
             alternate = study["alternative"]
             if alternate:
@@ -99,7 +130,9 @@ def run_job(run, params, workers):
                         sha256=study["reference"]["sha256"], count=trial["count"],
                         eligible=study["eligible"], ambiguous=trial["ambiguous_count"], scale=trial["scale"]))
         dump(keep/"spartan.json", info)
-        if guide:
+        if export:
+            update(f"Finished. Verified the 3D export of {len(model['pieces'])} sherds")
+        elif guide:
             update(f"Finished. {trial['count']} of {study['eligible']} active sherds on the guide")
         else:
             update(f"Finished. {info['counts']['placed']} of {info['counts']['tray']} scans placed")

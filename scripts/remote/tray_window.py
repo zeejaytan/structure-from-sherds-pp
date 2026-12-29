@@ -254,7 +254,7 @@ class Window:
         row.pack(fill="x", pady=(8, 0))
         self.revise = button(row, "Revise…", self.revise_selected, small=True)
         self.revise.pack(side="left", fill="x", expand=True)
-        self.models = button(row, "3D files", self.show_models, small=True)
+        self.models = button(row, "Export 3D…", self.show_models, small=True)
         self.models.pack(side="left", fill="x", expand=True, padx=6)
         self.files = button(row, "Folder", self.show_folder, small=True)
         self.files.pack(side="left", fill="x", expand=True)
@@ -341,7 +341,11 @@ class Window:
                 if len(name) > 18:
                     name = name[:5]+"…"+name[-12:]
                 text = stamp+"   ·   "+name
-            if record.get("complete") and record.get("mapped"):
+            if record.get("export"):
+                text = record["export"]["description"]+"   ·   "+record["title"][:18]
+            if record.get("complete") and record.get("export"):
+                state = "3D model"
+            elif record.get("complete") and record.get("mapped"):
                 state = "Unmarked" if record["guide"].get("ignore_marked") else "Map"
                 if record["guide"].get("regions"):
                     state = "Regions"
@@ -366,7 +370,7 @@ class Window:
         if not digest:
             return None
         for dest, record in self.recent.values():
-            if (record.get("complete") and not record.get("mapped") and not record["rebuild"]
+            if (record.get("complete") and not record.get("mapped") and not record.get("export") and not record["rebuild"]
                     and record.get("tray") == info.get("tray")
                     and isinstance(record.get("sha256"), dict)
                     and record["sha256"].get("placements.json") == digest
@@ -379,6 +383,8 @@ class Window:
         self.preview_image.pack_forget()
         self.compare.pack_forget()
         self.revise.configure(text="Revise…", command=self.revise_selected)
+        self.vessel.configure(text="Map to vessel…", command=self.map_selected)
+        self.models.configure(text="Export 3D…")
         self.card["summary"].configure(wraplength=316)
         for b in (self.files, self.primary, self.revise, self.models, self.vessel):
             b.configure(state="disabled")
@@ -402,6 +408,19 @@ class Window:
         self.card["time"].configure(text=f"{stamp}     ·     Job {info['job']}     ·     {info['units']}")
         self.files.configure(state="normal")
         if info.get("complete"):
+            if info.get("export"):
+                product = info["exported"]
+                local = "Sherds.glb" in product["portable"]
+                self.primary.configure(text="Open 3D model" if local else "Open export notes", state="normal")
+                self.vessel.configure(text="Copy full model path", command=lambda: self.copy(info["models"]),
+                                      state="normal")
+                parent = self._export_parent(info)
+                self.revise.configure(text="Source", command=lambda: self._refresh(parent),
+                                      state="normal" if parent else "disabled")
+                self.models.configure(text="Save GLB…", state="normal" if local else "disabled")
+                link = "Optional guide available" if "With-guide.glb" in product["portable"] else "Sherds only"
+                self.card["summary"].configure(text=product["description"]+"\n"+(link if local else "Full detail on Spartan"))
+                return
             n = info["counts"]
             word = "assembly" if n["groups"] == 1 else "assemblies"
             note = f"{n['groups']} {word}   ·   {n['placed']} placed   ·   {n['loose']} unplaced"
@@ -435,7 +454,7 @@ class Window:
             else:
                 self.revise.configure(state="normal" if not self.busy else "disabled")
             if n["groups"] or info.get("mapped"):
-                self.models.configure(text="3D files" if info.get("models") else "Make models",
+                self.models.configure(text="Export 3D…",
                                       state="normal" if not self.busy else "disabled")
         else:
             note = "Resume to check this job and collect the results."
@@ -501,31 +520,117 @@ class Window:
         if not self.busy:
             self.status.configure(text="Spartan path copied.", fg=GREEN)
 
+    def _export_parent(self, info):
+        task = info["export"]
+        name = "vessel.json" if task["vessel_sha256"] else "placements.json"
+        signature = task["vessel_sha256"] or info["placements_sha256"]
+        for folder, row in client.history():
+            if (row.get("complete") and not row.get("export") and row["tray"] == info["tray"]
+                    and bool(row.get("mapped")) == bool(task["vessel_sha256"])
+                    and row.get("sha256", {}).get(name) == signature):
+                return folder
+        return None
+
+    def save_model(self):
+        dest, info = self._selected()
+        path = dest/"Sherds.glb"
+        name = "Sherd-Fit-"+info["export"]["key"]+"-preview.glb"
+        target = filedialog.asksaveasfilename(parent=self.root, title="Save sherds only · display copy",
+                                              initialfile=name, defaultextension=".glb",
+                                              filetypes=[("Binary glTF", "*.glb")])
+        if not target:
+            return
+        try:
+            client.save_display(path, info, Path(target))
+        except (OSError, ValueError, RuntimeError) as exc:
+            messagebox.showerror("Could not save the model", str(exc))
+            return
+        self.status.configure(text="Saved the sherds as "+Path(target).name, fg=GREEN)
+
     def show_models(self):
         dest, info = self._selected()
-        if not info.get("models"):
-            if messagebox.askokcancel("Create 3D files", "Make OBJ and GLB files on Spartan from these "
-                                      "saved positions? This submits one job without repeating the fit."):
-                self._start(options=dict(source=info["source"], title=info["title"],
-                                         units=info["units"], placements=dest/"placements.json"))
+        if info.get("export"):
+            self.save_model()
+            return
+        try:
+            options = client.export_choices(dest, info)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            messagebox.showerror("Cannot read the saved positions", str(exc))
+            return
+        if not options:
+            messagebox.showinfo("No model to export", "No sherds were placed. Try another map or assembly.")
             return
         dialog = tk.Toplevel(self.root)
-        dialog.configure(bg=WHITE, padx=22, pady=22)
-        dialog.title("3D files")
+        dialog.configure(bg=WHITE, padx=24, pady=20)
+        dialog.title("Export 3D model")
         dialog.transient(self.root)
         dialog.grab_set()
-        label(dialog, "Full-size models on Spartan", 15, bold=True, face="Georgia").pack(anchor="w")
-        label(dialog, "OBJ with MTL in millimetres   ·   GLB in metres", ink=MUTED).pack(anchor="w", pady=8)
-        label(dialog, info["models"], wraplength=490).pack(fill="x", pady=10)
-        button(dialog, "Copy model path", lambda: self.copy(info["models"]), main=True).pack(fill="x")
-        if info.get("mapped"):
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        label(dialog, "Export a 3D model", 17, bold=True, face="Georgia").pack(anchor="w")
+        label(dialog, "Keep the saved positions and all open gaps. No new fit.", ink=MUTED).pack(
+            anchor="w", pady=(4, 16))
+        label(dialog, "Saved layout", 10, bold=True).pack(anchor="w", pady=(0, 5))
+        menu = ttk.Combobox(dialog, values=[x.description for x in options], state="readonly",
+                            font=(FONT, 11), width=49, height=12)
+        menu.pack(fill="x")
+        menu.current(0)
+        note = label(dialog, ink=MUTED, wraplength=462, height=3)
+        note.pack(fill="x", pady=(5, 4))
+        include = tk.BooleanVar(dialog, False)
+        check = tk.Checkbutton(dialog, text="Also make a copy with the hypothetical guide", variable=include,
+                               bg=WHITE, fg=GREEN, activebackground=WHITE, font=(FONT, 10))
+        if any(x.trial is not None for x in options):
+            check.pack(anchor="w", pady=(0, 8))
+        panel = frame(dialog, WASH, padx=13, pady=11)
+        panel.pack(fill="x")
+        label(panel, "On this computer", 10, bold=True).pack(anchor="w")
+        label(panel, "Rotate the display copy offline and save a GLB or OBJ. "
+              "Each sherd stays a separate object.", ink=MUTED, wraplength=438).pack(anchor="w")
+        label(panel, "Full detail on Spartan", 10, bold=True).pack(anchor="w", pady=(8, 0))
+        label(panel, "GLB in metres and OBJ with MTL in millimetres. "
+              "Original triangles checked after export.", ink=MUTED, wraplength=438).pack(anchor="w")
+
+        def explain(_=None):
+            item = options[menu.current()]
+            if item.trial is None:
+                include.set(False)
+                check.configure(state="disabled")
+                text = ("Space the sections apart for display. Their positions relative to one another "
+                        "are unknown." if item.key == "sections" else "Keep this section in its saved frame.")
+            else:
+                check.configure(state="normal")
+                text = "One possible arrangement on "+info["guide"]["file"]+"."
+                if item.ambiguous:
+                    text += f" Other positions are plausible for {item.ambiguous} sherds."
+                if item.repeat is not None:
+                    text += " This is a repeat search."
+            note.configure(text=text)
+
+        def start():
+            try:
+                request = client.export_options(dest, info, options[menu.current()].key, include.get())
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                messagebox.showerror("Cannot export this layout", str(exc), parent=dialog)
+                return
+            dialog.destroy()
+            self._start(options=request)
+
+        menu.bind("<<ComboboxSelected>>", explain)
+        explain()
+        button(dialog, "Create 3D model on Spartan", start, main=True).pack(fill="x", pady=(15, 5))
+        if info.get("models"):
+            label(dialog, "Already available on Spartan", 9, MUTED).pack(anchor="w", pady=(8, 4))
+            row = frame(dialog)
+            row.pack(fill="x")
+            button(row, "Copy model path", lambda: self.copy(info["models"]), small=True).pack(
+                side="left", expand=True, fill="x")
             if info.get("turn_models"):
-                button(dialog, "Copy wall turns path", lambda: self.copy(info["turn_models"])).pack(fill="x", pady=7)
-            label(dialog, "Study.glb keeps the proposed guide and the measured sherds separate. "
-                  "Surviving.obj only contains mapped scans and is absent if none could be placed.",
-                  10, MUTED, wraplength=490).pack(fill="x", pady=(10, 0))
-            return
-        button(dialog, "Make another copy", lambda: self.rebuild(dialog, dest, info), small=True).pack(pady=(10, 0))
+                button(row, "Copy wall turns path", lambda: self.copy(info["turn_models"]), small=True).pack(
+                    side="left", expand=True, fill="x", padx=(6, 0))
+        if not info.get("mapped") and info["counts"]["groups"]:
+            button(dialog, "Rebuild separate full files for each section", lambda: self.rebuild(dialog, dest, info),
+                   small=True).pack(fill="x", pady=(6, 0))
+        menu.focus_set()
 
     def map_selected(self):
         """Choose a new hypothesis for the saved, unmodified assembly."""
@@ -798,6 +903,8 @@ class Window:
                     else:
                         _, result = value
                         hint = "Model path ready to copy." if result["rebuild"] else "Open the review in Recent trays."
+                        if result.get("export"):
+                            hint = "Open the 3D model in Recent trays." if result["exported"]["portable"] else "Full models available on Spartan."
                         self.status.configure(text=f"Job {result['job']} finished. {hint}", fg=GREEN)
                     self.active = None
         except Empty:
@@ -826,7 +933,10 @@ class Window:
                 ("5    Compare a vessel guide", "Select a finished tray and choose Map to vessel. "
                  "Supply the guide separately with its own units. Compare sizes, alternative positions and "
                  "wall cuts. Use Compare maps for a side-by-side view of saved studies. A map cannot "
-                 "establish a shared origin or confirm a join.")]:
+                 "establish a shared origin or confirm a join."),
+                ("6    Export a 3D model", "Choose Export 3D on a saved assembly or map. Select a section or "
+                 "layout, then Create 3D model. Open the 3D result to rotate and save a display copy. "
+                 "Copy full model path locates the original triangles on Spartan.")]:
             label(pop, title, 11, GREEN, bold=True).pack(anchor="w", pady=(14, 3))
             label(pop, note, 10, MUTED, wraplength=485).pack(anchor="w")
         button(pop, "Close", pop.destroy, main=True).pack(fill="x", pady=(19, 0))

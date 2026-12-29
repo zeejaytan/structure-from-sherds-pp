@@ -35,7 +35,9 @@ new fit. Match the placement fingerprint, check every moved member against
 its section and read back each exported object. Independent sections get
 recorded display offsets. New guide studies save motions for every tested
 size, including explicit empty layouts. Earlier maps can still export their
-saved main, wall-turn and repeat positions.
+saved main, wall-turn and repeat positions. The Windows **Export 3D…**
+action transfers the receipts and retrieves only bounded inspection copies.
+Verify the returned object list and hashes before offering a download.
 
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to

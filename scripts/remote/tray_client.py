@@ -263,10 +263,73 @@ def reference_request(reference, local, units, sizes, tolerance, inbox, confirme
                 sizes=[round(v*100, 8) for v in scales], tolerance_mm=tolerance, ignore_marked=ignore_marked)
 
 
+def export_choices(folder, info):
+    """Describe saved nonempty layouts without touching any source mesh."""
+    from sherd_fit.layouts import choices
+    folder = Path(folder)
+    if not info.get("complete") or info.get("export"):
+        raise ValueError("Select a finished assembly or map.")
+    data = _document(folder/"placements.json", "tray-1")
+    if data["tray"] != info["tray"] or data["input_units"] != info["units"]:
+        raise ValueError("The saved assembly does not match this tray.")
+    files = ["placements.json"]
+    study = None
+    if info.get("mapped"):
+        files.append("vessel.json")
+        study = _document(folder/"vessel.json", "vessel-1")
+        if study.get("placements_sha256") != _digest(folder/"placements.json"):
+            raise ValueError("Choose the original assembly saved with this map.")
+    hashes = info.get("sha256") or {}
+    if any(file in hashes and hashes[file] != _digest(folder/file) for file in files):
+        raise ValueError("These saved positions have changed. Collect the original result again.")
+    return choices(data, study)
+
+
+def export_options(folder, info, key, include=False):
+    option = next((x for x in export_choices(folder, info) if x.key == key), None)
+    if option is None or (include and option.trial is None):
+        raise ValueError("Select a saved 3D layout. Only a vessel map can include a guide.")
+    return dict(source=info["source"], units=info["units"], title=info["title"],
+                placements=folder/"placements.json", export=key,
+                vessel=folder/"vessel.json" if option.trial is not None else None,
+                overlay=info["guide"]["path"] if include else None)
+
+
+def _export_request(data, placements, key, vessel, overlay):
+    from sherd_fit.layouts import choose
+    study = None
+    if vessel:
+        study = _document(vessel, "vessel-1")
+        if study.get("placements_sha256") != _digest(Path(placements)):
+            raise ValueError("Choose the original assembly saved with this map.")
+    option = choose(data, study, key)
+    if bool(vessel) != (option.trial is not None):
+        raise ValueError("For a section export, omit the vessel record.")
+    if overlay is not None and (not study or not isinstance(overlay, str)
+                                or not PurePosixPath(overlay).is_absolute() or any(c in overlay for c in "\n\r\0")):
+        raise ValueError("A guide overlay needs a vessel map and the original absolute guide path on Spartan.")
+    owners = {g["id"]: g["members"] for g in data["groups"]}
+    if study:
+        owners = {s["id"]: s["members"] for s in study["sections"]}
+        if option.repeat is None:
+            selected = study["trials"][option.trial]["selected"]
+        else:
+            selected = study["stability"][str(option.trial)]["repeats"][option.repeat]["poses"]
+    else:
+        selected = owners if option.key == "sections" else [option.key]
+    members = sorted(m for group in selected for m in owners[group])
+    if len(set(members)) != option.count or len(members) != option.count:
+        raise ValueError("Saved positions and the recorded number of sherds disagree.")
+    return dict(key=option.key, description=option.description, ids=members, count=option.count,
+                vessel_sha256=_digest(Path(vessel)) if study else None, overlay=overlay,
+                reference_sha256=study["reference"]["sha256"] if study else None)
+
+
 def submit(source, *, units="mm", title="", quality="standard", local=False, confirmed=None,
            review=None, placements=None, preview=False, ticket="", progress=print,
            reference=None, reference_units=None, reference_local=False, confirmed_reference=None,
-           sizes="80,90,100,110,120", tolerance=4., ignore_marked=False, regions=None):
+           sizes="80,90,100,110,120", tolerance=4., ignore_marked=False, regions=None,
+           export=None, vessel=None, overlay=None):
     """No raw paths, review text or scan names enter an SSH command."""
     _poll_command("0")
     token = uuid.uuid4().hex
@@ -277,6 +340,10 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
     owner = ticket or "maintenance/sherd-fit-"+token[:10]
     if units not in ("mm", "cm", "m", "in") or quality not in ("quick", "standard", "fine"):
         raise ValueError("Check the scan units and report quality.")
+    if export is not None and (not placements or not export or reference is not None or local or preview or review):
+        raise ValueError("Export from saved positions and the original scan folder on Spartan.")
+    if (vessel or overlay is not None) and not export:
+        raise ValueError("Choose --export with a saved layout for a 3D model.")
     if reference is not None and not str(reference).strip():
         raise ValueError("Choose one vessel guide.")
     if reference and not placements:
@@ -292,8 +359,11 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
     if placements:
         saved = _document(placements, "tray-1")
         if saved.get("input_units") != units or not saved.get("pieces") or (
-                not reference and not saved.get("groups")):
+                not reference and not export and not saved.get("groups")):
             raise ValueError("Check the saved scan units and assembly. A rebuild needs at least one group.")
+    model = _export_request(saved, placements, export, vessel, overlay) if export else None
+    if model:
+        title = title.strip() or saved["title"]
     scans = scan_list(source) if local else []
     expected = selection(scans)
     if confirmed is not None and confirmed != expected:
@@ -313,9 +383,11 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         raise ValueError("Enter an absolute Spartan folder, starting with /.")
     title = title.strip() or PurePosixPath(source).name or "Tray"
     cfg = dict(source=str(source), title=title, units=units, quality=quality,
-               preview=bool(preview), review=bool(review), rebuild=bool(placements and not guide),
+               preview=bool(preview), review=bool(review), rebuild=bool(placements and not guide and not model),
                guide=guide, placements_sha256=_digest(Path(placements)) if placements else None,
                input_sizes={name: size for name, (size, _) in expected.items()})
+    if model:
+        cfg["export"] = model
     rev = call(["git", "-C", str(REPO), "rev-parse", "HEAD"])
     if not re.fullmatch("[a-f0-9]{40}", rev):
         raise RuntimeError("Cannot identify the installed source revision.")
@@ -327,6 +399,8 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         _upload(Path(review), inbox+"/review.json")
     if placements:
         _upload(Path(placements), inbox+"/placements.json")
+    if vessel:
+        _upload(Path(vessel), inbox+"/vessel.json")
     if guide and reference_local:
         progress("Transferring the selected reference mesh")
         _upload(Path(reference), guide["path"])
@@ -340,7 +414,8 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
         k += len(chunk)
     if scans and expected != selection(scan_list(scans[0].parent)):
         raise ValueError("The scan folder changed during transfer. No fit was submitted.")
-    progress("Submitting the vessel study to Spartan" if guide else "Submitting the assembly to Spartan")
+    product = "3D export" if model else "vessel study" if guide else "assembly"
+    progress(f"Submitting the {product} to Spartan")
     # Use the exact script from the pushed laptop revision, never a mutable
     # branch tip after queuing. No edits are made in the Spartan checkout.
     command = f"""set -eu
@@ -360,6 +435,8 @@ bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ti
                   mapped=bool(guide), guide=guide, placements_sha256=cfg["placements_sha256"],
                   require_surface_checks=bool(guide),
                   quality=quality, revision=rev, input_sizes=cfg["input_sizes"])
+    if model:
+        record["export"] = model
     _write(dest/"job.json", record)
     progress(f"Job {job} submitted. You can resume it from Recent trays.")
     return dest
@@ -444,6 +521,76 @@ def _verify_map(folder, record, summary, recipe):
         raise RuntimeError("The vessel map does not agree with the saved assembly or guide.")
 
 
+def save_display(path, info, target):
+    """Save the bounded, validated sherd-only file. Never replace an existing file."""
+    meta = info["exported"]["portable"]["Sherds.glb"]
+    if target.suffix.lower() != ".glb":
+        raise ValueError("Choose a filename ending in .glb.")
+    if path.stat().st_size != meta["bytes"] or not 28 <= meta["bytes"] <= 4_500_000:
+        raise ValueError("The display copy is incomplete. Collect it again.")
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != meta["sha256"]:
+        raise ValueError("The display copy has changed. Collect it again.")
+    try:
+        with target.open("xb") as stream:
+            stream.write(data)
+    except FileExistsError as exc:
+        raise ValueError("Choose a new name. The existing file was left unchanged.") from exc
+    if _digest(target) != meta["sha256"]:
+        raise RuntimeError("The saved display file could not be verified.")
+
+
+def _verify_glb(file, names):
+    """Receipt check only. Actual vertices and triangles are verified on Spartan."""
+    import struct
+    with file.open("rb") as stream:
+        header = stream.read(20)
+        if len(header) != 20:
+            raise ValueError("incomplete 3D header")
+        magic, version, length, count, kind = struct.unpack("<4sIII4s", header)
+        if (magic != b"glTF" or version != 2 or kind != b"JSON" or count > length-28
+                or length != file.stat().st_size or length > 4_500_000):
+            raise ValueError("invalid 3D file")
+        tree = json.loads(stream.read(count))
+        block = stream.read(8)
+        nodes = tree["nodes"]
+        if (len(block) != 8 or block[4:] != b"BIN\0" or int.from_bytes(block[:4], "little") != length-count-28
+                or tree["buffers"] != [{"byteLength": length-count-28}]
+                or len(tree["meshes"]) != len(names)
+                or sorted(n["name"] for n in nodes) != sorted(names)
+                or [n["mesh"] for n in nodes] != list(range(len(names)))
+                or tree["scenes"][tree["scene"]]["nodes"] != list(range(len(names)))):
+            raise ValueError("unexpected 3D objects")
+
+
+def _verify_export(folder, record, summary, pieces):
+    task = record["export"]
+    manifest = _document(folder/"export.json", "export-1")
+    ids = task["ids"]
+    files = summary["exported"]["portable"]
+    guide = bool(task["overlay"])
+    if (manifest["tray"] != summary["tray"] or manifest["guide"] != guide
+            or manifest["vessel_sha256"] != task["vessel_sha256"]
+            or manifest["placements_sha256"] != record["placements_sha256"]
+            or manifest["placements_sha256"] != _digest(folder/"placements.json")
+            or manifest["layout"]["key"] != task["key"] or manifest["layout"]["count"] != len(ids)
+            or manifest["description"] != task["description"]
+            or (manifest.get("reference") or {}).get("sha256") != task["reference_sha256"]
+            or sorted(p["id"] for p in manifest["pieces"]) != ids
+            or sorted(p["id"] for p in manifest["omitted"]) != sorted(set(pieces)-set(ids))
+            or any(p["sha256"] != pieces[p["id"]]["sha256"] for p in manifest["pieces"])
+            or files != manifest["portable"]
+            or (not files and not manifest.get("notice"))
+            or ("With-guide.glb" in files and (not guide or "Sherds.glb" not in files))
+            or summary["models"] != AREA+"/runs/"+summary["run"]+"/out/fit/models"):
+        raise RuntimeError("The returned model differs from the selected layout.")
+    for name, meta in files.items():
+        path = folder/name
+        if meta["bytes"] != path.stat().st_size or meta["sha256"] != _digest(path):
+            raise RuntimeError("The returned model is incomplete. Resume to collect it again.")
+        _verify_glb(path, ids+(["Reference_guide"] if name == "With-guide.glb" else []))
+
+
 def _verify(folder, files, record, summary):
     hashes = summary.get("sha256", {})
     if record.get("revision") or hashes:
@@ -470,6 +617,10 @@ def _verify(folder, files, record, summary):
         raise RuntimeError("The returned records do not agree. Resume to fetch them again.")
     if bool(summary.get("mapped")) != bool(record.get("mapped")):
         raise RuntimeError("The returned product does not match this request.")
+    if bool(record.get("export")) != bool(summary.get("exported")):
+        raise RuntimeError("The returned model does not match this request.")
+    if record.get("export"):
+        _verify_export(folder, record, summary, pieces)
     if record.get("mapped"):
         _verify_map(folder, record, summary, recipe)
     if not record["rebuild"] and (folder/"review.html").stat().st_size < 1024:
@@ -478,7 +629,9 @@ def _verify(folder, files, record, summary):
 
 def _receive(dest, run, record):
     files = ("spartan.json", "placements.json") if record["rebuild"] else FILES
-    if record.get("mapped"):
+    if record.get("export"):
+        files = ("spartan.json", "START-HERE.txt", "review.html", "placements.json", "export.json")
+    elif record.get("mapped"):
         files = MAP_FILES
     if not record["rebuild"] and record.get("revision"):
         files += ("preview.png",)
@@ -487,6 +640,15 @@ def _receive(dest, run, record):
     _get(run, incoming, files)
     try:
         summary = json.loads((incoming/"spartan.json").read_text(encoding="utf8"))
+        if record.get("export"):
+            portable = summary["exported"]["portable"]
+            if not isinstance(portable, dict) or set(portable)-{"Sherds.glb", "With-guide.glb"} or any(
+                    type(meta["bytes"]) is not int or not 28 <= meta["bytes"] <= 4_500_000
+                    for meta in portable.values()):
+                raise ValueError("Invalid 3D preview manifest.")
+            if portable:
+                _get(run, incoming, tuple(portable))
+                files += tuple(portable)
         if summary.get("thumbnail") and "preview.png" not in files:
             _get(run, incoming, ("preview.png",))
             files += ("preview.png",)
@@ -550,6 +712,9 @@ def main(argv=None):
     parser.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard")
     parser.add_argument("--review", type=Path, help="saved review on this computer")
     parser.add_argument("--placements", type=Path, help="original placements.json for a rebuild or map")
+    parser.add_argument("--export", help="3D layout from saved placements, e.g. sections, A01, map or turns")
+    parser.add_argument("--vessel", type=Path, help="saved vessel.json for a 3D map export")
+    parser.add_argument("--overlay", help="unchanged guide file on Spartan for a 3D map export")
     parser.add_argument("--reference", help="vessel mesh on Spartan or on this computer with --reference-local")
     parser.add_argument("--reference-local", action="store_true", help="copy this one guide to Spartan")
     parser.add_argument("--reference-units", choices=("mm", "cm", "m", "in"))
@@ -572,6 +737,9 @@ def main(argv=None):
         record = collect(dest, say)
         if not record["rebuild"]:
             say(f"Open {dest/'review.html'}")
+        if record.get("exported"):
+            for name in record["exported"]["portable"]:
+                say(f"Display copy in {dest/name}")
         if record.get("models"):
             say("Models on Spartan in "+record["models"])
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:

@@ -364,8 +364,11 @@ moments for checking the figures. Keep generated geometry out of git.
 | `models/Study.glb` | Guide and scans as distinct objects. Hide the guide to inspect gaps. |
 | `turns/models/` | A second set of exports if the two rankings differ. |
 
-The Windows client downloads the report and tables. Choose **3D files**
-for the model paths on Spartan. OBJ coordinates are millimetres with Z up.
+The Windows client downloads the report and tables. Choose **Export 3D…**
+for the existing paths or [create an inspection model](sherd-fit.md#export-a-3d-model)
+from a selected layout. A repeat search uses its own saved poses. Missing
+pieces stay missing. Include the reference only when you want an optional
+overlay, which starts hidden in the viewer. OBJ coordinates are millimetres with Z up.
 GLB uses metres with Y up. Scan colours distinguish pieces. No replacement
 clay or connecting triangles are generated.
 

@@ -7,7 +7,17 @@ vessel. A tray may yield no safe joins.
 
 ## Export a 3D model
 
-A saved layout can be exported without another fit. The full models use
+In **Recent trays**, select an assembly or a vessel map and choose
+**Export 3D…**. Select the saved arrangement. To inspect the original drawing
+as well, check **Also make a copy with the hypothetical guide**. Choose
+**Create 3D model on Spartan**. This submits one export and preserves the fit.
+
+Open the new **3D model** row. **Open 3D model** shows the rotatable copy
+and its download options. **Save GLB…** saves the measured pieces alone as
+a light display file. **Copy full model path** locates the full-detail
+models on Spartan. **Source** returns to the original result.
+
+From the command line, a saved layout can be exported without another fit. The full models use
 one object per sherd. The portable viewer can rotate them offline and save
 a display copy of just the visible section or sherd. Empty areas stay open.
 
@@ -80,8 +90,9 @@ review files. Opening one does not submit a job or transfer any scans.
    After submission you can close the window and use **Resume job** later.
    The client checks the downloaded files against the job's recorded hashes.
 4. Use **Open review** to inspect the fit. **Folder** opens the local report
-   and the tables. **3D files** gives the Spartan model location. After a
-   preview, **Make models** will build them from the saved positions.
+   and the tables. **Export 3D…** creates a new model from saved positions,
+   including those in a preview. It also provides the existing full model
+   path if available.
 5. To change the fit, save your review in the browser, select that tray in
    the window and choose **Revise**. Choose the JSON you saved. Check the
    settings and start a new job. The earlier result stays available.

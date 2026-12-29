@@ -11,7 +11,7 @@ from pathlib import Path
 import struct
 
 import numpy as np
-from PIL import ImageColor
+from PIL import Image, ImageColor
 from scipy.spatial import cKDTree
 import trimesh
 
@@ -154,6 +154,7 @@ def create_preview(source, folder, factor, pieces, guide, info, workers, progres
         checks[key] = result
     scene = [(m, np.eye(4), c) for _, m, c, _ in objects]
     image, _ = render(scene, (760, 470), 14., 42., samples=2)
+    image.thumbnail((118, 96), Image.Resampling.LANCZOS)
     image.save(folder/"preview.png")
     info["display_check"] = dict(samples_each_way=2048, method="24 closest face centres, then points on "
                                  "those triangles. Sampled upper bounds, not a tolerance.", objects=checks)

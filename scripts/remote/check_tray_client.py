@@ -44,6 +44,67 @@ class ClientChecks(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "Check the run index"):
                     client._receipt("submit once", REV, TAG, lambda s: None)
 
+    def test_export_recovers_layout_and_uploads_only_receipts(self):
+        p, v = self.folder/"placements.json", self.folder/"vessel.json"
+        members = ["S001", "S002"]
+        section = dict(id="A01", members=members)
+        data = dict(schema="sherd-fit/tray-1", tray="a"*64, title="Test", input_units="m",
+                    pieces=[dict(id=k) for k in members], groups=[section])
+        client._write(p, data)
+        guide = "/project/Guide 2; study.ply"
+        study = dict(schema="sherd-fit/vessel-1", tray=data["tray"], input_units="m",
+                     placements_sha256=client._digest(p), reference=dict(sha256="b"*64), preferred=0,
+                     sections=[section], trials=[dict(scale=1.4, count=2, selected={"A01": 3})])
+        client._write(v, study)
+        row = dict(complete=True, mapped=True, source="/project/scans", guide=dict(path=guide),
+                   title="Test", units="m", tray=data["tray"],
+                   sha256={f.name: client._digest(f) for f in (p, v)})
+        self.assertEqual([o.key for o in client.export_choices(self.folder, row)], ["map", "A01"])
+        section_only = client.export_options(self.folder, row, "A01")
+        self.assertIsNone(section_only["vessel"])
+        self.assertIsNone(section_only["overlay"])
+        with self.assertRaises(ValueError):
+            client.export_options(self.folder, row, "A01", True)
+        options = client.export_options(self.folder, row, "map", True)
+        self.assertEqual(options["overlay"], guide)
+        with patch.object(client, "_poll_command"), patch.object(client, "ARTIFACTS", self.folder), \
+                patch.object(client, "call", return_value=REV), patch.object(client, "remote") as setup, \
+                patch.object(client, "_upload") as send, patch.object(client, "_receipt",
+                return_value=(RUN, "124")) as submit:
+            dest = client.submit(**options, progress=lambda msg: None)
+        self.assertEqual([x.args[0] for x in send.call_args_list], [p, v])
+        self.assertNotIn(guide, submit.call_args.args[0])
+        cfg = json.loads(setup.call_args.args[1])
+        self.assertFalse(cfg["rebuild"])
+        self.assertIsNone(cfg["guide"])
+        self.assertEqual(cfg["export"]["overlay"], guide)
+        self.assertEqual(cfg["export"]["ids"], members)
+        self.assertEqual(cfg["export"]["vessel_sha256"], client._digest(v))
+        self.assertEqual(cfg["export"], json.loads((dest/"job.json").read_text())["export"])
+        client._write(v, dict(study, title="edited"))
+        with self.assertRaises(ValueError):
+            client.export_choices(self.folder, row)
+        with patch.object(client, "_poll_command"), self.assertRaises(ValueError):
+            client.submit(**options, preview=True)
+
+    def test_save_display_respects_existing_files_and_integrity(self):
+        p = self.folder/"Sherds.glb"
+        p.write_bytes(b"x"*96)
+        dest = self.folder/"A 01.glb"
+        info = dict(exported=dict(portable={p.name: dict(sha256=client._digest(p), bytes=96)}))
+        client.save_display(p, info, dest)
+        self.assertEqual(dest.read_bytes(), p.read_bytes())
+        with self.assertRaises(ValueError):
+            client.save_display(p, info, dest)
+        with self.assertRaises(ValueError):
+            client.save_display(p, info, self.folder/"model.txt")
+        p.write_bytes(b"w"*96)
+        with self.assertRaises(ValueError):
+            client.save_display(p, info, self.folder/"changed.glb")
+        self.assertFalse((self.folder/"changed.glb").exists())
+        with self.assertRaises(ValueError):
+            client._verify_glb(p, ["S001"])
+
     def test_folder_selection(self):
         for k in range(100):
             (self.folder/f"fragment {k}.PlY").touch()
