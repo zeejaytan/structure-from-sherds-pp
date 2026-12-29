@@ -15,7 +15,7 @@ import numpy as np
 from .assembly import Group, assemble, shortlist
 from .bridges import separate
 from .contact import measure
-from . import facets, loops, solid
+from . import corners, facets, loops, solid
 from .intake import Piece, UNITS, prepare
 from .openings import complete
 from .orient import upright
@@ -237,8 +237,9 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     groups, separations = separate(groups, indices)
     if separations:
         progress("Kept sections apart where the vessel walls contradicted a single join")
+    seated = corners.attach(groups, indices, active, apart, workers, progress)
     supported = solid.attach(groups, indices, active, apart, workers, progress)
-    if supported or separations:
+    if seated or supported or separations:
         groups.sort(key=lambda g: (-len(g.poses), min(g.poses)))
     for g in groups:
         upright(g, indices)
@@ -253,7 +254,8 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     finished = time.perf_counter()
     counts = dict(tray=len(pieces), proposals=len(offers), flat=len(flat),
                   rechecked=len(seeds), short=len(short), worn=len(worn), placed=len(used),
-                  planar_additions=supported, groups=len(groups), joins=sum(len(g.joins) for g in groups),
+                  planar_additions=supported, corner_additions=seated,
+                  groups=len(groups), joins=sum(len(g.joins) for g in groups),
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,
                    measure=compared-offered, assemble=finished-compared, solve=finished-start)

@@ -71,3 +71,32 @@ main{display:block;height:auto}#stage{height:55dvh;min-height:345px}aside{paddin
 }
 @media(max-width:380px){.viewbar button{padding:7px 6px}.viewbar{left:7px;max-width:calc(100% - 14px);flex-wrap:wrap}.selection{gap:3px;padding-left:6px}.selection #only{padding:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#tags{position:absolute;inset:0;pointer-events:none}
+#tags button{position:absolute;transform:translate(-50%,-50%);font:600 12px/1.3 Consolas,monospace;background:#fffef9ec;color:#133b31;border-radius:6px;padding:2px 5px;border:1px solid #17393248;box-shadow:0 1px 5px #18292124;pointer-events:auto}
+#tags button:hover,#tags button[aria-pressed=true]{background:var(--ink);color:#fff}
+#empty{position:absolute;top:40%;left:12%;right:12%;text-align:center;padding:20px;background:#fffef9eb;border-radius:14px;border:1px solid var(--line)}
+#inventory{border:0;min-width:0}
+#inventory summary{font-size:13px;padding:9px 0;color:#225f52}
+#inventory .multi,.tools,#list>div{display:flex;align-items:center;gap:9px}
+#inventory .multi{justify-content:space-between;margin-bottom:8px}
+#inventory .multi button{padding:5px 9px;flex:1;font-size:13px}
+#list{max-height:clamp(130px,32vh,400px);overflow:auto;overscroll-behavior:contain;padding:3px 6px 5px 4px;scrollbar-width:thin}
+#list>div{padding:0 2px}
+#list label{padding:8px 2px;border-top:1px solid var(--line);font-weight:600;margin-top:6px}
+#list button{flex:1;overflow-wrap:anywhere}
+#list input{cursor:pointer}
+#list input:not(:checked)+button{background:#f6f4ee;color:#677570}
+#list input:not(:checked)+button i{opacity:.4}
+.tools{gap:5px;justify-content:space-between}
+.tools #restore{flex:none;padding:5px 8px;font-size:12px}
+#controls .tools+label{margin-top:6px}
+#controls .guide:not([hidden]){border-top:1px solid var(--line);padding-bottom:3px}
+#controls .guide label{margin-top:10px}
+#controls .save{margin-top:15px;padding-top:16px}
+#controls .view-options{display:flex;gap:8px 16px;flex-wrap:wrap}
+#controls .view-options label{font-size:13px;gap:7px;margin-top:5px}
+button:disabled{cursor:default;opacity:.55}
+@media(max-width:1050px){.selection{max-width:calc(100% - 146px);padding:4px 6px;gap:3px}.selection button{padding:7px 8px}}
+@media(max-width:790px){.selection{max-width:calc(100% - 76px);padding-left:7px;gap:4px}.selection button{padding:7px 6px}.selection i{display:none}}
+@media(max-width:400px){.selection{display:grid;grid-template-columns:auto auto auto;row-gap:2px;justify-content:start}.selection #selected{grid-column:1/-1}.selection #clear{position:absolute;right:4px;bottom:9px}.selection #selected{margin-right:21px}}

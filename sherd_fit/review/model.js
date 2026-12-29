@@ -11,13 +11,15 @@ const scaleText = info.scale === null ? "" : Number((info.scale * 100).toFixed(3
 document.title = record.title + " · " + info.label + " · Sherd Fit";
 set("title", record.title);
 set("kind", info.trial === null ? info.label : info.label + "   /   " + scaleText);
-set("headline", info.trial === null ? caption(info.count) :
-    info.count + " of " + record.eligible + " sherds");
+const headline = info.trial === null ? caption(info.count) :
+    info.count + " of " + record.eligible + " sherds";
+set("headline", headline);
 set("meaning", record.meaning);
 if (info.ambiguous || info.repeat !== null) {
     $("uncertain").hidden = false;
     set("uncertain", info.repeat !== null ? "This is a repeat search. Other searches can put pieces elsewhere." :
-        caption(info.ambiguous) + (info.ambiguous === 1 ? " has" : " have") + " other plausible positions.");
+        "In the full layout, " + caption(info.ambiguous) +
+        (info.ambiguous === 1 ? " has" : " have") + " other plausible positions.");
 }
 if (record.notice) {
     $("notice").hidden = false;
@@ -80,8 +82,8 @@ const items = new Map(record.pieces.map(p => [p.id, p]));
 const scope = $("scope");
 const sections = Array.from(new Set(pieces.map(m => m.group).filter(Boolean))).sort();
 const board = info.key === "sections";
-const selectedGroup = () => scope.value;
-const visible = () => pieces.filter(m => !selectedGroup() || m.group === scope.value || m.name === scope.value);
+const included = new Set(pieces.map(m => m.name));
+const visible = () => pieces.filter(m => included.has(m.name));
 const withGuide = () => Boolean(guide && $("guide").checked);
 const shown = () => withGuide() ? visible().concat(guide) : visible();
 const canvas = $("surface");
@@ -104,7 +106,7 @@ function orient(key) {
 function fit() {
     const basis = axes(), lo = [Infinity,Infinity,Infinity], hi = lo.map(v => -v);
     // Leave space for a guide when switching between a map and its overlay.
-    const target = !selectedGroup() && guide ? models : shown();
+    const target = !included.size || (included.size === pieces.length && guide) ? models : shown();
     for (const {v} of target) {
         for (let k = 0; k < 3; k++) {
             const r = basis[k];
@@ -171,6 +173,52 @@ function drawMesh(m, target, basis, w, h, s, tx, ty) {
         }
     }
 }
+// Anchor each tag to a visible pixel of its own sherd. The projected
+// centre alone can fall in a hole or on another piece of the assembly.
+const tags = pieces.map(m => {
+    const b=document.createElement("button");
+    b.type="button";
+    b.textContent=m.name;
+    b.dataset.id=m.name;
+    b.hidden=true;
+    b.setAttribute("aria-label","Inspect "+m.name);
+    b.onclick=()=>select(m);
+    $("tags").append(b);
+    return b;
+});
+function placeTags(w,h,ratio,fast) {
+    const hide=fast || !$("labels").checked;
+    $("tags").hidden=hide;
+    if (hide) return;
+    const bins=tags.map((el,i) => ({el,i,x:0,y:0,n:0,cost:Infinity}));
+    const step=Math.max(2,Math.ceil(2*ratio));
+    for (let y=0;y<h;y+=step) for (let x=0;x<w;x+=step) {
+        const o=bins[owner[y*w+x]-1];
+        if (o) {o.x+=x;o.y+=y;o.n++;}
+    }
+    const off=Math.round(10*ratio), side=Math.round(20*ratio);
+    for (const o of bins) if (o.n) {o.x/=o.n;o.y/=o.n;}
+    for (let y=off;y<h-off;y+=step) for (let x=side;x<w-side;x+=step) {
+        const k=y*w+x, label=owner[k], o=bins[label-1];
+        if (!o) continue;
+        const cost=(x-o.x)**2+(y-o.y)**2 +
+            (owner[k-side]!==label || owner[k+side]!==label ? side*side : 0) +
+            (owner[k-off*w]!==label || owner[k+off*w]!==label ? off*off : 0);
+        if (cost<o.cost) {o.cost=cost;o.u=x/ratio;o.v=y/ratio;}
+    }
+    const placed=[];
+    const cw=w/ratio,ch=h/ratio;
+    for (const o of bins.sort((a,b)=>b.n-a.n)) {
+        const {u,v,el}=o;
+        el.hidden=!isFinite(o.cost) || o.n<6 || v<55 || v>ch-28 ||
+            (v>ch-154 && u>cw-90) || (v>ch-76 && u<146) ||
+            placed.some(p=>Math.abs(u-p.u)<48 && Math.abs(v-p.v)<25);
+        if (el.hidden) continue;
+        el.style.left=u+"px";el.style.top=v+"px";
+        el.setAttribute("aria-pressed",String(o.i===focused?.i));
+        placed.push(o);
+    }
+}
 const buffer = len => ({depth:new Float32Array(len).fill(-Infinity), labels:new Uint16Array(len),
     light:new Float32Array(len)});
 function paint(fast) {
@@ -211,6 +259,7 @@ function paint(fast) {
         }
     }
     ctx.putImageData(pic,0,0);
+    placeTags(w,h,ratio,fast);
     const want=Math.min(98,cw*.21)/pixels;
     const step=10**Math.floor(Math.log10(want));
     const mm=step*(want>=5*step?5:want>=2*step?2:1);
@@ -267,6 +316,9 @@ function saveGLB(parts) {
 }
 function saveOBJ(parts) {
     const text=["# Sherd Fit. Display copy. Millimetres, Z up. Gaps left open."];
+    const source=doc.asset.extras;
+    if (source.meaning) text.push("# "+source.meaning, "# Placement SHA256 "+source.placement_sha256);
+    if (source.study_sha256) text.push("# Study SHA256 "+source.study_sha256);
     let offset=1;
     for (const {name,v,f,guide} of parts) {
         if (guide) text.push("# Hypothetical reference only");
@@ -280,11 +332,13 @@ function saveOBJ(parts) {
     return text.join("\n")+"\n";
 }
 function download(ext) {
+    if (!included.size) return;
     const nodes=shown();
     const file=new Blob([ext==="glb" ? saveGLB(nodes) : saveOBJ(nodes)],
         {type:ext==="glb" ? "model/gltf-binary" : "model/obj"});
     const slug=record.title.replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,55).replace(/^-+|-+$/g,"");
-    const name=[slug || "Sherd-Fit",info.key,scope.value,withGuide()?"with-guide":"","preview"]
+    const selection=scope.value==="custom" ? "selected-"+included.size : scope.value;
+    const name=[slug || "Sherd-Fit",info.key,selection,withGuide()?"with-guide":"","preview"]
         .filter(Boolean).join("-")+"."+ext;
     const a=document.createElement("a");
     a.href=URL.createObjectURL(file);a.download=name;
@@ -311,22 +365,55 @@ if (sections.length>1 || (sections.length && pieces.some(m => !m.group))) {
     const group=category("Joined sections");
     for (const key of sections) addChoice(key, key+" · "+caption(pieces.filter(m => m.group===key).length),group);
 }
+const custom = document.createElement("option");
+custom.disabled=true;custom.value="custom";custom.hidden=true;
+scope.append(custom);
 const singles=category("Individual sherds");
-for (const m of pieces) {
-    const caption=m.name+" · "+items.get(m.name).file;
-    addChoice(m.name,caption,singles);
-    const b=document.createElement("button"), dot=document.createElement("i"), title=document.createElement("span");
-    b.dataset.piece=m.name;
-    dot.style.backgroundColor=m.hex;title.textContent=caption;
-    b.append(dot,title);
-    if (m.group) {
-        const group=document.createElement("strong");group.textContent=m.group;b.append(group);
-    }
-    b.onclick=() => {
-        if (!visible().includes(m)) changeScope("");
-        select(m);
+const checks=[], buttons=[];
+for (const m of pieces) addChoice(m.name,m.name+" · "+items.get(m.name).file,singles);
+function box(group, members, label) {
+    const input=document.createElement("input");
+    input.type="checkbox";input.checked=true;
+    input.setAttribute("aria-label","Include "+label);
+    input.onchange=() => {
+        for (const m of members) {
+            if (input.checked) included.add(m.name);else included.delete(m.name);
+        }
+        showSelection(input.checked);
     };
-    $("list").append(b);
+    group.append(input);
+    checks.push({input,members});
+}
+for (const key of [...sections, ""]) {
+    const members=pieces.filter(m=>m.group===key);
+    if (!members.length) continue;
+    if (members.length>1 && (sections.length>1 || members.length<pieces.length)) {
+        const heading=document.createElement("label");
+        const name=key || "Loose sherds";
+        box(heading,members,name);
+        heading.append(name+" · "+caption(members.length));
+        $("list").append(heading);
+    }
+    for (const m of members) {
+        const row=document.createElement("div");
+        const b=document.createElement("button"), dot=document.createElement("i"), title=document.createElement("span");
+        box(row,[m],m.name);
+        b.dataset.piece=m.name;
+        b.type="button";
+        dot.style.backgroundColor=m.hex;
+        title.textContent=m.name+" · "+items.get(m.name).file;
+        b.append(dot,title);
+        b.onclick=() => {
+            if (!included.has(m.name)) {
+                included.add(m.name);
+                showSelection(true);
+            }
+            select(m);
+        };
+        buttons.push(b);
+        row.append(b);
+        $("list").append(row);
+    }
 }
 function select(m) {
     focused=focused === m ? null : m;
@@ -334,30 +421,60 @@ function select(m) {
     if (focused) {
         $("swatch").style.backgroundColor=m.hex;
         set("selected",m.name+" · "+items.get(m.name).file+(m.group ? " · "+m.group : ""));
-        $("only").hidden=visible().length<2;
+        $("only").hidden=$("hide").hidden=included.size<2;
     }
-    for (const button of $("list").children) {
+    for (const button of buttons) {
         button.setAttribute("aria-pressed",String(button.dataset.piece===focused?.name));
     }
     redraw();
 }
 function update() {
-    const count=visible().length;
-    set("summary",caption(count)+(withGuide() ? " + guide" : " · no guide"));
+    const count=included.size;
+    set("headline",count===pieces.length ? headline : count+" of "+pieces.length+" shown");
+    set("summary",count ? caption(count)+(withGuide() ? " + guide" : " · no guide") :
+        "Choose at least one sherd.");
     $("level").hidden=!withGuide();
     $("saved").hidden=true;
+    $("glb").disabled=$("obj").disabled=!count;
+    $("empty").hidden=Boolean(count);
+    $("restore").hidden=count===pieces.length;
+    for (const {input,members} of checks) {
+        const n=members.filter(m=>included.has(m.name)).length;
+        input.checked=n===members.length;
+        input.indeterminate=n>0 && n<members.length;
+    }
+}
+function showSelection(refit) {
+    const parts=visible();
+    let name="custom";
+    if (included.size===pieces.length) name="";
+    else if (included.size===1) name=parts[0].name;
+    else if (parts.length && parts[0].group &&
+        pieces.every(m => included.has(m.name)===(m.group===parts[0].group))) name=parts[0].group;
+    custom.textContent="Custom · "+caption(parts.length);
+    custom.hidden=name!=="custom";
+    scope.value=name;
+    select(null);update();
+    if (refit || !included.size) fit();
 }
 function changeScope(value) {
-    scope.value=value;
-    select(null);update();fit();
+    included.clear();
+    for (const m of pieces) if (!value || m.name===value || m.group===value) included.add(m.name);
+    showSelection(true);
 }
+$("all").onclick=$("restore").onclick=()=>changeScope("");
+$("none").onclick=()=>{included.clear();showSelection(true);};
+$("hide").onclick=()=>{if (focused) {included.delete(focused.name);showSelection(false);} };
 $("only").onclick=() => {if (focused) changeScope(focused.name);};
 $("clear").onclick=() => select(null);
 scope.onchange=() => changeScope(scope.value);
-$("clay").onchange=() => redraw();
+$("clay").onchange=$("labels").onchange=() => redraw();
 $("guide-box").hidden=!guide;
 if (guide) {
-    set("guide-caption",record.reference.file+" · "+scaleText+" · separate object");
+    const ref=record.reference;
+    const note=ref.ignore_marked || ref.regions ?
+        " The overlay includes areas omitted from the fit." : "";
+    set("guide-caption",ref.file+" · "+scaleText+" · separate object."+note);
     $("guide").onchange=() => {update();if (scope.value) fit();else redraw();};
     $("alpha").oninput=() => {set("amount",$("alpha").value+"%");redraw(true);};
 }
@@ -433,6 +550,20 @@ canvas.onlostpointercapture=canvas.onpointercancel=e => {
     if (pointers.delete(e.pointerId)) {click=null;redraw();}
 };
 canvas.ondblclick=fit;
-select(null);update();view("home");
+function preset() {
+    const query=new URLSearchParams(location.hash.slice(1));
+    const ids=(query.get("show") || "").split(",").filter(Boolean);
+    const valid=ids.every(k => pieces.some(m=>m.name===k || m.group===k));
+    included.clear();
+    for (const m of pieces) {
+        if (!valid || !ids.length || ids.includes(m.name) || ids.includes(m.group)) included.add(m.name);
+    }
+    $("labels").checked=query.get("labels")==="1";
+    $("guide").checked=Boolean(guide && query.get("guide")==="1");
+    showSelection(true);
+}
+orient("home");
+preset();
+window.addEventListener("hashchange",preset);
 new ResizeObserver(() => fit()).observe($("stage"));
 })();

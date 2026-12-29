@@ -20,6 +20,8 @@
 <main>
   <section id="stage" aria-label="Rotatable three-dimensional model">
     <canvas id="surface" tabindex="0" aria-label="Orbit the model with the arrow keys, zoom with plus and minus, reset with Home." aria-describedby="keys"></canvas>
+    <div id="tags" hidden></div>
+    <div id="empty" hidden>Choose sherds from the list or restore the full model.</div>
     <div class="viewbar" role="group" aria-label="View direction">
       <button data-view="home" aria-pressed="true">Oblique</button><button data-view="top">Top</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="below">Below</button>
     </div>
@@ -30,7 +32,7 @@
     <div class="scale"><div id="mark"></div><span id="distance"></span></div>
     <div id="keys">Drag to rotate · Shift + drag to pan · Scroll to zoom</div>
     <div class="selection" id="pick" hidden>
-      <i id="swatch"></i><span id="selected"></span><button id="only">Isolate</button><button id="clear" aria-label="Clear selection">×</button>
+      <i id="swatch"></i><span id="selected"></span><button id="only">Isolate</button><button id="hide">Hide</button><button id="clear" aria-label="Clear selection">×</button>
     </div>
     <div id="loading" role="status">Preparing the model…</div>
   </section>
@@ -44,28 +46,38 @@
     <form id="controls">
       <label class="caption" for="scope">Show and export</label>
       <select id="scope"></select>
+      <details id="inventory">
+        <summary>Choose sections and sherds</summary>
+        <div class="multi">
+          <button type="button" id="all">Select all</button>
+          <button type="button" id="none">Clear all</button>
+        </div>
+        <div id="list"></div>
+      </details>
       <div class="guide" id="guide-box" hidden>
         <label><input type="checkbox" id="guide">Include the hypothetical guide</label>
         <label id="level" hidden>Opacity <input aria-label="Guide opacity in view" id="alpha" type="range" min="6" max="75" value="26"><output id="amount" for="alpha">26%</output></label>
         <p id="guide-caption"></p>
       </div>
-      <label><input type="checkbox" id="clay">Single clay colour in view</label>
+      <div class="view-options">
+        <label><input type="checkbox" id="labels">Sherd labels</label>
+        <label><input type="checkbox" id="clay">One clay colour</label>
+      </div>
       <div class="save">
         <span class="caption">Save a 3D display copy</span>
-        <output id="summary" for="scope guide"></output>
+        <div class="tools">
+          <output id="summary" for="scope guide"></output>
+          <button type="button" id="restore" hidden>Restore all</button>
+        </div>
         <div class="savebar">
           <button id="glb" type="button" class="primary"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 1v12m-5-5 5 5 5-5M3 13v5h14v-5"/></svg>Save GLB</button>
           <button type="button" id="obj">Save OBJ</button>
         </div>
-        <p>GLB keeps the colours in metres. OBJ uses millimetres and separate, uncoloured objects.</p>
+        <p>GLB uses metres and keeps identification colours. OBJ uses millimetres without colours.</p>
         <p id="saved" role="status" hidden></p>
       </div>
     </form>
     <p id="notice" hidden></p>
-    <details id="inventory">
-      <summary id="inventory-label">Sherds in this model</summary>
-      <div id="list"></div>
-    </details>
     <details>
       <summary>Geometry and full detail</summary>
       <p id="quality"></p>

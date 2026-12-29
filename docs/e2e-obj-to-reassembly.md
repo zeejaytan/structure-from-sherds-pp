@@ -22,14 +22,15 @@ against two or more neighbours. Its evidence is contact area in mm².
 The display axis is chosen only after fitting. No axes, manually
 selected bases, correct answers, or pot count are inputs to this route.
 
-The experimental `corners.attach` check looks for a loose sherd that spans
+From 0.6.1, `corners.attach` looks for a loose sherd that spans
 two neighbours. Inspired by [Drost et al. (2010)](https://doi.org/10.1109/CVPR.2010.5540108),
 it matches oriented point pairs. Each pair in the assembly must cross
 from one exposed break to another. It uses the local wall and a 6–23 mm
 chord to predict a rigid pose. Agreement of those predictions only prompts
 a test. The group stays fixed and the new scan alone can move. Two
 distinctive fracture contacts must survive the final measurement. Competing
-placements are withheld. This search runs separately during evaluation.
+placements are withheld. The `corner_additions` count records accepted
+sherds. A zero count leaves the earlier result intact.
 
 Every placed scan appears in exactly one assembly. Unplaced scans have no
 pose. The exporter checks all referenced vertices and triangle indices after
@@ -42,7 +43,9 @@ measurements and the full models always use the source scans.
 From 0.6, [export a saved layout](sherd-fit.md#export-a-3d-model) without a
 new fit. Match the placement fingerprint, check every moved member against
 its section and read back each exported object. Independent sections get
-recorded display offsets. New guide studies save motions for every tested
+recorded display offsets. The portable viewer can display sherd IDs on
+visible surfaces and rebuild GLB and OBJ downloads from a selection. Each
+selected object keeps its recorded placement. New guide studies save motions for every tested
 size, including explicit empty layouts. Earlier maps can still export their
 saved main, wall-turn and repeat positions. The Windows **Export 3D…**
 action transfers the receipts and retrieves only bounded inspection copies.

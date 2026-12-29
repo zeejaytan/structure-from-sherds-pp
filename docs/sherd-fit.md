@@ -17,9 +17,20 @@ and its download options. **Save GLB…** saves the measured pieces alone as
 a light display file. **Copy full model path** locates the full-detail
 models on Spartan. **Source** returns to the original result.
 
-From the command line, a saved layout can be exported without another fit. The full models use
-one object per sherd. The portable viewer can rotate them offline and save
-a display copy of just the visible section or sherd. Empty areas stay open.
+In the viewer, turn on **Sherd labels** to identify visible pieces. Labels
+move as you rotate. Small or hidden pieces may have no room for a label.
+Select a piece to isolate or hide it. Under **Choose sections and sherds**,
+tick any combination of sections and individual scans. **Restore all**
+returns the full set. Save GLB or OBJ writes just the selected objects.
+These controls change the copy you save and leave the study untouched.
+
+For a shortcut, open `review.html#show=A01,S015&labels=1` with your own
+section or sherd numbers. This shows their union. Append `&guide=1` for
+a model that already includes a guide. If a requested ID is absent,
+the viewer opens the full model so you can inspect its inventory.
+
+From the command line, export a saved layout without another fit. The full
+models use one object per sherd. Empty areas stay open.
 
 ```sh
 sherd-fit export SCANS --placements fit/placements.json --layout sections --out separate
@@ -43,7 +54,9 @@ sherd-fit export SCANS --placements study/placements.json --vessel study/vessel.
 - Open `review.html` to inspect and save a lighter copy. The GLB retains
   identification colours. The viewer's OBJ has separate uncoloured objects.
   Orbiting the camera does not change saved positions. The optional guide
-  starts hidden. Turn it on to include it in a download. Use `--full-only`
+  starts hidden. Turn it on to include it in a download. The GLB asset's
+  `extras` and the OBJ comments identify the source placement record by
+  SHA-256. A mapped layout also identifies the study. Use `--full-only`
   to skip display copies entirely.
 
 A preview simplifies each scan independently using [plane quadrics](https://www.cs.cmu.edu/~garland/quadrics/quadrics.html).

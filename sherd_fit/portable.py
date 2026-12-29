@@ -41,7 +41,7 @@ def _rounded(data, pad):
     return data+pad*((-len(data)) % 4)
 
 
-def _glb(objects, tray, name):
+def _glb(objects, record):
     """Write a small subset of glTF 2.0 which the offline viewer can also read.
 
     One indexed triangle primitive per named node. No transforms, external
@@ -81,9 +81,14 @@ def _glb(objects, tray, name):
         if group:
             extra["section"] = group
         nodes.append(dict(name=key, mesh=n, extras=extra))
-    scene = dict(name=name, nodes=list(range(len(nodes))))
+    scene = dict(name=record["description"], nodes=list(range(len(nodes))))
+    history = dict(tray=record["tray"], units="metres", purpose="Visual inspection only",
+                   placement_sha256=record["placements_sha256"], layout=record["layout"]["key"],
+                   meaning=record["meaning"])
+    if record["layout"]["trial"] is not None:
+        history.update(study_sha256=record["vessel_sha256"], guide_scale=record["layout"]["scale"])
     root = dict(asset=dict(version="2.0", generator="Sherd Fit · reduced inspection copy",
-                           extras=dict(tray=tray, units="metres", purpose="Visual inspection only")),
+                           extras=history),
                 scene=0, scenes=[scene], nodes=nodes, meshes=meshes, accessors=accessors,
                 materials=colours, bufferViews=views, buffers=[dict(byteLength=len(binary))])
     doc = _rounded(json.dumps(root, allow_nan=False, separators=(",", ":")).encode("utf8"), b" ")
@@ -170,7 +175,7 @@ def create_preview(source, folder, factor, pieces, guide, info, workers, progres
     payload = b""
     for name, items in packs.items():
         if sum(24*len(m.v)+6*len(m.f) for _, m, *_ in items) <= LIMIT:
-            candidate = _glb(items, info["tray"], info["description"])
+            candidate = _glb(items, info)
             if len(candidate) <= LIMIT:
                 (folder/name).write_bytes(candidate)
                 _check(folder/name, items)

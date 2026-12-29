@@ -26,6 +26,12 @@ def shift(x, y=0., z=0.):
     return t.tolist()
 
 
+def history(path):
+    raw = path.read_bytes()
+    length = int.from_bytes(raw[12:16], "little")
+    return json.loads(raw[20:20+length])["asset"]["extras"]
+
+
 def names(path):
     return set(trimesh.load(path, force="scene", process=False).graph.nodes_geometry)
 
@@ -92,6 +98,10 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(names(folder/path), expected)
         self.assertNotIn(self.data["title"], (folder/"review.html").read_text(encoding="utf8"))
         self.assertEqual(digest(self.saved), digest(folder/"placements.json"))
+        meta = history(folder/"Sherds.glb")
+        self.assertEqual(meta["placement_sha256"], digest(self.saved))
+        self.assertEqual(meta["meaning"], result["meaning"])
+        self.assertNotIn("study_sha256", meta)
         self.assertLess(result["max_export_error_mm"], .0002)
         self.assertFalse(result["guide"])
         self.assertFalse((folder/"With-guide.glb").exists())
@@ -114,6 +124,10 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(names(folder/name), {"S001", "S002"})
         for name in ("models/Study.glb", "With-guide.glb"):
             self.assertEqual(names(folder/name), {"S001", "S002", "Reference_guide"})
+        for path in ("Sherds.glb", "With-guide.glb"):
+            meta = history(folder/path)
+            self.assertEqual(meta["study_sha256"], digest(self.vessel))
+            self.assertAlmostEqual(meta["guide_scale"], 1.1)
         g = trimesh.load(folder/"models/Study.glb", force="scene", process=False).geometry
         np.testing.assert_allclose(g["Reference_guide"].extents, [.11, .11, .11], atol=1.e-6)
         np.testing.assert_allclose(g["S002"].bounds.mean(axis=0) @ _TO_GLTF, [.02, 0., 0.], atol=1.e-6)
