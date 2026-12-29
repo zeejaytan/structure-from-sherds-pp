@@ -23,8 +23,10 @@ Export **Sections laid apart** or an individual section and open the
 a pair. The ring follows the point to check as you rotate the model,
 even through a wall. Choose **Include neighbours** where available to
 see one shortest path through the proposed joins. **Show pair** returns
-to the two sherds. **Restore all** brings back the full arrangement.
-Saving while a pair is isolated includes those two pieces only.
+to the two sherds. **Return to the full model** brings back the full
+arrangement. The two highlighted sherds match the blue and orange
+outlines. Saving while a pair is isolated includes those two pieces only.
+GLB keeps their original identification colours.
 
 The cut uses the original triangles at the saved poses. The dashed
 lines in **Nearest surfaces** run from the same point to the two nearest

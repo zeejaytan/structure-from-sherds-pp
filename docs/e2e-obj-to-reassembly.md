@@ -57,6 +57,8 @@ section. Keep the points in the saved frame and translate their pins by
 the display offset. Recheck each nearest distance before drawing either
 cut. The warnings, outlines and shortest join paths in `export.json`
 provide places for inspection. They never move a sherd or sever a join.
+The viewer matches the highlighted pair to the cut colours. The GLB
+download keeps the identification colours in the original record.
 
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to

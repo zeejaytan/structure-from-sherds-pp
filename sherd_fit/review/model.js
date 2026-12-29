@@ -270,7 +270,7 @@ function paint(fast) {
     for (const m of shown()) drawMesh(m, m.guide ? overlay : clay, basis,w,h,s,tx,ty);
     owner=clay.labels;
     const pic=ctx.createImageData(w,h), rgba=pic.data, z=clay.depth;
-    const palette=models.map(m => $("clay").checked && !m.guide ? [200,138,99] : m.rgb);
+    const palette=models.map(displayColour);
     const opacity=Number($("alpha").value)/100;
     const stride=Math.max(2,Math.round(3.4*ratio));
     for (let i=0,j=0;i<owner.length;i++,j+=4) {
@@ -461,7 +461,7 @@ function select(m) {
     focused=focused === m ? null : m;
     $("pick").hidden=!focused;
     if (focused) {
-        $("swatch").style.backgroundColor=m.hex;
+        $("swatch").style.backgroundColor="rgb("+displayColour(m).join(",")+")";
         set("selected",m.name+" · "+items.get(m.name).file+(m.group ? " · "+m.group : ""));
         $("only").hidden=$("hide").hidden=included.size<2;
     }
@@ -510,7 +510,10 @@ $("hide").onclick=()=>{if (focused) {included.delete(focused.name);showSelection
 $("only").onclick=() => {if (focused) changeScope(focused.name);};
 $("clear").onclick=() => select(null);
 scope.onchange=() => changeScope(scope.value);
-$("clay").onchange=$("labels").onchange=() => redraw();
+$("clay").onchange=$("labels").onchange=() => {
+    if(focused)$("swatch").style.backgroundColor="rgb("+displayColour(focused).join(",")+")";
+    redraw();
+};
 $("guide-box").hidden=!guide;
 if (guide) {
     const ref=record.reference;
@@ -598,6 +601,15 @@ const screen=record.overlaps;
 const alerts=screen?.warnings || [];
 const panel=$("overlaps"), pairs=$("overlap-choice");
 let warning=null, planeIndex=0;
+function displayColour(m) {
+    if($("clay").checked && !m.guide)return [200,138,99];
+    if(panel.open && warning) {
+        if(m.name===warning.first)return [55,145,194];
+        if(m.name===warning.second)return [208,105,55];
+        return [181,175,158];
+    }
+    return m.rgb;
+}
 function pin(basis,scale,dx,dy,w,h,ratio) {
     const mark=$("target");
     mark.hidden=true;
@@ -665,6 +677,7 @@ function inspect(hit,chain=false) {
     included.clear();
     for(const k of chain && path.length>2?path:[first,second]) included.add(k);
     $("labels").checked=true;
+    $("clay").checked=false;
     plotCut(planeIndex);
     showSelection(true);
 }
@@ -680,11 +693,20 @@ if(screen) {
         for(const hit of alerts) pairs.add(new Option(hit.section+" · "+hit.first+" + "+hit.second,hit.first+"-"+hit.second));
         $("overlap-show").onclick=pairs.onchange=()=>inspect(alerts[pairs.selectedIndex]);
         $("overlap-path").onclick=()=>inspect(alerts[pairs.selectedIndex],true);
+        $("overlap-finish").onclick=()=>{
+            panel.open=false;
+            warning=null;
+            changeScope("");
+            panel.querySelector("summary").focus();
+        };
         $("through").onclick=()=>plotCut(0);
         $("across").onclick=()=>plotCut(1);
         panel.ontoggle=()=>{
             if(panel.open && !warning)inspect(alerts[0]);
-            else redraw();
+            else {
+                if(focused)$("swatch").style.backgroundColor="rgb("+displayColour(focused).join(",")+")";
+                redraw();
+            }
         };
     }
 }
