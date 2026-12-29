@@ -482,6 +482,15 @@ class MapProductTest(unittest.TestCase):
             self.assertEqual(sum(check["visits"]), 75000)
             payload = json.loads(page.split('id="payload">')[1].split('</script>')[0])
             gallery = payload["gallery"]
+            bundle = gallery["models"]
+            self.assertEqual(bundle["study_sha256"], digest(out/"vessel.json"))
+            self.assertEqual(bundle["layouts"][0]["layout"]["key"], "map")
+            expected = sum(t["count"] > 0 for t in report["trials"])
+            expected += sum(t["count"] > 0 for c in report["stability"].values() for t in c["repeats"])
+            self.assertEqual(len(bundle["layouts"]), expected)
+            self.assertEqual(set(bundle["layouts"][0]["transforms"]), {"S001"})
+            self.assertIn('id="model-open"', page)
+            self.assertNotIn("/*MODEL_SCRIPT*/", page)
             self.assertEqual(len(gallery["contacts"]), len(report["trials"]))
             for t, tables in zip(report["trials"], gallery["contacts"]):
                 self.assertEqual(len(tables), t["count"])

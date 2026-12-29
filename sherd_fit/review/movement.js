@@ -23,9 +23,12 @@
     }
     for (const key of G.basic) camera.add(new Option(shortNames[key]||key,key));
     models.value=String(start);
+    if(ref.extent_mm[2]<.5*Math.max(ref.extent_mm[0],ref.extent_mm[1]))camera.value="plan";
     const mm=d=>d.toFixed(1)+" mm";
     function drawPair(){
         const i=Number(models.value), key=camera.value, shown=unit.value;
+        const section=shown && lookup[shown] ? lookup[shown] : null;
+        const single=shown && !section ? R.scans[shown] : null;
         const cases=[[best,"left"],[i,"right"]];
         const ppm=n=>G.frames["size"+n].views[key]?.ppm||G.cameras[key][2];
         const common=Math.min(ppm(best),ppm(i));
@@ -45,7 +48,7 @@
             }
             if (!f || !shown) continue;
             for (const [k,x,y] of f.labels){
-                if(R.scans[k].section!==shown)continue;
+                if(single?k!==shown:R.scans[k].section!==shown)continue;
                 const label=node("span",number(k));
                 label.style.left=(50+100*ratio*(x/G.dims[0]-.5))+"%";
                 label.style.top=(50+100*ratio*(y/G.dims[1]-.5))+"%";
@@ -54,8 +57,10 @@
                 labelled++;
             }
         }
-        const hint=!shown?"Select a section to see its visible numbers.":
-            partTitle(lookup[shown])+" · "+ids(lookup[shown])+". "+
+        const title=single?"Sherd "+number(shown)+" in "+single.section:
+            section?partTitle(section)+(section.members.length===1?"":section.members.length>12?
+                " · "+section.members.length+" pieces":" · "+ids(section)):"";
+        const hint=!shown?"Choose a section or sherd to see its visible numbers.":title+". "+
             (labelled?"Numbers identify visible sherds.":"No visible labels here. Try another view.");
         put("motion-note","One camera. The drawing has the same screen size in both views. "+hint);
     }
@@ -83,11 +88,18 @@
                 node("td",rec?rec.rotation_deg.toFixed(1)+"°":"—"));
             rows.append(row);
         }
-        if (keys.length)unit.value=keys[0];
+        for(const k of keys){
+            if(lookup[k].members.length<2)continue;
+            const block=node("optgroup");
+            block.label="Within "+k;
+            for(const id of lookup[k].members)block.append(new Option("Sherd "+number(id)+" · "+k,id));
+            unit.append(block);
+        }
+        if (keys.length)unit.value=lookup[keys[0]].members.length>12?"":keys[0];
         select();
     }
     function select(){
-        for (const r of $("motion-rows").children)r.classList.toggle("current",r.dataset.group===unit.value);
+        for (const r of $("motion-rows").children)r.classList.toggle("current",r.dataset.group===(lookup[unit.value]?unit.value:R.scans[unit.value]?.section));
         drawPair();
     }
     function open(i){
@@ -111,7 +123,7 @@
             const c=changes[i];
             for(const k of groupKeys(c)){
                 const m=c.groups[k];
-                lines.push([100*R.trials[best].scale,100*R.trials[i].scale,+c.comparable,k,lookup[k].members.length,
+                lines.push([sizeText(best).slice(0,-1),sizeText(i).slice(0,-1),+c.comparable,k,lookup[k].members.length,
                     m?"both":c.added.includes(k)?"comparison":"wall fit",m?.rms_mm,m?.shift_mm,m?.centre_shift_mm,
                     m?.rotation_deg,m?+c.changed.includes(k):"",data.radius_mm]);
             }

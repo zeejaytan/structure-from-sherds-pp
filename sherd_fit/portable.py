@@ -96,8 +96,8 @@ def _glb(objects, record):
             + struct.pack("<I4s", len(binary), b"BIN\0")+binary)
 
 
-def _check(path, objects):
-    scene = trimesh.load(path, force="scene", process=False)
+def _check(path, objects, *, file_type=None):
+    scene = trimesh.load(path, file_type=file_type, force="scene", process=False)
     if sorted(scene.graph.nodes_geometry) != sorted(k for k, *_ in objects):
         raise RuntimeError("wrong object list in inspection copy")
     for key, mesh, *_ in objects:
@@ -130,13 +130,16 @@ def _scan(task):
     return _reduce(_load(source, piece, factor), target)
 
 
-def _page(folder, record, binary):
+def _viewer():
     base = Path(__file__).parent/"review"
-    data = json.dumps(record, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     text = (base/"model.html").read_text(encoding="utf8")
-    page = (text.replace("/*STYLE*/", (base/"model.css").read_text(encoding="utf8"))
-            .replace("/*SCRIPT*/", (base/"model.js").read_text(encoding="utf8"))
-            .replace("/*GLB*/", base64.b64encode(binary).decode("ascii"))
+    return (text.replace("/*STYLE*/", (base/"model.css").read_text(encoding="utf8"))
+            .replace("/*SCRIPT*/", (base/"model.js").read_text(encoding="utf8")))
+
+
+def _page(folder, record, binary):
+    data = json.dumps(record, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    page = (_viewer().replace("/*GLB*/", base64.b64encode(binary).decode("ascii"))
             .replace("/*RECORD*/", data.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")))
     (folder/"review.html").write_text(page, encoding="utf8")
 

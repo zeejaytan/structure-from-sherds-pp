@@ -35,7 +35,7 @@ set("accuracy", "Across " + record.display_check.samples_each_way.toLocaleString
     " samples per sherd in each direction, 95% on every piece were within " +
     up(Math.max(...errors.map(x => x.p95_mm))) + " mm of the other surface. Largest sampled distance " +
     up(Math.max(...errors.map(x => x.max_mm))) + " mm. Unsampled areas can differ more.");
-set("full", Object.keys(record.models).join("\n"));
+set("full", record.transforms ? "For original triangles, use Export 3D with layout "+info.key+"." : Object.keys(record.models).join("\n"));
 set("omitted-label", "Omitted from this model · " + record.omitted.length);
 set("omitted", record.omitted.map(p => p.id + "   " + p.file +
     (p.status === "placed" ? "" : " (" + p.status + ")")).join("\n") || "No scans omitted.");
@@ -65,6 +65,42 @@ function frame(arr, scale) {
         out[j+2] = arr[j+1] * scale;
     }
     return out;
+}
+// The study holds one centred mesh per scan. Bake the selected rigid
+// placement into a fresh copy. The source buffer remains in the parent.
+function place(index, transform, position) {
+    const values=readArray(index);
+    const lo=[Infinity,Infinity,Infinity], hi=lo.map(v=>-v);
+    for(let i=0; i<values.length; i+=3){
+        const x=values[i],y=values[i+1],z=values[i+2];
+        for(let j=0;j<3;j++){
+            const t=transform[j];
+            const val=t[0]*x+t[1]*y+t[2]*z+(position?t[3]:0);
+            values[i+j]=val;
+            if(position){
+                lo[j]=Math.min(lo[j],values[i+j]);
+                hi[j]=Math.max(hi[j],values[i+j]);
+            }
+        }
+    }
+    if(position)Object.assign(doc.accessors[index],{min:lo,max:hi});
+}
+const arrangement=record.transforms;
+if(arrangement){
+    const scale=info.scale;
+    const scaleGuide=[[scale,0,0,0],[0,scale,0,0],[0,0,scale,0]];
+    doc.nodes=doc.nodes.filter(n=>n.extras.role==="hypothesis" || Object.hasOwn(arrangement,n.name));
+    for(const node of doc.nodes){
+        const attrs=doc.meshes[node.mesh].primitives[0].attributes;
+        const ref=node.extras.role==="hypothesis";
+        const transform=ref?scaleGuide:arrangement[node.name];
+        place(attrs.POSITION,transform,true);
+        if(!ref)place(attrs.NORMAL,transform,false);
+    }
+    const count=doc.nodes.filter(n=>n.extras.role!=="hypothesis").length;
+    if(count!==info.count)throw new Error("The displayed inventory differs from the saved layout.");
+    Object.assign(doc.asset.extras,{study_sha256:record.vessel_sha256,guide_scale:scale,
+        layout:info.key,meaning:record.meaning});
 }
 const models = doc.nodes.map((node, i) => {
     const part = doc.meshes[node.mesh].primitives[0];
@@ -278,7 +314,7 @@ function redraw(fast=false) {
 // A partial download rebuilds the scene and binary ranges. Hidden pieces
 // are absent from the file, even in an editor that shows unreferenced nodes.
 function saveGLB(parts) {
-    if (parts.length===models.length) return raw;
+    if (!arrangement && parts.length===models.length) return raw;
     const tree={asset:doc.asset,scene:0,scenes:[{name:info.label,nodes:[]}],nodes:[],
         meshes:[],materials:[],bufferViews:[],accessors:[],buffers:[]};
     const blocks=[];
@@ -317,8 +353,9 @@ function saveGLB(parts) {
 function saveOBJ(parts) {
     const text=["# Sherd Fit. Display copy. Millimetres, Z up. Gaps left open."];
     const source=doc.asset.extras;
-    if (source.meaning) text.push("# "+source.meaning, "# Placement SHA256 "+source.placement_sha256);
-    if (source.study_sha256) text.push("# Study SHA256 "+source.study_sha256);
+    if (source.meaning) text.push("# "+source.meaning.replaceAll("°"," degrees").replace(/[^\x20-\x7e]/g," "), "# Placement SHA256 "+source.placement_sha256);
+    if (source.study_sha256) text.push("# Study SHA256 "+source.study_sha256,
+        "# Layout "+source.layout+" at "+Number((100*source.guide_scale).toFixed(4))+" percent of the drawing");
     let offset=1;
     for (const {name,v,f,guide} of parts) {
         if (guide) text.push("# Hypothetical reference only");
@@ -585,5 +622,31 @@ if (record.unchecked_links?.length) {
 orient("home");
 preset();
 window.addEventListener("hashchange",preset);
-new ResizeObserver(() => fit()).observe($("stage"));
+// A comparison can keep both the camera and the scale in pixels per mm.
+const start=record.camera;
+if(arrangement){
+    window.sherdView=()=>({yaw,pitch,centre,pixels,panX,panY,lastView,guide:withGuide(),
+        opacity:$("alpha").value,clay:$("clay").checked,labels:$("labels").checked});
+    if(start){
+        $("labels").checked=start.labels;
+        $("clay").checked=start.clay;
+        $("guide").checked=Boolean(guide && start.guide);
+        $("alpha").value=start.opacity;
+        set("amount",$("alpha").value+"%");
+        update();
+        orient(start.lastView);
+        yaw=start.yaw;pitch=start.pitch;
+        if(start.lock){
+            centre=start.centre;pixels=start.pixels;panX=start.panX;panY=start.panY;
+            redraw();
+        }else fit();
+    }
+}
+let width=canvas.clientWidth,height=canvas.clientHeight;
+new ResizeObserver(() => {
+    if(width!==canvas.clientWidth || height!==canvas.clientHeight){
+        width=canvas.clientWidth;height=canvas.clientHeight;
+        if(width && height)fit();
+    }
+}).observe($("stage"));
 })();

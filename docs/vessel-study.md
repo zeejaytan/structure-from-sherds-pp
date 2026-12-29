@@ -127,6 +127,32 @@ flagged vertex. The study separately reports the agreement that remains
 when marked surfaces contribute no support. It holds the positions fixed.
 The marked regions may be useful and unmarked regions may also be wrong.
 
+### Turn the model and save selected sherds
+
+Choose **Explore 3D** in a vessel study made with GLB enabled. It opens
+the current nonempty layout. The menu lists all saved nonempty sizes
+and repeat searches. Each change restores all pieces in the selected
+layout. A **locked camera** preserves the physical scale, viewing
+direction, centre and pan. Uncheck it to fit each arrangement to the
+screen. This differs from the paired pictures in **Compare sizes**,
+where the drawing stays the same size on screen.
+
+The hypothetical guide is optional. With it visible, the download
+includes a separate object named `Reference_guide`. **Save GLB** and
+**Save OBJ** include only the visible objects. Use **Export 3D** on
+the original result for the original triangles. Downloaded display
+copies identify the placement and vessel study by SHA-256. A shortcut
+such as `review.html#3d-map` opens the wall fit. Replace `map` with an
+available [layout key](sherd-fit.md#export-a-3d-model) for another view.
+
+The map stores one compact copy of each scan needed by any of these
+layouts. Only the drawing changes size. The browser rebuilds vertex
+coordinates and normals from the stored meshes on each change of
+layout to avoid accumulating rounding error. Source scans and full
+models stay in their original folders. If protected edges prevent
+compact storage, the report offers the sherds alone or directs the
+reader to **Export 3D**. Empty layouts remain accessible on the map.
+
 ### Mark a feature on any drawing
 
 Use this when a lip, handle or floor may differ from the actual vessel,

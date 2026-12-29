@@ -76,6 +76,11 @@ Hold each section rigid and subtract only the movement due to guide
 resizing at the centre of those samples. Record residual movement,
 rotation and missing sections. Keep the comparison outside the search
 and include large changes at similar scores in the export description.
+From 0.7, **Explore 3D** in a map reuses a single display mesh for each
+scan found in any saved layout. Apply a validated rigid placement to the
+centred copy in the browser, recalculate vertex bounds and pack only the
+selected objects. The guide alone can change scale. The original numerical
+report and the full-detail models do not depend on the viewer.
 From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map
 dialog or `--regions guide-areas.json` excludes those parts from a new

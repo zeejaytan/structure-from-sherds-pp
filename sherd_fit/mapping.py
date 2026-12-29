@@ -519,6 +519,10 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         record["elapsed_seconds"] = round(time.monotonic()-started, 3)
         dump(folder/"vessel.json", record)
         _tables(folder, record)
+        if glb:
+            from .study_models import study_models
+            gallery["models"] = study_models(tray, vessel, record, digest(folder/"vessel.json"),
+                                             workers, progress)
         write_page(folder, record, gallery)
         (folder/"START-HERE.txt").write_text(instructions(record), encoding="utf-8")
     progress(f"Open {out/'review.html'}")

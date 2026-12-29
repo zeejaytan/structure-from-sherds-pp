@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Sherd Fit · Vessel study</title>
 <style>/*STYLES*/</style>
 </head>
@@ -15,7 +15,7 @@
 </header>
 <main>
  <div class="intro"><div><div class="eyebrow" id="source"></div><h1 id="heading"></h1></div>
- <div class="actions"><button id="native">Original size</button><button id="chosen">Wall fit</button><button id="turns">Wall turns</button></div></div>
+ <div class="actions"><button id="model-open" class="primary" hidden>Explore 3D</button><button id="native">Original size</button><button id="chosen">Wall fit</button><button id="turns">Wall turns</button></div></div>
  <section class="numbers" aria-label="Current comparison">
   <div><small>Reference size</small><strong id="scale"></strong><span id="dimensions"></span></div>
   <div><small>Sherds on guide</small><strong id="mapped"></strong><span id="uncertain"></span></div>
@@ -316,10 +316,20 @@
   </div>
  </div>
 </dialog>
+<dialog id="model-room" aria-label="3D models of saved layouts">
+ <div id="model-options">
+  <label>Saved layout<select id="model-choice"></select></label>
+  <label title="Preserve the viewing direction, magnification and centre in millimetres when changing layouts."><input type="checkbox" id="model-lock" checked> Lock camera</label>
+  <button id="model-close" type="button">Back to study</button>
+ </div>
+ <p role="status" id="model-note" hidden></p>
+ <iframe title="Inspect the proposed positions and save measured sherds" id="model-frame"></iframe>
+</dialog>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
 <script>/*SCRIPT*/</script>
 <script>/*MOTION_SCRIPT*/</script>
 <script>/*CREDIT_SCRIPT*/</script>
 <script>/*AREA_SCRIPT*/</script>
+<script>/*MODEL_SCRIPT*/</script>
 </body>
 </html>

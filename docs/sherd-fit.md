@@ -7,6 +7,15 @@ vessel. A tray may yield no safe joins.
 
 ## Export a 3D model
 
+**Explore 3D** inside a new vessel study opens a rotatable display copy.
+Use **Saved layout** to compare any mapped size or repeat search. With
+**Lock camera** checked, the next layout keeps the same direction and
+millimetres per pixel. Choose **Fit** if the clay extends off screen. Each
+change of layout starts with all the sherds mapped there. Choose a section
+or individual sherds and use **Save GLB** or **Save OBJ**. The optional
+guide starts hidden. Turning it on includes the drawing as a separate
+object in your download. These files are for inspection.
+
 In **Recent trays**, select an assembly or a vessel map and choose
 **Export 3D…**. Select the saved arrangement. To inspect the original drawing
 as well, check **Also make a copy with the hypothetical guide**. Choose
