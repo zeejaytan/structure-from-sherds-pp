@@ -138,8 +138,9 @@ def _models(source, folder, data, option, placed, guide, workers, progress):
     name = "Surviving" if option.trial is not None else (
         "Sections" if option.key == "sections" else option.key)
     if guide is not None:
-        report = dict(preferred=0, trials=[dict(scale=option.scale, count=len(keys))],
-                      scans={p["id"]: p for p in placed})
+        scans = {p["id"]: {} for p in data["pieces"]}
+        scans.update({p["id"]: p for p in placed})
+        report = dict(preferred=0, trials=[dict(scale=option.scale, count=len(keys))], scans=scans)
         _export(source, folder, data, guide, report, workers, True, progress)
         return report["models"], max(report[k+"_error_mm"] for k in ("scan", "study", "guide"))
     group = dict(id=name, members=keys)
