@@ -78,6 +78,64 @@ class ExportTests(unittest.TestCase):
         return export_model(self.src, self.root/key, placements=self.saved, progress=lambda msg: None,
                             layout=key, **kwargs)
 
+    def test_overlaps_follow_the_display_translation_and_preserve_poses(self):
+        self.data["pieces"][1]["pose"] = shift(10.)
+        self.data["groups"][0]["contacts"] = [dict(a="S001", b="S002")]
+        dump(self.saved, self.data)
+        signature = digest(self.saved)
+        board = self.run_export("sections")
+        group = self.run_export("A01")
+        self.assertEqual(digest(self.saved), signature)
+        result = board["overlaps"]
+        self.assertEqual(result["tested"], 2)
+        self.assertEqual(result["skipped"], 0)
+        self.assertEqual(len(result["warnings"]), 1)
+        note = result["warnings"][0]
+        self.assertEqual(note["path"], ["S001", "S002"])
+        self.assertEqual(note["section"], "A01")
+        self.assertIn("possible overlap", board["meaning"])
+        np.testing.assert_allclose(np.array(note["point"])+board["offsets_mm"]["A01"], note["model_point_mm"])
+        one = group["overlaps"]["warnings"][0]
+        self.assertEqual(note["cut"], one["cut"])
+        self.assertEqual(note["point"], one["model_point_mm"])
+        for item, vector in zip(note["surfaces"], note["cut"]["feet_mm"]):
+            self.assertGreaterEqual(item["distance"], result["minimum_mm"])
+            self.assertAlmostEqual(item["distance"], np.linalg.norm(vector), places=6)
+        for view in note["cut"]["views"]:
+            frame = np.array(view["basis"])
+            np.testing.assert_allclose(frame @ frame.T, np.eye(3), atol=1.e-9)
+            self.assertAlmostEqual(np.linalg.det(frame), 1.)
+            self.assertTrue(all(view["lines"]))
+        self.assertIn("S001 and S002", (self.root/"sections"/"START-HERE.txt").read_text(encoding="utf8"))
+
+    def test_indirect_pair_and_a_separate_board_section(self):
+        data = self.data
+        data["pieces"][1]["pose"] = shift(27.)
+        data["pieces"][2].update(group="A01", pose=shift(10.))
+        data["pieces"][3]["pose"] = shift(0.)
+        data["pieces"][4].update(group="A02", status="placed", pose=shift(50.))
+        data["groups"][0].update(members=["S001", "S002", "S003"], contacts=[
+            dict(a="S001", b="S002"), dict(a="S003", b="S002")])
+        data["groups"][1].update(members=["S004", "S005"])
+        dump(self.saved, data)
+        result = self.run_export("sections", portable=False)["overlaps"]
+        self.assertEqual(result["tested"], 4)
+        self.assertEqual([q["path"] for q in result["warnings"]], [["S001", "S002", "S003"]])
+
+    def test_cut_through_parallel_faces_checks_the_independent_distance(self):
+        from sherd_fit.inspection import _cuts
+        from sherd_fit.geometry import Mesh
+        from sherd_fit.overlap import _depth
+        box = trimesh.creation.box([2., 12., 14.])
+        meshes = [Mesh(box.vertices+[x, 0., 0.], box.faces) for x in [-.5, .5]]
+        centre = np.zeros(3)
+        hit = dict(point=centre.tolist(), surfaces=[_depth(m, centre) for m in meshes])
+        cut = _cuts(meshes, hit)
+        np.testing.assert_allclose(cut["feet_mm"], [[.5, 0.], [-.5, 0.]], atol=1.e-9)
+        # Unequal or broken inputs must not generate a made-up intersection.
+        hit["surfaces"][0]["distance"] = .1
+        self.assertIsNone(_cuts(meshes, hit))
+
     def test_board_reverses_exactly_and_keeps_gaps(self):
         result = self.run_export("sections")
         self.assertEqual(len(result["pieces"]), 4)

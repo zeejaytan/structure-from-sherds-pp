@@ -91,6 +91,7 @@ def paired_witnesses(placed, cross_only):
     The last two counts make it explicit when a test could not be made.
     """
     coarse = {}
+    bounds = {i: (m.v.min(0), m.v.max(0)) for i, _, m, closed in placed if closed}
     hits, skipped, checked = [], 0, 0
     for (i, a, left, ca), (j, b, right, cb) in combinations(placed, 2):
         if (a != b) != cross_only:
@@ -99,8 +100,7 @@ def paired_witnesses(placed, cross_only):
             skipped += 1
             continue
         checked += 1
-        if (np.any(left.v.max(axis=0) < right.v.min(axis=0))
-                or np.any(right.v.max(axis=0) < left.v.min(axis=0))):
+        if np.any(bounds[i][1] < bounds[j][0]) or np.any(bounds[j][1] < bounds[i][0]):
             continue
         if i not in coarse:
             coarse[i] = _coarse(left)

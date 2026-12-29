@@ -212,16 +212,18 @@ def _suspect(a, b):
     return best
 
 
-def internal_crossings(groups, meshes):
+def internal_crossings(placed):
     """Record small crossings at existing joins. Hold deeper open-scan conflicts."""
     warnings, hits = [], []
-    for group in groups:
-        bodies = [Surface(p.key, meshes[p.key], p.stats["closed"]) for p in group.parts]
+    groups = {}
+    for key, group, mesh, closed in placed:
+        groups.setdefault(group, []).append(Surface(key, mesh, closed))
+    for group, bodies in groups.items():
         for a, b in combinations(bodies, 2):
             point = crossing(a, b)
             if point is None:
                 continue
-            names = dict(first=a.key, second=b.key, units=[group.key, group.key])
+            names = dict(first=a.key, second=b.key, units=[group, group])
             hits.append(dict(point=point, **names))
             if not (a.closed and b.closed):
                 note = _suspect(a, b)

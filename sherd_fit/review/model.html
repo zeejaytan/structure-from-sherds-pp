@@ -21,6 +21,7 @@
   <section id="stage" aria-label="Rotatable three-dimensional model">
     <canvas id="surface" tabindex="0" aria-label="Orbit the model with the arrow keys, zoom with plus and minus, reset with Home." aria-describedby="keys"></canvas>
     <div id="tags" hidden></div>
+    <span id="target" aria-hidden="true" hidden></span>
     <div id="empty" hidden>Choose sherds from the list or restore the full model.</div>
     <div class="viewbar" role="group" aria-label="View direction">
       <button data-view="home" aria-pressed="true">Oblique</button><button data-view="top">Top</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="below">Below</button>
@@ -46,6 +47,29 @@
         <summary id="held-title"></summary>
         <p>Select a pair to show its pieces and their sections.</p>
         <div id="links"></div>
+      </details>
+      <details id="overlaps" hidden>
+        <summary id="overlap-title"></summary>
+        <div id="overlap-panel" hidden>
+          <label for="overlap-choice" class="caption">Inspect a pair</label>
+          <select id="overlap-choice"></select>
+          <div class="pair-actions">
+            <button id="overlap-show" type="button">Show pair</button>
+            <button id="overlap-path" type="button">Include neighbours</button>
+          </div>
+          <p id="overlap-relation"></p>
+          <div id="overlap-cut">
+            <div class="pair-actions">
+              <button type="button" id="through">Nearest surfaces</button>
+              <button type="button" id="across">Quarter turn</button>
+            </div>
+            <svg xmlns="http://www.w3.org/2000/svg" id="cross" role="img" aria-label="Cross section through original scan triangles"></svg>
+          </div>
+          <div id="nearby"><b></b><b></b></div>
+          <p id="overlap-scan"></p>
+          <p>Distances run from the target to each original scan surface. The target is visible through the clay. It stays out of the downloaded model.</p>
+        </div>
+        <p id="overlap-counts"></p>
       </details>
     </div>
     <form id="controls">

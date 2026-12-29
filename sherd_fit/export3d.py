@@ -8,6 +8,7 @@ import numpy as np
 
 from . import __version__
 from .geometry import checked_pose
+from .inspection import inspect_sections
 from .intake import digest
 from .layouts import BOARDS, SPLIT, choose, held_links, separated_sections, unresolved_flags
 from .mapping import _export, load_placement
@@ -171,6 +172,13 @@ def instructions(record):
         retained = [k for k in record["unchecked_links"] if k not in held]
         if retained:
             text.append("Check these joins   "+", ".join(retained))
+    screen = record.get("overlaps")
+    if screen:
+        text.extend(["", "Possible overlaps within sections"])
+        for hit in screen["warnings"]:
+            text.append("  "+hit["section"]+"   "+hit["first"]+" and "+hit["second"])
+        text.append("A warning is a point to inspect. Gaps, holes and folds limit the check.")
+        text.append("Absence of a warning does not establish clearance.")
     if record["guide"]:
         text.append("Reference_guide is a separate hypothesis. It is never measured clay.")
     if record["portable"]:
@@ -265,6 +273,13 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
             meaning += f" Includes {len(flags)} unchecked unusual {what}."
     except (IndexError, KeyError, AttributeError, TypeError, OverflowError) as exc:
         raise ValueError("incomplete or unreadable model record") from exc
+    screen = None
+    if option.trial is None:
+        screen = inspect_sections(source, data, placed, offsets, workers, progress)
+        n = len(screen["warnings"])
+        if n:
+            what = "overlap" if n == 1 else "overlaps"
+            meaning += f" Check {n} possible {what} in the saved sections."
     with _staging(out, progress) as folder:
         files, error = _models(source, folder, data, option, placed, guide, workers, progress)
         info = dict(schema="sherd-fit/export-1", version=__version__, tray=data["tray"], title=data["title"],
@@ -273,7 +288,7 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
                     reference=study["reference"] if option.trial is not None else None, guide=guide is not None,
                     coordinates="Column-vector rigid poses from scan millimetres to OBJ millimetres (Z up). "
                                 "GLB metres (Y up) = [x, z, -y] / 1000.",
-                    offsets_mm=offsets, display_gap_mm=gap,
+                    offsets_mm=offsets, display_gap_mm=gap, overlaps=screen,
                     unchecked_links=flags, links_separated=option.key in SPLIT, held_links=held,
                     pieces=[{k: p[k] for k in ("id", "file", "group", "pose", "sha256", "colour")}
                             for p in placed],

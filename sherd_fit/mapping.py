@@ -78,11 +78,17 @@ def prepare_tray(source, data, workers, progress=print):
             placed.append((p.key, g.key, mesh, p.stats["closed"]))
             pieces[p.key] = dict(section=g.key, skin_mm2=float(p.area), **p.stats)
     progress("Checking for overlaps inside existing sections")
-    diagnostics = paired_witnesses(placed, False)
-    diagnostics["crossings"], diagnostics["suspected"] = internal_crossings(groups, meshes)
-    classify_overlaps(diagnostics, pieces)
+    diagnostics = section_screen(placed, pieces)
     held = {hit["units"][0] for hit in diagnostics["found"]+diagnostics["suspected"]}
     return Tray(data, groups, meshes, diagnostics, held, pieces)
+
+
+def section_screen(placed, pieces):
+    """Check within each rigid section, including sherds with no direct join."""
+    diagnostics = paired_witnesses(placed, False)
+    diagnostics["crossings"], diagnostics["suspected"] = internal_crossings(placed)
+    classify_overlaps(diagnostics, pieces)
+    return diagnostics
 
 
 def classify_overlaps(diagnostics, pieces):

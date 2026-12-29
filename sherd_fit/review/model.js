@@ -296,6 +296,7 @@ function paint(fast) {
     }
     ctx.putImageData(pic,0,0);
     placeTags(w,h,ratio,fast);
+    pin(basis,s,tx,ty,w,h,ratio);
     const want=Math.min(98,cw*.21)/pixels;
     const step=10**Math.floor(Math.log10(want));
     const mm=step*(want>=5*step?5:want>=2*step?2:1);
@@ -591,8 +592,113 @@ canvas.onlostpointercapture=canvas.onpointercancel=e => {
     if (pointers.delete(e.pointerId)) {click=null;redraw();}
 };
 canvas.ondblclick=fit;
+// The pin follows the three-dimensional position even when hidden under
+// a wall. The cut uses the source triangles, independent of the preview.
+const screen=record.overlaps;
+const alerts=screen?.warnings || [];
+const panel=$("overlaps"), pairs=$("overlap-choice");
+let warning=null, planeIndex=0;
+function pin(basis,scale,dx,dy,w,h,ratio) {
+    const mark=$("target");
+    mark.hidden=true;
+    if (!warning || !panel.open || !included.has(warning.first) || !included.has(warning.second)) return;
+    const d=warning.model_point_mm.map((x,i)=>x-centre[i]);
+    const at=row=>row[0]*d[0]+row[1]*d[1]+row[2]*d[2];
+    const x=dx+scale*at(basis[0]), y=dy+scale*at(basis[1]);
+    if(x<0 || y<0 || x>w || y>h)return;
+    mark.style.left=x/ratio+"px";mark.style.top=y/ratio+"px";
+    mark.hidden=false;
+}
+function plotCut(index) {
+    planeIndex=index;
+    const svg=$("cross"), cut=warning.cut;
+    $("overlap-cut").hidden=!cut;
+    if(!cut)return;
+    $("through").setAttribute("aria-pressed",String(!index));
+    $("across").setAttribute("aria-pressed",String(!!index));
+    const side=300, mid=side/2, scale=mid/cut.radius_mm;
+    svg.setAttribute("viewBox","0 0 300 300");
+    svg.replaceChildren();
+    function add(type,attrs) {
+        const el=document.createElementNS("http://www.w3.org/2000/svg",type);
+        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+        svg.append(el);
+        return el;
+    }
+    const colours=["#075985","#a23c10"];
+    const bar=cut.radius_mm>10?5:2;
+    for(let i=-Math.floor(cut.radius_mm/bar);i<=cut.radius_mm/bar;i++) {
+        const j=mid+i*scale*bar;
+        add("path",{d:"M0 "+j+"H300M"+j+" 0V300",stroke:"#e3dfd2"});
+    }
+    cut.views[index].lines.forEach((a,k)=>{
+        const commands=[];
+        for(let i=0;i<a.length;i+=4) {
+            commands.push("M"+(mid+a[i]*scale/1000)+" "+(mid-a[i+1]*scale/1000)
+                +"L"+(mid+a[i+2]*scale/1000)+" "+(mid-a[i+3]*scale/1000));
+        }
+        add("path",{d:commands.join(""),fill:"none",stroke:colours[k],"stroke-width":2.1,"stroke-linecap":"round"});
+    });
+    if(!index)cut.feet_mm.forEach(([x,y],i)=>{
+        const cx=mid+x*scale, cy=mid-y*scale;
+        add("line",{x1:mid,y1:mid,x2:cx,y2:cy,stroke:colours[i],"stroke-width":1.5,"stroke-dasharray":"2 3"});
+        add("circle",{cx,cy,r:3.6,fill:colours[i],stroke:"white","stroke-width":1.2});
+    });
+    add("circle",{cx:mid,cy:mid,r:4.1,stroke:"#30261f","stroke-width":2,fill:"white"});
+    add("rect",{x:7,y:265,width:bar*scale+57,height:26,rx:4,fill:"#fffefa",opacity:.95});
+    add("path",{d:"M14 274v7h"+bar*scale+"v-7",stroke:"#23433c","stroke-width":1.5,fill:"none"});
+    add("text",{x:20+bar*scale,y:282,fill:"#23433c","font-size":12}).textContent=bar+" mm";
+}
+function inspect(hit,chain=false) {
+    warning=hit;
+    panel.open=true;
+    pairs.value=hit.first+"-"+hit.second;
+    const {first,second,path,surfaces,open_scans}=hit;
+    $("overlap-path").hidden=path.length<3;
+    set("overlap-relation",path.length===2?"A proposed join connects these sherds.":
+        path.length>2?"Connected through "+path.slice(1,-1).join(" → ")+". No direct join.":"No saved join path.");
+    set("overlap-scan",open_scans.length?"Open or inconsistent scan geometry on "+open_scans.join(" and ")+". Inspect the clay.":
+        hit.self_crossing?.length?"Folded triangles on "+hit.self_crossing.join(" and ")+". Inspect the clay.":
+        "The point tested inside both scans. Check the fit against the clay.");
+    const labels=$("nearby").children;
+    [first,second].forEach((k,i)=>labels[i].textContent=k+" · "+surfaces[i].distance.toFixed(2)+" mm");
+    included.clear();
+    for(const k of chain && path.length>2?path:[first,second]) included.add(k);
+    $("labels").checked=true;
+    plotCut(planeIndex);
+    showSelection(true);
+}
+if(screen) {
+    panel.hidden=false;
+    panel.classList.toggle("empty",!alerts.length);
+    set("overlap-title",alerts.length?"Inspect possible overlaps ("+alerts.length+")":"How overlaps were checked");
+    set("overlap-counts","Checked "+(screen.tested+screen.skipped)+" pairs within sections. Found "+
+        screen.crossings+" surface crossings, including small ones. "+screen.skipped+
+        " pairs lacked two closed, consistently wound surfaces. A clean screen cannot establish clearance.");
+    if(alerts.length) {
+        $("overlap-panel").hidden=false;
+        for(const hit of alerts) pairs.add(new Option(hit.section+" · "+hit.first+" + "+hit.second,hit.first+"-"+hit.second));
+        $("overlap-show").onclick=pairs.onchange=()=>inspect(alerts[pairs.selectedIndex]);
+        $("overlap-path").onclick=()=>inspect(alerts[pairs.selectedIndex],true);
+        $("through").onclick=()=>plotCut(0);
+        $("across").onclick=()=>plotCut(1);
+        panel.ontoggle=()=>{
+            if(panel.open && !warning)inspect(alerts[0]);
+            else redraw();
+        };
+    }
+}
+
 function preset() {
     const query=new URLSearchParams(location.hash.slice(1));
+    const key=query.get("inspect");
+    const hit=alerts.find(x=>x.first+"-"+x.second===key);
+    if(hit){
+        inspect(hit,query.get("path")==="1");
+        return;
+    }
+    panel.open=false;
+    warning=null;
     const ids=(query.get("show") || "").split(",").filter(Boolean);
     const valid=ids.every(k => pieces.some(m=>m.name===k || m.group===k));
     included.clear();

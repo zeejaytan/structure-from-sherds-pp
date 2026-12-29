@@ -16,6 +16,33 @@ or individual sherds and use **Save GLB** or **Save OBJ**. The optional
 guide starts hidden. Turning it on includes the drawing as a separate
 object in your download. These files are for inspection.
 
+### Check possible overlaps
+
+Export **Sections laid apart** or an individual section and open the
+3D model. If **Inspect possible overlaps** appears, expand it and choose
+a pair. The ring follows the point to check as you rotate the model,
+even through a wall. Choose **Include neighbours** where available to
+see one shortest path through the proposed joins. **Show pair** returns
+to the two sherds. **Restore all** brings back the full arrangement.
+Saving while a pair is isolated includes those two pieces only.
+
+The cut uses the original triangles at the saved poses. The dashed
+lines in **Nearest surfaces** run from the same point to the two nearest
+surfaces. Each number is a distance in millimetres. They do not measure
+how far to move the pieces. **Quarter turn** rotates the cutting plane
+90 degrees about the first line. The second nearest point can then lie
+outside the cut. Missing parts of a surface stay open.
+
+Every pair in the same displayed section is checked, even without a direct
+join. The screen looks for a point at least 0.35 mm from both surfaces
+with winding close to one in magnitude on each scan. On open scans it
+also requires a crossing. Small crossings alone are counted separately.
+Holes and folded surfaces can mislead this test. Check the clay before
+changing the assembly. A missed overlap is possible. No drawing or
+rerun of the fit is needed.
+
+### Save a model from the desktop
+
 In **Recent trays**, select an assembly or a vessel map and choose
 **Export 3D…**. Select the saved arrangement. To inspect the original drawing
 as well, check **Also make a copy with the hypothetical guide**. Choose

@@ -51,6 +51,13 @@ saved main, wall-turn and repeat positions. The Windows **Export 3D…**
 action transfers the receipts and retrieves only bounded inspection copies.
 Verify the returned object list and hashes before offering a download.
 
+From 0.7.2, exporting a section or an inspection board also runs the
+guide study's overlap checks on the original scans within each displayed
+section. Keep the points in the saved frame and translate their pins by
+the display offset. Recheck each nearest distance before drawing either
+cut. The warnings, outlines and shortest join paths in `export.json`
+provide places for inspection. They never move a sherd or sever a join.
+
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to
 inspect its cut. From 0.5.4, **Unusual fit** draws attention to sole links
