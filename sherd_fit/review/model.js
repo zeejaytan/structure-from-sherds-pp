@@ -377,10 +377,14 @@ function download(ext) {
     const selection=scope.value==="custom" ? "selected-"+included.size : scope.value;
     const name=[slug || "Sherd-Fit",info.key,selection,withGuide()?"with-guide":"","preview"]
         .filter(Boolean).join("-")+"."+ext;
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(file);a.download=name;
-    document.body.append(a);a.click();a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href),45000);
+    // Treat a save as a top-level download. Firefox can interpret a
+    // link in srcdoc as a blocked attempt to navigate the model frame.
+    const host=arrangement ? window.parent : window;
+    const a=host.document.createElement("a");
+    const url=host.URL.createObjectURL(file);
+    a.href=url;a.download=name;
+    host.document.body.append(a);a.click();a.remove();
+    host.setTimeout(() => host.URL.revokeObjectURL(url),45000);
     $("saved").hidden=false;
     set("saved","Download prepared · "+name);
 }

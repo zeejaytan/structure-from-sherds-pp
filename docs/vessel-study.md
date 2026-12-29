@@ -145,6 +145,11 @@ copies identify the placement and vessel study by SHA-256. A shortcut
 such as `review.html#3d-map` opens the wall fit. Replace `map` with an
 available [layout key](sherd-fit.md#export-a-3d-model) for another view.
 
+If Firefox blocks a save inside a 0.7.0 study, open that study in a
+Chromium browser or use **Export 3D** in the desktop client. Studies
+created from 0.7.1 handle the download in the main page. Existing
+self-contained reports keep their original viewer.
+
 The map stores one compact copy of each scan needed by any of these
 layouts. Only the drawing changes size. The browser rebuilds vertex
 coordinates and normals from the stored meshes on each change of

@@ -81,6 +81,10 @@ scan found in any saved layout. Apply a validated rigid placement to the
 centred copy in the browser, recalculate vertex bounds and pack only the
 selected objects. The guide alone can change scale. The original numerical
 report and the full-detail models do not depend on the viewer.
+From 0.7.1, the study page handles download links for both display
+formats so Firefox can save from the embedded viewer. Check downloaded
+coordinates, normals and bounds against the chosen layout in both
+Firefox and Chromium.
 From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map
 dialog or `--regions guide-areas.json` excludes those parts from a new
