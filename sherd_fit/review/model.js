@@ -81,7 +81,7 @@ const pieces = models.filter(m => !m.guide);
 const items = new Map(record.pieces.map(p => [p.id, p]));
 const scope = $("scope");
 const sections = Array.from(new Set(pieces.map(m => m.group).filter(Boolean))).sort();
-const board = info.key === "sections" || info.key === "separate-flags";
+const board = info.key === "sections" || record.links_separated;
 const included = new Set(pieces.map(m => m.name));
 const visible = () => pieces.filter(m => included.has(m.name));
 const withGuide = () => Boolean(guide && $("guide").checked);
@@ -389,7 +389,7 @@ for (const key of [...sections, ""]) {
     if (!members.length) continue;
     if (members.length>1 && (sections.length>1 || members.length<pieces.length)) {
         const heading=document.createElement("label");
-        const name=key || "Loose sherds";
+        const name=key || (record.links_separated?"Shown individually":"Loose sherds");
         box(heading,members,name);
         heading.append(name+" · "+caption(members.length));
         $("list").append(heading);
@@ -564,11 +564,13 @@ function preset() {
 }
 if (record.unchecked_links?.length) {
     $("held").hidden=false;
-    set("held-title",record.links_separated ? "Shown apart" : "Check these joins");
+    const held=new Set(record.held_links || (record.links_separated ? record.unchecked_links : []));
+    const mixed=held.size>0 && held.size<record.unchecked_links.length;
+    set("held-title",mixed?"Separated and retained joins":held.size?"Shown apart":"Check these joins");
     for (const key of record.unchecked_links) {
         const b=document.createElement("button");
         b.type="button";
-        b.textContent=key.replace("-"," + ");
+        b.textContent=key.replace("-"," + ")+(mixed?(held.has(key)?" · apart":" · retained"):"");
         b.onclick=()=>{
             const ids=key.split("-");
             const sections=pieces.filter(m=>ids.includes(m.name) && m.group).map(m=>m.group);

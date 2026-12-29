@@ -132,6 +132,25 @@ class ExportTests(unittest.TestCase):
         self.data["review"]["positions"][pairs[0]] = pairs[0]
         self.assertNotIn("separate-flags", [o.key for o in choices(self.data)])
 
+    def test_second_opinion_can_stay_together(self):
+        first, second = "S001-S002", "S003-S004"
+        for group, k in zip(self.data["groups"], [first, second]):
+            a, b = k.split("-")
+            group["contacts"] = [dict(a=a, b=b, id=k, alternate=False)]
+        self.data["link_review"] = dict(flagged=[first, second], gap_flags=[first])
+        dump(self.saved, self.data)
+        self.assertEqual([o.key for o in choices(self.data)][-2:], ["separate-gap", "separate-flags"])
+        gap = self.run_export("separate-gap")
+        self.assertEqual(gap["held_links"], [first])
+        self.assertEqual(gap["unchecked_links"], [first, second])
+        self.assertEqual({p["group"] for p in gap["pieces"]}, {"A02", None})
+        both = self.run_export("separate-flags")
+        self.assertEqual(both["held_links"], [first, second])
+        self.assertEqual({p["group"] for p in both["pieces"]}, {None})
+        for gap_flags in ([first, second], []):
+            self.data["link_review"]["gap_flags"] = gap_flags
+            self.assertNotIn("separate-gap", [o.key for o in choices(self.data)])
+
     def test_divide_only_at_real_bridges(self):
         from sherd_fit.layouts import choose, separated_sections
         contacts = [dict(a=a, b=b, id=k, alternate=False) for k in

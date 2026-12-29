@@ -18,6 +18,12 @@ its only connection gets its own space. Use the saved checks in the assembly
 you select. A check in a separate review file takes effect after a new run,
 and only where the position of one sherd against the other is unchanged.
 
+When the two checks give different lists and there are gap warnings, choose
+**Separate gap warnings** (`--layout separate-gap`) to leave joins flagged
+only for thickness and break angle in place. This is useful when wear could
+explain a difference in thickness. The viewer identifies which pairs remain
+together. **Separate unchecked unusual joins** includes both tests.
+
 Open the new **3D model** row. **Open 3D model** shows the rotatable copy
 and its download options. **Save GLB…** saves the measured pieces alone as
 a light display file. **Copy full model path** locates the full-detail

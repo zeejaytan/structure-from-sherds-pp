@@ -296,7 +296,7 @@ def export_options(folder, info, key, include=False):
 
 
 def _export_request(data, placements, key, vessel, overlay):
-    from sherd_fit.layouts import choose
+    from sherd_fit.layouts import BOARDS, choose
     study = None
     if vessel:
         study = _document(vessel, "vessel-1")
@@ -316,7 +316,7 @@ def _export_request(data, placements, key, vessel, overlay):
         else:
             selected = study["stability"][str(option.trial)]["repeats"][option.repeat]["poses"]
     else:
-        selected = owners if option.key in ("sections", "separate-flags") else [option.key]
+        selected = owners if option.key in BOARDS else [option.key]
     members = sorted(m for group in selected for m in owners[group])
     if len(set(members)) != option.count or len(members) != option.count:
         raise ValueError("Saved positions and the recorded number of sherds disagree.")
@@ -584,16 +584,18 @@ def _verify_export(folder, record, summary, pieces):
             or ("With-guide.glb" in files and (not guide or "Sherds.glb" not in files))
             or summary["models"] != AREA+"/runs/"+summary["run"]+"/out/fit/models"):
         raise RuntimeError("The returned model differs from the selected layout.")
-    if task["key"] == "separate-flags" or "unchecked_links" in manifest:
-        from sherd_fit.layouts import separated_sections, unresolved_flags
+    from sherd_fit.layouts import SPLIT, held_links, separated_sections, unresolved_flags
+    if task["key"] in SPLIT or "unchecked_links" in manifest:
         recipe = _document(folder/"placements.json", "tray-1")
         flags = [k for k in unresolved_flags(recipe) if set(k.split("-")) <= set(ids)]
-        separate = task["key"] == "separate-flags"
-        if manifest.get("links_separated") is not separate or manifest.get("unchecked_links") != flags:
+        separate = task["key"] in SPLIT
+        old = flags if task["key"] == "separate-flags" else []
+        if (manifest.get("links_separated") is not separate or manifest.get("unchecked_links") != flags
+                or manifest.get("held_links", old) != held_links(recipe, task["key"])):
             raise RuntimeError("The returned model does not match the saved join checks.")
         if separate:
             slots = {p["id"]: p["group"] or p["id"] for p in manifest["pieces"]}
-            if slots != separated_sections(recipe) or set(slots.values()) != set(manifest["offsets_mm"]):
+            if slots != separated_sections(recipe, task["key"]) or set(slots.values()) != set(manifest["offsets_mm"]):
                 raise RuntimeError("The model shows different sections from the selected join checks.")
     for name, meta in files.items():
         path = folder/name
@@ -723,7 +725,7 @@ def main(argv=None):
     parser.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard")
     parser.add_argument("--review", type=Path, help="saved review on this computer")
     parser.add_argument("--placements", type=Path, help="original placements.json for a rebuild or map")
-    parser.add_argument("--export", help="3D layout from saved placements, e.g. sections, separate-flags, A01, map or turns")
+    parser.add_argument("--export", help="3D layout from saved placements, e.g. sections, separate-gap, separate-flags, A01, map or turns")
     parser.add_argument("--vessel", type=Path, help="saved vessel.json for a 3D map export")
     parser.add_argument("--overlay", help="unchanged guide file on Spartan for a 3D map export")
     parser.add_argument("--reference", help="vessel mesh on Spartan or on this computer with --reference-local")

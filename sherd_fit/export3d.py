@@ -9,7 +9,7 @@ import numpy as np
 from . import __version__
 from .geometry import checked_pose
 from .intake import digest
-from .layouts import choose, separated_sections, unresolved_flags
+from .layouts import BOARDS, SPLIT, choose, held_links, separated_sections, unresolved_flags
 from .mapping import _export, load_placement
 from .models import _load, write_models
 from .record import dump
@@ -40,12 +40,12 @@ def _board(bounds):
 
 
 def _assemblies(source, data, option):
-    board = option.key in ("sections", "separate-flags")
+    board = option.key in BOARDS
     placed = [p.copy() for p in data["pieces"] if p["group"] and (board or p["group"] == option.key)]
     if not board:
         return placed, {}, None
-    if option.key == "separate-flags":
-        slots = separated_sections(data)
+    if option.key in SPLIT:
+        slots = separated_sections(data, option.key)
         if set(slots) != {p["id"] for p in placed}:
             raise ValueError("different sherds in the separated layout")
         for p in placed:
@@ -144,7 +144,7 @@ def _models(source, folder, data, option, placed, guide, workers, progress):
     """Use exactly the same triangle round trip as a fresh assembly or map."""
     keys = [p["id"] for p in placed]
     name = "Surviving" if option.trial is not None else (
-        "Sections" if option.key in ("sections", "separate-flags") else option.key)
+        "Sections" if option.key in BOARDS else option.key)
     if guide is not None:
         scans = {p["id"]: {} for p in data["pieces"]}
         scans.update({p["id"]: p for p in placed})
@@ -165,8 +165,12 @@ def instructions(record):
             "Keep each full OBJ with its matching MTL. Colours identify pieces.",
             "Only measured scans belong to the surviving object. Empty areas stay open."]
     if record.get("unchecked_links"):
-        action = "Shown apart" if record["links_separated"] else "Check these joins"
-        text.append(action+"   "+", ".join(record["unchecked_links"]))
+        held = record["held_links"]
+        if held:
+            text.append("Shown apart   "+", ".join(held))
+        retained = [k for k in record["unchecked_links"] if k not in held]
+        if retained:
+            text.append("Check these joins   "+", ".join(retained))
     if record["guide"]:
         text.append("Reference_guide is a separate hypothesis. It is never measured clay.")
     if record["portable"]:
@@ -220,12 +224,17 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
         if len(keys) != len(placed):
             raise ValueError("duplicate accession in model")
         flags = [k for k in unresolved_flags(data) if set(k.split("-")) <= keys]
-        if option.key == "separate-flags":
-            n = len(flags)
+        held = held_links(data, option.key)
+        if option.key in SPLIT:
+            n = len(held)
             singles = sum(p["group"] is None for p in placed)
             what = f"{n} unchecked unusual " + ("join is" if n == 1 else "joins are")
             meaning = (what + " shown apart. The spacing is for inspection. "
                        "The saved assembly is unchanged.")
+            retained = len(flags)-n
+            if retained:
+                meaning += f" {retained} " + ("angle warning stays" if retained == 1 else
+                                              "angle warnings stay") + " together for review."
             if singles:
                 meaning += f" {singles} " + ("sherd now stands" if singles == 1 else
                                             "sherds now stand") + " alone."
@@ -243,7 +252,7 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
                     coordinates="Column-vector rigid poses from scan millimetres to OBJ millimetres (Z up). "
                                 "GLB metres (Y up) = [x, z, -y] / 1000.",
                     offsets_mm=offsets, display_gap_mm=gap,
-                    unchecked_links=flags, links_separated=option.key == "separate-flags",
+                    unchecked_links=flags, links_separated=option.key in SPLIT, held_links=held,
                     pieces=[{k: p[k] for k in ("id", "file", "group", "pose", "sha256", "colour")}
                             for p in placed],
                     omitted=[dict(id=p["id"], file=p["file"], status=p["status"]) for p in data["pieces"]

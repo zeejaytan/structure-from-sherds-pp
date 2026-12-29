@@ -9,6 +9,10 @@ from dataclasses import dataclass
 import math
 
 
+SPLIT = ("separate-gap", "separate-flags")
+BOARDS = ("sections", *SPLIT)
+
+
 @dataclass(frozen=True)
 class Layout:
     key: str
@@ -69,13 +73,24 @@ def unresolved_flags(data):
     return sorted(set(flags) - kept)
 
 
-def separated_sections(data):
+def held_links(data, key):
+    """The gap-only option leaves second-opinion links together."""
+    if key not in SPLIT:
+        return []
+    flags = unresolved_flags(data)
+    if key == "separate-gap":
+        gaps = data.get("link_review", {}).get("gap_flags", flags)
+        return [k for k in flags if k in gaps]
+    return flags
+
+
+def separated_sections(data, key="separate-flags"):
     """Give every originally placed sherd one display slot after withholding flags.
 
     Only a bridge may be withheld. A group of one retains its accession.
     Splitting changes presentation only, never the source group or scan.
     """
-    flagged = set(unresolved_flags(data))
+    flagged = set(held_links(data, key))
     if not flagged:
         raise ValueError("no unchecked unusual joins to separate")
     members = {}
@@ -146,9 +161,13 @@ def choices(data, study=None):
             results.append(Layout("sections", "Sections laid apart", sum(len(g["members"]) for g in groups)))
         for group in groups:
             results.append(Layout(group["id"], "Section "+group["id"], len(group["members"])))
-        if groups and unresolved_flags(data):
-            results.append(Layout("separate-flags", "Separate unchecked unusual joins",
-                                  sum(len(g["members"]) for g in groups)))
+        flags = unresolved_flags(data)
+        if groups and flags:
+            count = sum(len(g["members"]) for g in groups)
+            gaps = held_links(data, "separate-gap")
+            if gaps and len(gaps) < len(flags):
+                results.append(Layout("separate-gap", f"Separate gap warnings ({len(gaps)})", count))
+            results.append(Layout("separate-flags", "Separate unchecked unusual joins", count))
         return results
     except (KeyError, IndexError, TypeError, AttributeError, OverflowError) as exc:
         raise ValueError("invalid 3D export record") from exc

@@ -62,7 +62,9 @@ warning from either check offers the optional `separate-flags` export
 for links without a saved check at the same relative pose. It verifies
 each disconnection, translates the resulting sections apart and keeps
 every formerly placed sherd. This review step preserves the original
-poses and decisions.
+poses and decisions. If the angle check adds more pairs, `separate-gap`
+keeps those extra pairs in place. The receipt lists both the full warnings
+and the links actually separated.
 Save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
 From 0.3, saved reviews include the earlier placements for a paired view.
