@@ -64,10 +64,28 @@ def _candidates(v, f, q):
     # Deterministic ties, including regular planar grids.
     rank = np.empty(len(i), np.int32)
     rank[np.argsort(cost, kind="stable")] = np.arange(len(i))
+    from scipy.sparse import csr_matrix
+    adj = csr_matrix((np.ones(2*len(a), np.int8), (np.r_[a, b], np.r_[b, a])), shape=(n, n))
+    # A cheap invalid edge must not keep winning every surrounding vote.
+    # Try other neighbours on the same surface before accepting a sparse batch.
+    for _ in range(24):
+        pick = _independent(n, a, b, i, j, rank)
+        if not len(pick):
+            return None
+        valid = _valid(v, f, adj, i[pick], j[pick], x[pick, :3])
+        rank[pick[~valid]] = len(i)
+        take = pick[valid]
+        if len(take) >= max(1, n//45) or valid.all():
+            break
+    take = take[np.argsort(rank[take])]
+    return i[take], j[take], x[take, :3]
+
+
+def _independent(n, a, b, i, j, rank):
     best = np.full(n, len(i), np.int32)
     np.minimum.at(best, i, rank)
     np.minimum.at(best, j, rank)
-    local = np.flatnonzero((rank == best[i]) & (rank == best[j]))
+    local = np.flatnonzero((rank < len(i)) & (rank == best[i]) & (rank == best[j]))
     # Avoid choosing two adjacent edges even when they share no endpoint.
     # This makes the face checks below independent of contraction order.
     start = np.full(n, len(i), np.int32)
@@ -75,30 +93,16 @@ def _candidates(v, f, q):
     near = start.copy()
     np.minimum.at(near, a, start[b])
     np.minimum.at(near, b, start[a])
-    pick = local[(near[i[local]] == rank[local]) & (near[j[local]] == rank[local])]
-    pick = pick[np.argsort(rank[pick])]
-    if not len(pick):
-        return None
-    # Count common neighbours, including non-face links. A degree-three
-    # tetrahedron must not collapse to two copies of the same face.
-    from scipy.sparse import csr_matrix
-    adj = csr_matrix((np.ones(2*len(a), np.int8), (np.r_[a, b], np.r_[b, a])), shape=(n, n))
-    left, right = adj[i[pick]], adj[j[pick]]
-    both = left.multiply(right)
-    two = np.diff(both.indptr) == 2
-    loc = np.flatnonzero(two)
-    if len(loc):
-        ends = both.indices[both.indptr[loc, None]+np.arange(2)]
-        two[loc] &= np.asarray(adj[ends[:, 0], ends[:, 1]]).ravel() == 0
-    take = pick[two]
-    return i[take], j[take], x[take, :3]
+    return local[(near[i[local]] == rank[local]) & (near[j[local]] == rank[local])]
 
 
-def _contract(v, f, q, wanted):
-    options = _candidates(v, f, q)
-    if options is None or not len(options[0]):
-        return None
-    a, b, xyz = options
+def _valid(v, f, adj, a, b, xyz):
+    # The two opposite vertices must be the only common neighbours. Do
+    # not collapse a tetrahedron. A single degree-three vertex is common
+    # in a scan and may collapse safely even if its neighbours are linked.
+    left, right = adj[a], adj[b]
+    valid = np.diff(left.multiply(right).indptr) == 2
+    valid &= (np.diff(left.indptr) > 3) | (np.diff(right.indptr) > 3)
     # Reject a collapse in full if any surviving incident face would flip
     # or flatten. Each affected face belongs to at most one pair.
     owner = np.full(len(v), -1, np.int32)
@@ -110,13 +114,16 @@ def _contract(v, f, q, wanted):
     shifted[a] = shifted[b] = xyz
     before, after = _cross(v, test), _cross(shifted, test)
     bad = dot(before, after) <= 1.e-6*dot(before, before)
-    valid = np.ones(len(a), bool)
     valid[affected[keep][bad].max(axis=1)] = False
-    use = np.flatnonzero(valid)[:wanted]
-    if not len(use):
+    return valid
+
+
+def _contract(v, f, q, wanted):
+    options = _candidates(v, f, q)
+    if options is None or not len(options[0]):
         return None
-    a, b = a[use], b[use]
-    v[a] = xyz[use]
+    a, b, xyz = (item[:wanted] for item in options)
+    v[a] = xyz
     q[a] += q[b]
     link = np.arange(len(v), dtype=np.int32)
     link[b] = a

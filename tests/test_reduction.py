@@ -41,6 +41,18 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(result.euler_number, 1)
         self.assertTrue(result.is_winding_consistent)
 
+    def test_low_cost_vertices_on_irregular_scans_do_not_block_neighbours(self):
+        m = trimesh.creation.icosphere(subdivisions=3)
+        # A degree-three vertex inside every triangle.
+        i, j, k = np.array(m.faces).T
+        centres = m.triangles_center + np.random.default_rng(2).normal(0., .001, (len(i), 3))
+        v = np.vstack((m.vertices, centres))
+        c = np.arange(len(i)) + len(m.vertices)
+        f = np.vstack([np.stack(x, axis=1) for x in ((i, j, c), (j, k, c), (k, i, c))])
+        result = reduce_mesh(Mesh(v, f), 220)
+        self.assertLessEqual(len(result.f), 221)
+        self.assertTrue(trimesh.Trimesh(result.v, result.f, process=False).is_volume)
+
     def test_separate_and_tiny(self):
         ball = trimesh.creation.icosphere(subdivisions=2)
         both = trimesh.util.concatenate([ball, ball.copy().apply_translation([2.001, 0., 0.])])
