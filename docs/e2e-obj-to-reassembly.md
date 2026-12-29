@@ -26,6 +26,11 @@ Every placed scan appears in exactly one assembly. Unplaced scans have no
 pose. The exporter checks all referenced vertices and triangle indices after
 reading each OBJ and GLB back. The close-ups and cross-sections in
 `review.html` use the original triangles in those same final positions.
+A portable 3D preview uses a separate display copy of each placed scan.
+The reducer contracts edges using [plane quadrics](https://www.cs.cmu.edu/~garland/quadrics/quadrics.html).
+It keeps boundary vertices fixed and rejects face reversals. The fit, its
+measurements and the full models always use the source scans.
+
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to
 inspect its cut. From 0.5.4, **Unusual fit** draws attention to sole links

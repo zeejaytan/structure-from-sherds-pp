@@ -1,0 +1,162 @@
+"""Bounded visual copies, never used for fitting or measurement.
+
+Accumulate plane quadrics (Garland & Heckbert, 1997), then contract short
+low-error edges in independent batches. The candidate lies on its own edge.
+No edge can be introduced between different accessions. Keep open borders
+fixed and refuse contractions which turn a triangle over.
+"""
+
+import numpy as np
+
+from .geometry import Mesh, dot
+
+
+def _cross(v, f):
+    a, b, c = v[f].transpose(1, 0, 2)
+    return np.cross(b-a, c-a)
+
+
+def _compact(v, f, q=None):
+    keep, remap = np.unique(f.ravel(), return_inverse=True)
+    return v[keep], remap.reshape(f.shape).astype(np.int32), q[keep] if q is not None else None
+
+
+def _planes(v, f):
+    normal = _cross(v, f)
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    plane = np.column_stack((normal, -dot(normal, v[f[:, 0]])))
+    q = np.empty((len(v), 4, 4))
+    # Scatter just the ten distinct entries.
+    for i in range(4):
+        for j in range(i+1):
+            value = plane[:, i]*plane[:, j]
+            q[:, j, i] = q[:, i, j] = sum(np.bincount(k, value, minlength=len(v)) for k in f.T)
+    return q
+
+
+def _edges(n, faces):
+    a, b, c = faces.astype(np.int64).T
+    i = np.concatenate((a, b, c))
+    j = np.concatenate((b, c, a))
+    key, count = np.unique(np.minimum(i, j)*n+np.maximum(i, j), return_counts=True)
+    return (key//n).astype(np.int32), (key % n).astype(np.int32), count
+
+
+def _candidates(v, f, q):
+    """Local minima among incident edges, with an exact two-neighbour check."""
+    n = len(v)
+    a, b, count = _edges(n, f)
+    locked = np.zeros(n, bool)
+    locked[a[count != 2]] = locked[b[count != 2]] = True
+    active = ~(locked[a] | locked[b])
+    i, j = a[active], b[active]
+    if not len(i):
+        return None
+    # Minimise (x+t*d)' Q (x+t*d) subject to 0 <= t <= 1.
+    x = np.column_stack((v[i], np.ones(len(i))))
+    d = np.column_stack((v[j]-v[i], np.zeros(len(i))))
+    quad = q[i]+q[j]
+    qd = np.einsum("ijk,ik->ij", quad, d)
+    den = dot(d, qd)
+    t = np.divide(-dot(x, qd), den, out=np.full_like(den, .5), where=den > 1.e-14)
+    x += np.clip(t, 0., 1.)[:, None]*d
+    cost = np.maximum(0., dot(x, np.einsum("ijk,ik->ij", quad, x))) + .001*dot(d, d)
+    # Deterministic ties, including regular planar grids.
+    rank = np.empty(len(i), np.int32)
+    rank[np.argsort(cost, kind="stable")] = np.arange(len(i))
+    best = np.full(n, len(i), np.int32)
+    np.minimum.at(best, i, rank)
+    np.minimum.at(best, j, rank)
+    local = np.flatnonzero((rank == best[i]) & (rank == best[j]))
+    # Avoid choosing two adjacent edges even when they share no endpoint.
+    # This makes the face checks below independent of contraction order.
+    start = np.full(n, len(i), np.int32)
+    start[i[local]] = start[j[local]] = rank[local]
+    near = start.copy()
+    np.minimum.at(near, a, start[b])
+    np.minimum.at(near, b, start[a])
+    pick = local[(near[i[local]] == rank[local]) & (near[j[local]] == rank[local])]
+    pick = pick[np.argsort(rank[pick])]
+    if not len(pick):
+        return None
+    # Count common neighbours, including non-face links. A degree-three
+    # tetrahedron must not collapse to two copies of the same face.
+    from scipy.sparse import csr_matrix
+    adj = csr_matrix((np.ones(2*len(a), np.int8), (np.r_[a, b], np.r_[b, a])), shape=(n, n))
+    left, right = adj[i[pick]], adj[j[pick]]
+    both = left.multiply(right)
+    two = np.diff(both.indptr) == 2
+    loc = np.flatnonzero(two)
+    if len(loc):
+        ends = both.indices[both.indptr[loc, None]+np.arange(2)]
+        two[loc] &= np.asarray(adj[ends[:, 0], ends[:, 1]]).ravel() == 0
+    take = pick[two]
+    return i[take], j[take], x[take, :3]
+
+
+def _contract(v, f, q, wanted):
+    options = _candidates(v, f, q)
+    if options is None or not len(options[0]):
+        return None
+    a, b, xyz = options
+    # Reject a collapse in full if any surviving incident face would flip
+    # or flatten. Each affected face belongs to at most one pair.
+    owner = np.full(len(v), -1, np.int32)
+    owner[a] = owner[b] = np.arange(len(a))
+    affected = owner[f]
+    keep = np.count_nonzero(affected >= 0, axis=1) == 1
+    test = f[keep]
+    shifted = v.copy()
+    shifted[a] = shifted[b] = xyz
+    before, after = _cross(v, test), _cross(shifted, test)
+    bad = dot(before, after) <= 1.e-6*dot(before, before)
+    valid = np.ones(len(a), bool)
+    valid[affected[keep][bad].max(axis=1)] = False
+    use = np.flatnonzero(valid)[:wanted]
+    if not len(use):
+        return None
+    a, b = a[use], b[use]
+    v[a] = xyz[use]
+    q[a] += q[b]
+    link = np.arange(len(v), dtype=np.int32)
+    link[b] = a
+    f = link[f]
+    i, j, k = f.T
+    return _compact(v, f[(i != j) & (j != k) & (k != i)], q)
+
+
+def reduce_mesh(mesh, target):
+    """Reduce one scan in its own frame. Return the achieved count honestly."""
+    if target < 4:
+        raise ValueError("a display budget needs at least four triangles")
+    if len(mesh.f) <= target:
+        return Mesh(mesh.v.copy(), mesh.f.copy())
+    # Exact duplicate coordinates are common at OBJ material breaks and
+    # unindexed STL corners. No distance tolerance or hole filling.
+    v, index = np.unique(mesh.v, axis=0, return_inverse=True)
+    f = index.ravel()[mesh.f].astype(np.int32)
+    normal = _cross(v, f)
+    f = f[dot(normal, normal) > 0]
+    if not len(f):
+        raise ValueError("cannot display a scan with no measurable surface")
+    v, f, _ = _compact(v, f)
+    centre = v.mean(axis=0)
+    v -= centre
+    q = _planes(v, f)
+    while len(f) > target+1:
+        step = _contract(v, f, q, (len(f)-target)//2)
+        if step is None:
+            break
+        v, f, q = step
+    return Mesh(v+centre, f)
+
+
+def triangle_budgets(pieces, budget=68000):
+    """Allocate by physical area with a floor for small and narrow sherds."""
+    if not pieces:
+        return {}
+    areas = np.array([p["area_mm2"] for p in pieces], float)
+    if not np.isfinite(areas).all() or min(areas) <= 0:
+        raise ValueError("missing measured scan area")
+    shares = .65*areas/areas.sum()+.35/len(pieces)
+    return {p["id"]: max(64, int(budget*s)) for p, s in zip(pieces, shares, strict=True)}
