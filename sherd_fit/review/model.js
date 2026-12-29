@@ -372,7 +372,10 @@ function redraw(fast=false) {
 // are absent from the file, even in an editor that shows unreferenced nodes.
 function saveGLB(parts) {
     if (!arrangement && parts.length===models.length) return raw;
-    const tree={asset:doc.asset,scene:0,scenes:[{name:info.label,nodes:[]}],nodes:[],
+    const n=parts.filter(m=>!m.guide).length;
+    const sceneName=info.trial===null ? info.label : n===info.count ? record.description :
+        [info.label,scaleText,caption(n)].join(" · ");
+    const tree={asset:doc.asset,scene:0,scenes:[{name:sceneName,nodes:[]}],nodes:[],
         meshes:[],materials:[],bufferViews:[],accessors:[],buffers:[]};
     const blocks=[];
     let length=0;
@@ -432,7 +435,9 @@ function download(ext) {
         {type:ext==="glb" ? "model/gltf-binary" : "model/obj"});
     const slug=record.title.replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,55).replace(/^-+|-+$/g,"");
     const selection=scope.value==="custom" ? "selected-"+included.size : scope.value;
-    const name=[slug || "Sherd-Fit",info.key,selection,withGuide()?"with-guide":"","preview"]
+    const source=doc.asset.extras.study_sha256;
+    const study=source ? scaleText.slice(0,-1)+"pct-"+source.slice(0,8) : "";
+    const name=[slug || "Sherd-Fit",info.key,study,selection,withGuide()?"with-guide":"","preview"]
         .filter(Boolean).join("-")+"."+ext;
     // Treat a save as a top-level download. Firefox can interpret a
     // link in srcdoc as a blocked attempt to navigate the model frame.

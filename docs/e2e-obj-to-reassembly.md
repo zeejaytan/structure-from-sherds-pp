@@ -99,6 +99,9 @@ still using the rigid motion from its current pose to the comparison
 pose. Report the remaining displacement using moments of the original
 wall samples. Verify the values against direct point displacement.
 Only canvas copies move. The selected GLB and OBJ use the saved poses.
+Browser filenames for mapped pieces include the guide percentage and
+the first eight digits of the study fingerprint. A selected GLB names
+the scene with the count of included sherds.
 See [the comparison method](vessel-study.md#hold-one-section-still).
 From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map

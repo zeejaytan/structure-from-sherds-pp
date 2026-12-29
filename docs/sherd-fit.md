@@ -24,6 +24,10 @@ between layouts. A missing sherd stays absent from that layout and its
 download. Choose **Restore all** to return to the entire active model.
 [How relative movement is measured](vessel-study.md#hold-one-section-still)
 also explains why changing the view never moves a sherd in the export.
+When comparing several guide studies, look for the percentage followed
+by eight characters of the study fingerprint in the download name.
+Use the full SHA-256 in the GLB metadata or OBJ comments to identify
+the original study.
 
 ### Check possible overlaps
 
