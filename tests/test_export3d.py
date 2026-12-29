@@ -1,0 +1,172 @@
+"""Saved motions, missing pieces, independent groups and a separate guide."""
+
+from copy import deepcopy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import trimesh
+
+from sherd_fit.cli import main
+from sherd_fit.engine import inventory_id
+from sherd_fit.export3d import export_model
+from sherd_fit.intake import digest
+from sherd_fit.layouts import choices
+from sherd_fit.models import _TO_GLTF
+from sherd_fit.record import dump
+from sherd_fit.vessel import read_vessel
+
+
+def shift(x, y=0., z=0.):
+    t = np.eye(4)
+    t[:3, 3] = [x, y, z]
+    return t.tolist()
+
+
+def names(path):
+    return set(trimesh.load(path, force="scene", process=False).graph.nodes_geometry)
+
+
+class ExportTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.src = self.root/"input"
+        self.src.mkdir()
+        self.saved, self.vessel, self.guide = [self.root/k for k in ("positions.json", "vessel.json", "g.ply")]
+        trimesh.creation.icosphere(subdivisions=2, radius=5.).export(self.guide)
+        items = []
+        for i in range(6):
+            f = self.src/f"shard-{i}.ply"
+            m = trimesh.creation.icosphere(subdivisions=2, radius=(i+6.)*.1)
+            m.export(f)
+            group = ["A01", "A01", "A02", "A02", None, None][i]
+            status = "placed" if group else ("possible repeat" if i == 5 else "loose")
+            items.append(dict(file=f.name, colour="#b26c44", id=f"S{i+1:03}", group=group,
+                              status=status, pose=shift(i*18.) if group else None,
+                              area_mm2=m.area*100, sha256=digest(f)))
+        groups = [dict(id="A01", members=["S001", "S002"]), dict(id="A02", members=["S003", "S004"])]
+        data = dict(schema="sherd-fit/tray-1", title="</script> & Test", input_units="cm", mm_per_unit=10.,
+                    pieces=items, groups=groups, tray=inventory_id([(p["file"], p["sha256"]) for p in items], "cm"))
+        dump(self.saved, data)
+        self.data = data
+        sections = [dict(g, choice=0, pose=shift(2.), offers=[dict(pose=shift(2.))]) for g in groups[:1]]
+        sections += [dict(groups[1], choice=None, pose=None, offers=[]),
+                     dict(id="S005", members=["S005"], choice=None, pose=None, offers=[])]
+        scans = {p["id"]: dict(section=p["group"] or p["id"], file=p["file"], sha256=p["sha256"]) for p in items}
+        scans["S001"]["pose"], scans["S002"]["pose"] = shift(2.), shift(20.)
+        self.study = dict(schema="sherd-fit/vessel-1", title=data["title"], tray=data["tray"],
+                          input_units="cm", mm_per_unit=10., eligible=5, placements_sha256=digest(self.saved),
+                          reference=read_vessel(self.guide, "cm").info, sections=sections, scans=scans,
+                          trials=[dict(count=2, scale=1.1, selected={"A01": 0}, ambiguous_count=2),
+                                  dict(count=1, scale=1., selected={"S005": 2}, ambiguous_count=0)],
+                          preferred=0, alternative=None, layouts=[{"A01": shift(2.)}, {"S005": shift(9.)}],
+                          stability={"0": {"repeats": [{"count": 2, "poses": {"A02": shift(4., 5.)}}]}})
+        dump(self.vessel, self.study)
+
+    def run_export(self, key, **kwargs):
+        return export_model(self.src, self.root/key, placements=self.saved, progress=lambda msg: None,
+                            layout=key, **kwargs)
+
+    def test_board_reverses_exactly_and_keeps_gaps(self):
+        result = self.run_export("sections")
+        self.assertEqual(len(result["pieces"]), 4)
+        self.assertEqual([p["id"] for p in result["omitted"]], ["S005", "S006"])
+        bounds = {}
+        for p, original in zip(result["pieces"], self.data["pieces"]):
+            delta = np.array(p["pose"])-np.array(original["pose"])
+            k = p["group"]
+            np.testing.assert_allclose(delta[:3, 3], result["offsets_mm"][k])
+            v = trimesh.load(self.src/p["file"], process=False).vertices*10. + np.array(p["pose"])[:3, 3]
+            bounds.setdefault(k, []).append(v)
+        a, b = [np.vstack(vs) for vs in bounds.values()]
+        self.assertGreaterEqual(max((a.min(0)-b.max(0)).max(), (b.min(0)-a.max(0)).max()),
+                                result["display_gap_mm"]-1.e-6)
+        folder = self.root/"sections"
+        expected = {"S001", "S002", "S003", "S004"}
+        for path in ["models/Sections.glb", "Sherds.glb"]:
+            self.assertEqual(names(folder/path), expected)
+        self.assertNotIn(self.data["title"], (folder/"review.html").read_text(encoding="utf8"))
+        self.assertEqual(digest(self.saved), digest(folder/"placements.json"))
+        self.assertLess(result["max_export_error_mm"], .0002)
+        self.assertFalse(result["guide"])
+        self.assertFalse((folder/"With-guide.glb").exists())
+
+    def test_section_only_and_cli(self):
+        dest = self.root/"one"
+        self.assertEqual(main(["export", str(self.src), "--placements", str(self.saved), "--out", str(dest),
+                               "--layout", "A02", "--full-only"]), 0)
+        self.assertEqual(names(dest/"models/A02.glb"), {"S003", "S004"})
+        self.assertFalse((dest/"Sherds.glb").exists())
+        self.assertEqual(json.loads((dest/"export.json").read_text())["offsets_mm"], {})
+        with self.assertRaises(FileExistsError):
+            export_model(self.src, dest, placements=self.saved)
+
+    def test_guide_separate_and_metre_conversion(self):
+        result = self.run_export("map", vessel=self.vessel, reference=self.guide, workers=2)
+        self.assertTrue(result["guide"])
+        folder = self.root/"map"
+        for name in ("models/Surviving.glb", "Sherds.glb"):
+            self.assertEqual(names(folder/name), {"S001", "S002"})
+        for name in ("models/Study.glb", "With-guide.glb"):
+            self.assertEqual(names(folder/name), {"S001", "S002", "Reference_guide"})
+        g = trimesh.load(folder/"models/Study.glb", force="scene", process=False).geometry
+        np.testing.assert_allclose(g["Reference_guide"].extents, [.11, .11, .11], atol=1.e-6)
+        np.testing.assert_allclose(g["S002"].bounds.mean(axis=0) @ _TO_GLTF, [.02, 0., 0.], atol=1.e-6)
+        for f, sha in result["models"].items():
+            self.assertEqual(digest(folder/f), sha)
+        for f, state in result["portable"].items():
+            self.assertEqual(digest(folder/f), state["sha256"])
+
+    def test_other_size_repeat_and_older_receipt(self):
+        self.assertEqual([x.key for x in choices(self.data, self.study)],
+                         ["map", "size-2", "repeat-1-2", "sections", "A01", "A02"])
+        result = self.run_export("size-2", vessel=self.vessel, portable=False)
+        self.assertEqual(result["pieces"][0]["pose"], shift(9.))
+        self.assertFalse(result["guide"])
+        self.assertEqual(names(self.root/"size-2/models/Surviving.glb"), {"S005"})
+        del self.study["layouts"]
+        dump(self.vessel, self.study)
+        self.assertNotIn("size-2", [x.key for x in choices(self.data, self.study)])
+        result = self.run_export("repeat-1-2", vessel=self.vessel, portable=False)
+        self.assertEqual(result["pieces"][0]["pose"], shift(40., 5.))
+        self.assertEqual(result["layout"]["count"], 2)
+        self.assertEqual(names(self.root/"repeat-1-2/models/Surviving.glb"), {"S003", "S004"})
+
+    def test_reject_wrong_guide_units_members_and_partial_maps(self):
+        for change in (lambda s: s["scans"]["S001"].update(pose=shift(2.02)),
+                       lambda s: s.update(placements_sha256="bad"),
+                       lambda s: s.update(mm_per_unit=1.),
+                       lambda s: s["sections"][0].update(members=["S001", "S006"]),
+                       lambda s: s["sections"][0].update(choice=-1),
+                       lambda s: s["layouts"][0].update(A01=shift(3.)),
+                       lambda s: s["scans"]["S006"].update(pose=shift(2.))):
+            study = deepcopy(self.study)
+            change(study)
+            dump(self.vessel, study)
+            with self.assertRaises(ValueError):
+                self.run_export("map", vessel=self.vessel)
+            self.assertFalse((self.root/"map").exists())
+        dump(self.vessel, self.study)
+        with self.assertRaises(ValueError):
+            self.run_export("map", vessel=self.vessel, reference=self.src/"shard-0.ply")
+        with self.assertRaises(ValueError):
+            self.run_export("A01", reference=self.guide)
+        with self.assertRaises(ValueError):
+            self.run_export("unknown")
+        # The omitted files are still part of the source inventory.
+        (self.src/"shard-5.ply").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.run_export("A01")
+
+    def test_never_return_unbounded_geometry(self):
+        with patch("sherd_fit.portable.LIMIT", 100):
+            record = self.run_export("A01")
+        self.assertFalse(record["portable"])
+        self.assertIn("protected edges", record["notice"])
+        self.assertTrue((self.root/"A01/models/A01.glb").is_file())
+        self.assertFalse((self.root/"A01/Sherds.glb").exists())

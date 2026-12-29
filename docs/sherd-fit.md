@@ -5,6 +5,45 @@ physical surface shape. Decoration, catalogue labels and expected forms have
 no vote. A group can be a single joined pair, part of a pot or an entire
 vessel. A tray may yield no safe joins.
 
+## Export a 3D model
+
+A saved layout can be exported without another fit. The full models use
+one object per sherd. The portable viewer can rotate them offline and save
+a display copy of just the visible section or sherd. Empty areas stay open.
+
+```sh
+sherd-fit export SCANS --placements fit/placements.json --layout sections --out separate
+sherd-fit export SCANS --placements fit/placements.json --layout A01 --out first-section
+sherd-fit export SCANS --placements study/placements.json --vessel study/vessel.json --layout map --out mapped
+```
+
+- **sections** spaces the proposed assemblies apart on a display surface.
+  Its spacing is arbitrary. Each section only translates, and the offsets
+  in `export.json` undo the display spacing. **A01** keeps its saved frame.
+- **map** uses the positions in the main map. **turns** selects the separate
+  wall-turn result if available. **size-N** selects another saved size by
+  its one-based row number. **repeat-N-M** selects search M at size N,
+  with M starting at 2. Only saved, nonempty layouts can be exported.
+- On a vessel layout, use `--reference path/to/guide.ply` to include the
+  exact guide as a separate object. The recorded scale applies only to the
+  guide. The object named `Reference_guide` represents the hypothesis.
+- Full-detail GLB files in `models/` use metres with Y up. Their OBJ and
+  matching MTL files use millimetres with Z up. `Surviving` contains only
+  measured sherds. `Study.glb` also contains the optional translucent guide.
+- Open `review.html` to inspect and save a lighter copy. The GLB retains
+  identification colours. The viewer's OBJ has separate uncoloured objects.
+  Orbiting the camera does not change saved positions. The optional guide
+  starts hidden. Turn it on to include it in a download. Use `--full-only`
+  to skip display copies entirely.
+
+A preview simplifies each scan independently using [plane quadrics](https://www.cs.cmu.edu/~garland/quadrics/quadrics.html).
+Its overlay is a simplified copy of the whole drawing. Use the map report
+for marked regions and individual fit readings. The full models retain all
+triangles and are read back to verify membership and position. See the
+[glTF conventions](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+for units and axes. The JSON receipt records file hashes, omitted scans,
+all exported transforms and sampled surface differences in both directions.
+
 ## Before you start
 
 - Use a **single folder** of OBJ, PLY or STL triangle meshes, one sherd per

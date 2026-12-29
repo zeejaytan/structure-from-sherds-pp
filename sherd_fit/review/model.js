@@ -1,0 +1,438 @@
+// One local file. The model is a known indexed GLB subset written by portable.py.
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const set = (id, value) => { $(id).textContent = value; };
+const record = JSON.parse($("record").textContent);
+const info = record.layout;
+const singular = n => n === 1 ? " sherd" : " sherds";
+const caption = n => n.toLocaleString("en") + singular(n);
+const scaleText = info.scale === null ? "" : Number((info.scale * 100).toFixed(3)) + "%";
+document.title = record.title + " · " + info.label + " · Sherd Fit";
+set("title", record.title);
+set("kind", info.trial === null ? info.label : info.label + "   /   " + scaleText);
+set("headline", info.trial === null ? caption(info.count) :
+    info.count + " of " + record.eligible + " sherds");
+set("meaning", record.meaning);
+if (info.ambiguous || info.repeat !== null) {
+    $("uncertain").hidden = false;
+    set("uncertain", info.repeat !== null ? "This is a repeat search. Other searches can put pieces elsewhere." :
+        caption(info.ambiguous) + (info.ambiguous === 1 ? " has" : " have") + " other plausible positions.");
+}
+if (record.notice) {
+    $("notice").hidden = false;
+    set("notice", record.notice);
+}
+const stats = Object.entries(record.display_check.objects).filter(([k]) => k !== "Reference_guide").map(([, x]) => x);
+const total = name => stats.reduce((n, x) => n + x[name], 0).toLocaleString("en");
+set("quality", total("source_faces") + " source triangles in the sherds. " + total("display_faces") +
+    " triangles in the display copy.");
+const errors = stats.flatMap(x => [x.source_to_copy, x.copy_to_source]);
+const up = n => (Math.ceil(n * 100) / 100).toFixed(2);
+set("accuracy", "Across " + record.display_check.samples_each_way.toLocaleString("en") +
+    " samples per sherd in each direction, 95% on every piece were within " +
+    up(Math.max(...errors.map(x => x.p95_mm))) + " mm of the other surface. Largest sampled distance " +
+    up(Math.max(...errors.map(x => x.max_mm))) + " mm. Unsampled areas can differ more.");
+set("full", Object.keys(record.models).join("\n"));
+set("omitted-label", "Omitted from this model · " + record.omitted.length);
+set("omitted", record.omitted.map(p => p.id + "   " + p.file +
+    (p.status === "placed" ? "" : " (" + p.status + ")")).join("\n") || "No scans omitted.");
+$("omitted").style.whiteSpace = "pre-line";
+if (!$("binary").textContent.trim()) {
+    set("loading", record.notice || "Use the full model files in the export folder.");
+    $("controls").hidden = $("inventory").hidden = true;
+    document.querySelectorAll(".viewbar, #zoom, .scale, #keys, canvas").forEach(x => { x.hidden = true; });
+    return;
+}
+
+const raw = Uint8Array.from(atob($("binary").textContent.trim()), x => x.charCodeAt(0));
+const header = new DataView(raw.buffer);
+const docSize = header.getUint32(12, true);
+const doc = JSON.parse(new TextDecoder().decode(raw.subarray(20, 20 + docSize)));
+const bin = 28 + docSize;
+function readArray(index) {
+    const a = doc.accessors[index], v = doc.bufferViews[a.bufferView];
+    const Type = {5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array}[a.componentType];
+    return new Type(raw.buffer, bin + v.byteOffset, v.byteLength / Type.BYTES_PER_ELEMENT);
+}
+function frame(arr, scale) {
+    const out = new Float32Array(arr.length);
+    for (let j = 0; j < arr.length; j += 3) {
+        out[j] = arr[j] * scale;
+        out[j+1] = -arr[j+2] * scale;
+        out[j+2] = arr[j+1] * scale;
+    }
+    return out;
+}
+const models = doc.nodes.map((node, i) => {
+    const part = doc.meshes[node.mesh].primitives[0];
+    const v = frame(readArray(part.attributes.POSITION), 1000);
+    const normal = frame(readArray(part.attributes.NORMAL), 1);
+    const hex = node.extras.colour;
+    const rgb = [1,3,5].map(offset => parseInt(hex.slice(offset, offset+2), 16));
+    return {i, name: node.name, group: node.extras.section || "", v, normal, hex, rgb,
+        f: readArray(part.indices), projected: new Float32Array(4*v.length/3),
+        guide: node.extras.role === "hypothesis"};
+});
+const guide = models.find(m => m.guide);
+const pieces = models.filter(m => !m.guide);
+const items = new Map(record.pieces.map(p => [p.id, p]));
+const scope = $("scope");
+const sections = Array.from(new Set(pieces.map(m => m.group).filter(Boolean))).sort();
+const board = info.key === "sections";
+const selectedGroup = () => scope.value;
+const visible = () => pieces.filter(m => !selectedGroup() || m.group === scope.value || m.name === scope.value);
+const withGuide = () => Boolean(guide && $("guide").checked);
+const shown = () => withGuide() ? visible().concat(guide) : visible();
+const canvas = $("surface");
+const ctx = canvas.getContext("2d", {alpha:true});
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+let yaw, pitch, centre, pixels, panX, panY, focused = null, owner, lastView;
+const views = {home: board ? [0, 60] : [14, 37], top:[0,90], front:[0,0], side:[90,0], below:[0,-90]};
+function axes() {
+    const a = yaw * Math.PI/180, b = pitch * Math.PI/180;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    return [[ca,sa,0],[sa*sb,-ca*sb,-cb],[sa*cb,-ca*cb,sb]];
+}
+function orient(key) {
+    lastView = key;
+    document.querySelectorAll("[data-view]").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.view === key));
+    });
+    if (key) [yaw, pitch] = views[key];
+}
+function fit() {
+    const basis = axes(), lo = [Infinity,Infinity,Infinity], hi = lo.map(v => -v);
+    // Leave space for a guide when switching between a map and its overlay.
+    const target = !selectedGroup() && guide ? models : shown();
+    for (const {v} of target) {
+        for (let k = 0; k < 3; k++) {
+            const r = basis[k];
+            for (let i = 0; i < v.length; i += 3) {
+                const x = v[i]*r[0] + v[i+1]*r[1] + v[i+2]*r[2];
+                if (x < lo[k]) lo[k] = x;
+                if (x > hi[k]) hi[k] = x;
+            }
+        }
+    }
+    const mid = lo.map((x,i) => (x + hi[i])/2);
+    centre = [0,1,2].map(i => mid[0]*basis[0][i] + mid[1]*basis[1][i] + mid[2]*basis[2][i]);
+    pixels = Math.min(canvas.clientWidth*.86/Math.max(.01, hi[0]-lo[0]),
+        (canvas.clientHeight-106)*.91/Math.max(.01, hi[1]-lo[1]));
+    panX = 0;
+    panY = 5;
+    redraw();
+}
+
+// Orthographic triangle rasterisation with depth testing, including on
+// workstations with WebGL disabled. The guide has a second depth buffer.
+function drawMesh(m, target, basis, w, h, s, tx, ty) {
+    const {v, normal:n, projected:p, f} = m;
+    const [u,d,t] = basis;
+    const {depth, labels, light} = target;
+    for (let i = 0, j = 0; i < v.length; i+=3, j+=4) {
+        const x = v[i]-centre[0], y = v[i+1]-centre[1], z = v[i+2]-centre[2];
+        p[j] = (u[0]*x+u[1]*y+u[2]*z)*s+tx;
+        p[j+1] = (d[0]*x+d[1]*y+d[2]*z)*s+ty;
+        p[j+2] = (t[0]*x+t[1]*y+t[2]*z)*s;
+        const nx = n[i]*u[0]+n[i+1]*u[1]+n[i+2]*u[2];
+        const ny = n[i]*d[0]+n[i+1]*d[1]+n[i+2]*d[2];
+        const nz = n[i]*t[0]+n[i+1]*t[1]+n[i+2]*t[2];
+        const lum = (nz < 0 ? -1 : 1)*(-.4*nx-.52*ny+.745*nz);
+        p[j+3] = .65 + .39*Math.max(0,lum) + .07*Math.abs(nz);
+    }
+    for (let i = 0; i < f.length; i+=3) {
+        const a = f[i]*4, b = f[i+1]*4, c = f[i+2]*4;
+        const ax = p[a], ay = p[a+1], az = p[a+2], al = p[a+3];
+        const bx = p[b], by = p[b+1], cx = p[c], cy = p[c+1];
+        const x0 = Math.max(0,Math.ceil(Math.min(ax,bx,cx)));
+        const x1 = Math.min(w-1,Math.floor(Math.max(ax,bx,cx)));
+        const y0 = Math.max(0,Math.ceil(Math.min(ay,by,cy)));
+        const y1 = Math.min(h-1,Math.floor(Math.max(ay,by,cy)));
+        if (x0 > x1 || y0 > y1) continue;
+        const dx = bx-ax, dy = by-ay, ex = cx-ax, ey = cy-ay;
+        const det = dx*ey-dy*ex;
+        if (Math.abs(det)<1e-9) continue;
+        const du = ey/det, dv = -dy/det, dz = p[b+2]-az, ez = p[c+2]-az;
+        const dl = p[b+3]-al, el = p[c+3]-al;
+        for (let y=y0; y<=y1; y++) {
+            let u=(x0-ax)*du-(y-ay)*ex/det;
+            let v=(x0-ax)*dv+(y-ay)*dx/det;
+            let j=y*w+x0;
+            for (let x=x0; x<=x1; x++,j++,u+=du,v+=dv) {
+                if (u < -1e-6 || v < -1e-6 || u+v > 1.000001) continue;
+                const z=az+u*dz+v*ez;
+                if (z>depth[j]) {
+                    depth[j]=z;
+                    light[j]=al+u*dl+v*el;
+                    labels[j]=m.i+1;
+                }
+            }
+        }
+    }
+}
+const buffer = len => ({depth:new Float32Array(len).fill(-Infinity), labels:new Uint16Array(len),
+    light:new Float32Array(len)});
+function paint(fast) {
+    const cw=canvas.clientWidth, ch=canvas.clientHeight;
+    if (cw < 1 || ch < 1 || !centre) return;
+    const ratio=Math.min(fast ? .72 : Math.max(1.45,devicePixelRatio),
+        Math.sqrt((fast ? 390000 : 3300000)/(cw*ch)));
+    const w=Math.max(1,Math.round(cw*ratio)),h=Math.max(1,Math.round(ch*ratio));
+    if (canvas.width !== w) canvas.width=w;
+    if (canvas.height !== h) canvas.height=h;
+    const s=pixels*ratio, tx=w/2+panX*ratio, ty=h/2+panY*ratio, basis=axes();
+    const clay=buffer(w*h), overlay=withGuide() ? buffer(w*h) : null;
+    for (const m of shown()) drawMesh(m, m.guide ? overlay : clay, basis,w,h,s,tx,ty);
+    owner=clay.labels;
+    const pic=ctx.createImageData(w,h), rgba=pic.data, z=clay.depth;
+    const palette=models.map(m => $("clay").checked && !m.guide ? [200,138,99] : m.rgb);
+    const opacity=Number($("alpha").value)/100;
+    const stride=Math.max(2,Math.round(3.4*ratio));
+    for (let i=0,j=0;i<owner.length;i++,j+=4) {
+        const id=owner[i];
+        if (id) {
+            let l=clay.light[i];
+            if (owner[i-1] !== id || owner[i-w] !== id) l*=.7;
+            if (!fast) {
+                const shadow=Math.max(0,z[i-stride]-z[i],z[i-w*stride]-z[i],
+                    z[i+stride]-z[i],z[i+w*stride]-z[i]);
+                if (shadow>1) l*=1-.21*Math.min(1,(shadow-1)/(stride*2));
+            }
+            if (focused && focused.i+1 !== id) l*=.62;
+            const c=palette[id-1];
+            rgba[j]=l*c[0];rgba[j+1]=l*c[1];rgba[j+2]=l*c[2];rgba[j+3]=255;
+        }
+        if (overlay && overlay.labels[i] && overlay.depth[i]>z[i]) {
+            const a=id ? opacity*.84 : 1, b=1-a;
+            const c=palette[guide.i], l=overlay.light[i];
+            for(let k=0;k<3;k++) rgba[j+k]=b*rgba[j+k]+a*l*c[k];
+            if (!id) rgba[j+3]=255*opacity;
+        }
+    }
+    ctx.putImageData(pic,0,0);
+    const want=Math.min(98,cw*.21)/pixels;
+    const step=10**Math.floor(Math.log10(want));
+    const mm=step*(want>=5*step?5:want>=2*step?2:1);
+    $("mark").style.width=mm*pixels+"px";
+    set("distance",Number(mm.toPrecision(5))+" mm");
+    $("loading").hidden=true;
+}
+let frameId=0, settle;
+function redraw(fast=false) {
+    if (frameId) cancelAnimationFrame(frameId);
+    clearTimeout(settle);
+    frameId=requestAnimationFrame(() => {frameId=0;paint(fast);});
+    if (fast) settle=setTimeout(() => redraw(),135);
+}
+
+// A partial download rebuilds the scene and binary ranges. Hidden pieces
+// are absent from the file, even in an editor that shows unreferenced nodes.
+function saveGLB(parts) {
+    if (parts.length===models.length) return raw;
+    const tree={asset:doc.asset,scene:0,scenes:[{name:info.label,nodes:[]}],nodes:[],
+        meshes:[],materials:[],bufferViews:[],accessors:[],buffers:[]};
+    const blocks=[];
+    let length=0;
+    function include(index) {
+        const a=doc.accessors[index], view=doc.bufferViews[a.bufferView];
+        const id=tree.accessors.length;
+        tree.accessors.push({...a,bufferView:id});
+        tree.bufferViews.push({...view,byteOffset:length});
+        const size=(view.byteLength+3)&~3;
+        blocks.push(raw.subarray(bin+view.byteOffset,bin+view.byteOffset+size));
+        length+=size;
+        return id;
+    }
+    parts.forEach((part,k) => {
+        const node=doc.nodes[part.i], mesh=doc.meshes[node.mesh], p=mesh.primitives[0];
+        tree.scenes[0].nodes.push(k);
+        tree.nodes.push({...node,mesh:k});
+        tree.materials.push(doc.materials[p.material]);
+        const attributes={POSITION:include(p.attributes.POSITION),NORMAL:include(p.attributes.NORMAL)};
+        tree.meshes.push({...mesh,primitives:[{...p,material:k,attributes,indices:include(p.indices)}]});
+    });
+    tree.buffers.push({byteLength:length});
+    const json=new TextEncoder().encode(JSON.stringify(tree)), size=(json.length+3)&~3;
+    const out=new Uint8Array(28+size+length);
+    const meta=new DataView(out.buffer);
+    [0x46546c67,2,out.length,size,0x4e4f534a].forEach((x,i) => meta.setUint32(i*4,x,true));
+    out.fill(32,20,20+size);
+    out.set(json,20);
+    meta.setUint32(20+size,length,true);
+    meta.setUint32(24+size,0x004e4942,true);
+    let offset=28+size;
+    for (const block of blocks) {out.set(block,offset);offset+=block.length;}
+    return out;
+}
+function saveOBJ(parts) {
+    const text=["# Sherd Fit. Display copy. Millimetres, Z up. Gaps left open."];
+    let offset=1;
+    for (const {name,v,f,guide} of parts) {
+        if (guide) text.push("# Hypothetical reference only");
+        text.push("o "+name,"g "+name);
+        for (let i=0;i<v.length;i+=3) {
+            text.push("v "+v[i].toFixed(6)+" "+v[i+1].toFixed(6)+" "+v[i+2].toFixed(6));
+        }
+        for (let i=0;i<f.length;i+=3) text.push("f "+(offset+f[i])+" "+(offset+f[i+1])+" "+(offset+f[i+2]));
+        offset+=v.length/3;
+    }
+    return text.join("\n")+"\n";
+}
+function download(ext) {
+    const nodes=shown();
+    const file=new Blob([ext==="glb" ? saveGLB(nodes) : saveOBJ(nodes)],
+        {type:ext==="glb" ? "model/gltf-binary" : "model/obj"});
+    const slug=record.title.replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,55).replace(/^-+|-+$/g,"");
+    const name=[slug || "Sherd-Fit",info.key,scope.value,withGuide()?"with-guide":"","preview"]
+        .filter(Boolean).join("-")+"."+ext;
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(file);a.download=name;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href),45000);
+    $("saved").hidden=false;
+    set("saved","Download prepared · "+name);
+}
+$("glb").onclick=() => download("glb");
+$("obj").onclick=() => download("obj");
+
+function addChoice(name,label,group=scope) {
+    const option=document.createElement("option");
+    option.value=name;option.textContent=label;
+    group.append(option);
+}
+function category(label) {
+    const group=document.createElement("optgroup");
+    group.label=label;scope.append(group);
+    return group;
+}
+addChoice("", "All "+caption(pieces.length));
+if (sections.length>1 || (sections.length && pieces.some(m => !m.group))) {
+    const group=category("Joined sections");
+    for (const key of sections) addChoice(key, key+" · "+caption(pieces.filter(m => m.group===key).length),group);
+}
+const singles=category("Individual sherds");
+for (const m of pieces) {
+    const caption=m.name+" · "+items.get(m.name).file;
+    addChoice(m.name,caption,singles);
+    const b=document.createElement("button"), dot=document.createElement("i"), title=document.createElement("span");
+    b.dataset.piece=m.name;
+    dot.style.backgroundColor=m.hex;title.textContent=caption;
+    b.append(dot,title);
+    if (m.group) {
+        const group=document.createElement("strong");group.textContent=m.group;b.append(group);
+    }
+    b.onclick=() => {
+        if (!visible().includes(m)) changeScope("");
+        select(m);
+    };
+    $("list").append(b);
+}
+function select(m) {
+    focused=focused === m ? null : m;
+    $("pick").hidden=!focused;
+    if (focused) {
+        $("swatch").style.backgroundColor=m.hex;
+        set("selected",m.name+" · "+items.get(m.name).file+(m.group ? " · "+m.group : ""));
+        $("only").hidden=visible().length<2;
+    }
+    for (const button of $("list").children) {
+        button.setAttribute("aria-pressed",String(button.dataset.piece===focused?.name));
+    }
+    redraw();
+}
+function update() {
+    const count=visible().length;
+    set("summary",caption(count)+(withGuide() ? " + guide" : " · no guide"));
+    $("level").hidden=!withGuide();
+    $("saved").hidden=true;
+}
+function changeScope(value) {
+    scope.value=value;
+    select(null);update();fit();
+}
+$("only").onclick=() => {if (focused) changeScope(focused.name);};
+$("clear").onclick=() => select(null);
+scope.onchange=() => changeScope(scope.value);
+$("clay").onchange=() => redraw();
+$("guide-box").hidden=!guide;
+if (guide) {
+    set("guide-caption",record.reference.file+" · "+scaleText+" · separate object");
+    $("guide").onchange=() => {update();if (scope.value) fit();else redraw();};
+    $("alpha").oninput=() => {set("amount",$("alpha").value+"%");redraw(true);};
+}
+function zoom(f,x=0,y=0) {
+    const next=clamp(pixels*f,.0001,100000);
+    panX=x+(panX-x)*next/pixels;panY=y+(panY-y)*next/pixels;
+    pixels=next;
+    redraw(true);
+}
+function rotate(x,y) {
+    if (lastView) orient(null);
+    yaw-=x;pitch=clamp(pitch+y,-90,90);
+    redraw(true);
+}
+function view(key) {orient(key);fit();}
+document.querySelectorAll("[data-view]").forEach(b => {b.onclick=() => view(b.dataset.view);});
+$("plus").onclick=() => zoom(1.26);
+$("minus").onclick=() => zoom(1/1.26);
+$("fit").onclick=fit;
+canvas.addEventListener("wheel",e => {
+    e.preventDefault();
+    const r=canvas.getBoundingClientRect();
+    const delta=e.deltaY*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? r.height : 1);
+    zoom(Math.exp(clamp(-delta*.0016,-.45,.45)), e.clientX-r.left-r.width/2, e.clientY-r.top-r.height/2);
+},{passive:false});
+canvas.onkeydown=e => {
+    const action={
+        ArrowLeft:()=>rotate(-8,0),ArrowRight:()=>rotate(8,0),
+        ArrowUp:()=>rotate(0,8),ArrowDown:()=>rotate(0,-8),
+        "+":()=>zoom(1.18),"=":()=>zoom(1.18),"-":()=>zoom(1/1.18),
+        Home:()=>view("home"),Escape:()=>select(null)
+    }[e.key];
+    if (action) {e.preventDefault();action();}
+};
+const pointers=new Map();
+let click=null;
+function pair() {
+    const [a,b]=Array.from(pointers.values());
+    return [(a.x+b.x)*.5,(a.y+b.y)*.5,Math.hypot(a.x-b.x,a.y-b.y)];
+}
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    click=pointers.size===1 && e.button===0 ? [e.clientX,e.clientY] : null;
+};
+canvas.onpointermove=e => {
+    if (!pointers.has(e.pointerId)) return;
+    const old=pointers.get(e.pointerId), before=pointers.size===2 ? pair() : null;
+    const dx=e.clientX-old.x,dy=e.clientY-old.y;
+    if (click && Math.hypot(e.clientX-click[0],e.clientY-click[1])<3) return;
+    click=null;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (before) {
+        const [x,y,s]=pair();
+        panX+=x-before[0];panY+=y-before[1];
+        const r=canvas.getBoundingClientRect();
+        zoom(clamp(s/Math.max(before[2],1),.7,1.5),x-r.left-r.width/2,y-r.top-r.height/2);
+    } else if (e.shiftKey || (e.buttons&6)) {
+        panX+=dx;panY+=dy;redraw(true);
+    } else rotate(dx*.42,dy*.42);
+};
+canvas.onpointerup=e => {
+    if (click && owner) {
+        const rect=canvas.getBoundingClientRect();
+        const x=Math.floor((e.clientX-rect.left)*canvas.width/rect.width);
+        const y=Math.floor((e.clientY-rect.top)*canvas.height/rect.height);
+        select(models[owner[y*canvas.width+x]-1] || null);
+    }
+    click=null;pointers.delete(e.pointerId);redraw();
+};
+canvas.onlostpointercapture=canvas.onpointercancel=e => {
+    if (pointers.delete(e.pointerId)) {click=null;redraw();}
+};
+canvas.ondblclick=fit;
+select(null);update();view("home");
+new ResizeObserver(() => fit()).observe($("stage"));
+})();

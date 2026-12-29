@@ -492,6 +492,10 @@ def map_vessel(source, out, *, placements, reference, reference_units, sizes=DEF
         tray = prepare_tray(source, data, workers, progress)
         trials = compare_vessel(tray, vessel, scales, tolerance, workers, progress)
         record = report_record(tray, vessel, trials, tolerance, time.monotonic()-started)
+        # The selected rank alone cannot recover a body pose at another
+        # size. Preserve all accepted rigid motions, including empty maps.
+        record["layouts"] = [{k: t["offers"][k][j]["pose"] for k, j in t["selected"].items()}
+                             for t in trials]
         record["placements_sha256"] = saved
         record["stability"] = recheck(tray, vessel, trials, record, workers, progress)
         export_studies(source, folder, data, vessel, record, workers, glb, progress)

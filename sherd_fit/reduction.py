@@ -122,7 +122,10 @@ def _contract(v, f, q, wanted):
     options = _candidates(v, f, q)
     if options is None or not len(options[0]):
         return None
-    a, b, xyz = (item[:wanted] for item in options)
+    # Re-rank neighbours often. Accepting every local minimum in one
+    # pass spends detail too quickly along rolled rims and thin edges.
+    limit = min(wanted, max(1, int(len(options[0])*.35)))
+    a, b, xyz = (item[:limit] for item in options)
     v[a] = xyz
     q[a] += q[b]
     link = np.arange(len(v), dtype=np.int32)
@@ -158,7 +161,7 @@ def reduce_mesh(mesh, target):
     return Mesh(v+centre, f)
 
 
-def triangle_budgets(pieces, budget=68000):
+def triangle_budgets(pieces, budget=94000):
     """Allocate by physical area with a floor for small and narrow sherds."""
     if not pieces:
         return {}

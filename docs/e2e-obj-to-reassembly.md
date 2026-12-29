@@ -30,6 +30,12 @@ A portable 3D preview uses a separate display copy of each placed scan.
 The reducer contracts edges using [plane quadrics](https://www.cs.cmu.edu/~garland/quadrics/quadrics.html).
 It keeps boundary vertices fixed and rejects face reversals. The fit, its
 measurements and the full models always use the source scans.
+From 0.6, [export a saved layout](sherd-fit.md#export-a-3d-model) without a
+new fit. Match the placement fingerprint, check every moved member against
+its section and read back each exported object. Independent sections get
+recorded display offsets. New guide studies save motions for every tested
+size, including explicit empty layouts. Earlier maps can still export their
+saved main, wall-turn and repeat positions.
 
 **Joins** ranks the measured cuts across the tray. Each signed median
 requires at least six lines with facing edges. Select the reading to

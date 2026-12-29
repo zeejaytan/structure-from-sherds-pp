@@ -66,7 +66,7 @@ class DisplayTests(unittest.TestCase):
 
     def test_budget(self):
         pieces = [dict(id="a", area_mm2=.01), dict(id="b", area_mm2=100.)]
-        values = triangle_budgets(pieces)
+        values = triangle_budgets(pieces, 68000)
         self.assertGreater(values["b"], values["a"])
         self.assertGreater(values["a"], 5000)
         self.assertLessEqual(sum(values.values()), 68000)

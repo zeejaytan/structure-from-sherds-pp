@@ -17,11 +17,13 @@ def arguments():
     fit = modes.add_parser("assemble", help="find separate assemblies and unmatched scans")
     rebuild = modes.add_parser("rebuild", help="recreate models from placements without fitting again")
     mapping = modes.add_parser("map", help="place existing sections and loose sherds on a vessel hypothesis")
-    for sub in (fit, rebuild, mapping):
+    export = modes.add_parser("export", help="export one saved 3D layout without fitting again")
+    for sub in (fit, rebuild, mapping, export):
         sub.add_argument("source", type=Path, help="folder of scans, one OBJ, PLY or STL per sherd")
         sub.add_argument("--out", type=Path, required=True, help="new result directory")
         sub.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1),
                          help="parallel workers (default up to 4)")
+    for sub in (fit, rebuild, mapping):
         sub.add_argument("--no-glb", dest="glb", action="store_false", help="write OBJ and MTL only")
     fit.add_argument("--units", choices=("mm", "cm", "m", "in"), required=True,
                      help="length unit shared by every input mesh")
@@ -30,7 +32,7 @@ def arguments():
     for sub in (fit, mapping):
         sub.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard",
                          help="report resolution only, default standard")
-    for sub in (rebuild, mapping):
+    for sub in (rebuild, mapping, export):
         sub.add_argument("--placements", type=Path, required=True, help="original placements.json")
     mapping.add_argument("--reference", type=Path, required=True, help="vessel mesh outside the scan folder")
     mapping.add_argument("--reference-units", choices=("mm", "cm", "m", "in"), required=True,
@@ -42,6 +44,11 @@ def arguments():
     mapping.add_argument("--regions", type=Path, help="regions JSON saved with Edit guide areas")
     mapping.add_argument("--ignore-marked", action="store_true",
                          help="search only unmarked triangles of a PLY with a guessed vertex field")
+    export.add_argument("--vessel", type=Path, help="saved vessel.json for a guide layout")
+    export.add_argument("--layout", help="sections, A01, map, turns, size-N or repeat-N-M (one-based)")
+    export.add_argument("--reference", type=Path, help="also include the unchanged guide as a separate object")
+    export.add_argument("--full-only", dest="portable", action="store_false",
+                        help="write full GLB and OBJ only, without the portable inspection copy")
     return parser
 
 
@@ -56,7 +63,9 @@ def main(argv=None):
         os.environ[name] = "1"
     from .workbench import assemble, rebuild
     try:
-        if command == "map":
+        if command == "export":
+            from .export3d import export_model as action
+        elif command == "map":
             from .mapping import map_vessel as action
         else:
             action = assemble if command == "assemble" else rebuild
