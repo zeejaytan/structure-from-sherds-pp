@@ -69,14 +69,20 @@ def _constraints(indices, fit, left, right, common=None):
     return hess, rhs, mat[:len(x)].T @ c, c.sum(), c @ diff[:len(x)]
 
 
-def refine(group, indices, iterations=12, estimate_gap=False):
+def refine(group, indices, iterations=12, estimate_gap=False, *, fixed=()):
     # Hold one sherd fixed to remove the six unconstrained motions of the
     # pot. Estimate increments about the group, never the scanner origin.
-    anchor = max(group.poses, key=lambda i: indices[i].scan.area)
-    origin = move(group.poses[anchor], indices[anchor].edge.p.mean(axis=0))
+    if fixed:
+        free = sorted(group.poses.keys() - set(fixed))
+        if not free:
+            return
+        centre = free[0]
+    else:
+        centre = max(group.poses, key=lambda i: indices[i].scan.area)
+        free = sorted(i for i in group.poses if i != centre)
+    origin = move(group.poses[centre], indices[centre].edge.p.mean(axis=0))
     shift = rigid(np.eye(3), -origin)
     poses = {i: shift @ pose for i, pose in group.poses.items()}
-    free = sorted(i for i in poses if i != anchor)
     blocks = {i: slice(6*k, 6*k+6) for k, i in enumerate(free)}
     common = .12 if estimate_gap else None
     for _ in range(iterations):
@@ -91,7 +97,7 @@ def refine(group, indices, iterations=12, estimate_gap=False):
                 h[-1, -1] += mass * weight * 1.002
                 v[-1] += (residual + mass*.002*(.12-common))*weight
             for i, sign in ((f.i, 1), (f.j, -1)):
-                if i == anchor:
+                if i not in blocks:
                     continue
                 h[blocks[i], blocks[i]] += b * weight
                 v[blocks[i]] += sign * c * weight
@@ -99,7 +105,7 @@ def refine(group, indices, iterations=12, estimate_gap=False):
                     h[blocks[i], -1] += sign * cross * weight
                     h[-1, blocks[i]] += sign * cross * weight
                 other = f.j if i == f.i else f.i
-                if other != anchor:
+                if other in blocks:
                     h[blocks[i], blocks[other]] -= b * weight
         step = np.linalg.solve(h, v)
         if estimate_gap:
@@ -115,5 +121,8 @@ def refine(group, indices, iterations=12, estimate_gap=False):
         if np.max(abs(step)) < .0005:
             break
     for i in poses:
-        poses[i][:3, 3] += origin
+        if i in fixed:
+            poses[i] = group.poses[i]
+        else:
+            poses[i][:3, 3] += origin
     group.poses = poses

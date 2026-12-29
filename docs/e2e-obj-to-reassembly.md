@@ -22,6 +22,15 @@ against two or more neighbours. Its evidence is contact area in mm².
 The display axis is chosen only after fitting. No axes, manually
 selected bases, correct answers, or pot count are inputs to this route.
 
+The experimental `corners.attach` check looks for a loose sherd that spans
+two neighbours. Inspired by [Drost et al. (2010)](https://doi.org/10.1109/CVPR.2010.5540108),
+it matches oriented point pairs. Each pair in the assembly must cross
+from one exposed break to another. It uses the local wall and a 6–23 mm
+chord to predict a rigid pose. Agreement of those predictions only prompts
+a test. The group stays fixed and the new scan alone can move. Two
+distinctive fracture contacts must survive the final measurement. Competing
+placements are withheld. This search runs separately during evaluation.
+
 Every placed scan appears in exactly one assembly. Unplaced scans have no
 pose. The exporter checks all referenced vertices and triangle indices after
 reading each OBJ and GLB back. The close-ups and cross-sections in
