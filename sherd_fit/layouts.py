@@ -56,6 +56,82 @@ def _maps(study):
             yield from layout(i, f"repeat-{i+1}-{j+2}", f"Search {j+2}", j)
 
 
+def unresolved_flags(data):
+    """Warnings in this saved assembly without a check at the same pose."""
+    flags = data.get("link_review", {}).get("flagged", [])
+    if not flags:
+        return []
+    review = data.get("review", {})
+    checked = set(review.get("checked", []))
+    positions = review.get("positions", {})
+    kept = {c["id"] for g in data["groups"] for c in g.get("contacts", [])
+            if c["id"] in checked and c.get("pose_id") and positions.get(c["id"]) == c["pose_id"]}
+    return sorted(set(flags) - kept)
+
+
+def separated_sections(data):
+    """Give every originally placed sherd one display slot after withholding flags.
+
+    Only a bridge may be withheld. A group of one retains its accession.
+    Splitting changes presentation only, never the source group or scan.
+    """
+    flagged = set(unresolved_flags(data))
+    if not flagged:
+        raise ValueError("no unchecked unusual joins to separate")
+    members = {}
+    remaining = flagged.copy()
+    for group in data["groups"]:
+        key = group["id"]
+        items = set(group["members"])
+        if len(items) != len(group["members"]) or len(items) < 2 or items.intersection(members):
+            raise ValueError("invalid source group membership")
+        graph = {i: set() for i in items}
+        cuts = []
+        for c in group["contacts"]:
+            a, b = c["a"], c["b"]
+            if a not in items or b not in items or a == b or c["id"] != "-".join(sorted((a, b))):
+                raise ValueError("invalid contact in the source group")
+            if c["id"] in flagged:
+                if c["id"] not in remaining or c["alternate"] is not False:
+                    raise ValueError("only a unique sole link can be separated")
+                remaining.remove(c["id"])
+                cuts.append((a, b))
+            else:
+                graph[a].add(b)
+                graph[b].add(a)
+
+        blocks = []
+        unseen = items.copy()
+        while unseen:
+            todo = [min(unseen)]
+            block = set()
+            while todo:
+                a = todo.pop()
+                if a in unseen:
+                    unseen.remove(a)
+                    block.add(a)
+                    todo.extend(graph[a] & unseen)
+            blocks.append(sorted(block))
+        if len(blocks) != len(cuts)+1:
+            raise ValueError("the flagged joins do not divide this assembly as recorded")
+        # Check that reinstating the cuts would recover precisely one group.
+        owner = {m: j for j, block in enumerate(blocks) for m in block}
+        forest = list(range(len(blocks)))
+        for a, b in cuts:
+            left, right = forest[owner[a]], forest[owner[b]]
+            if left == right:
+                raise ValueError("a flagged join still has another connection")
+            forest = [left if x == right else x for x in forest]
+        for j, block in enumerate(sorted(blocks, key=lambda v: (-len(v), v[0])), 1):
+            label = key if not cuts else f"{key}.{j}"
+            if len(block) == 1:
+                label = block[0]
+            members.update((m, label) for m in block)
+    if remaining:
+        raise ValueError("an unusual join is absent from the saved contacts")
+    return members
+
+
 def choices(data, study=None):
     """All available *nonempty* layouts, in display order."""
     try:
@@ -70,6 +146,9 @@ def choices(data, study=None):
             results.append(Layout("sections", "Sections laid apart", sum(len(g["members"]) for g in groups)))
         for group in groups:
             results.append(Layout(group["id"], "Section "+group["id"], len(group["members"])))
+        if groups and unresolved_flags(data):
+            results.append(Layout("separate-flags", "Separate unchecked unusual joins",
+                                  sum(len(g["members"]) for g in groups)))
         return results
     except (KeyError, IndexError, TypeError, AttributeError, OverflowError) as exc:
         raise ValueError("invalid 3D export record") from exc
@@ -87,5 +166,5 @@ def choose(data, study, key):
         if layout.key == key:
             return layout
     if key == "sections" and len(data["groups"]) == 1:
-        return options[-1]
+        return next(o for o in options if o.key == data["groups"][0]["id"])
     raise ValueError("choose an available 3D layout. Saved choices: "+", ".join(x.key for x in options))

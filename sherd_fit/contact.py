@@ -89,6 +89,8 @@ class Contact:
     centre: np.ndarray | None = None
     face_score: float = 0.
     overlap: float = 0.
+    thickness_delta_mm: float | None = None
+    fracture_angle_deg: float | None = None
     frame: np.ndarray | None = None
     thickness: float = 0.
     offsets: np.ndarray | None = None

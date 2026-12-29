@@ -44,6 +44,19 @@ class ClientChecks(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "Check the run index"):
                     client._receipt("submit once", REV, TAG, lambda s: None)
 
+    def test_export_separate_flags_keeps_inventory(self):
+        p = self.folder/"placements.json"
+        data = dict(groups=[dict(id="A01", members=["S001", "S002"],
+                                 contacts=[dict(id="S001-S002", a="S001", b="S002", alternate=False)])],
+                    link_review=dict(flagged=["S001-S002"]))
+        client._write(p, data)
+        opt = client._export_request(data, p, "separate-flags", None, None)
+        self.assertEqual(opt["ids"], ["S001", "S002"])
+        self.assertEqual(opt["count"], 2)
+        data["link_review"]["flagged"] = []
+        with self.assertRaises(ValueError):
+            client._export_request(data, p, "separate-flags", None, None)
+
     def test_export_recovers_layout_and_uploads_only_receipts(self):
         p, v = self.folder/"placements.json", self.folder/"vessel.json"
         members = ["S001", "S002"]

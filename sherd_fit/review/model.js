@@ -81,7 +81,7 @@ const pieces = models.filter(m => !m.guide);
 const items = new Map(record.pieces.map(p => [p.id, p]));
 const scope = $("scope");
 const sections = Array.from(new Set(pieces.map(m => m.group).filter(Boolean))).sort();
-const board = info.key === "sections";
+const board = info.key === "sections" || info.key === "separate-flags";
 const included = new Set(pieces.map(m => m.name));
 const visible = () => pieces.filter(m => included.has(m.name));
 const withGuide = () => Boolean(guide && $("guide").checked);
@@ -561,6 +561,24 @@ function preset() {
     $("labels").checked=query.get("labels")==="1";
     $("guide").checked=Boolean(guide && query.get("guide")==="1");
     showSelection(true);
+}
+if (record.unchecked_links?.length) {
+    $("held").hidden=false;
+    set("held-title",record.links_separated ? "Shown apart" : "Check these joins");
+    for (const key of record.unchecked_links) {
+        const b=document.createElement("button");
+        b.type="button";
+        b.textContent=key.replace("-"," + ");
+        b.onclick=()=>{
+            const ids=key.split("-");
+            const sections=pieces.filter(m=>ids.includes(m.name) && m.group).map(m=>m.group);
+            included.clear();
+            for (const m of pieces) if (ids.includes(m.name) || sections.includes(m.group)) included.add(m.name);
+            $("labels").checked=true;
+            showSelection(true);
+        };
+        $("links").append(b);
+    }
 }
 orient("home");
 preset();

@@ -9,7 +9,7 @@ import numpy as np
 from . import __version__
 from .geometry import checked_pose
 from .intake import digest
-from .layouts import choose
+from .layouts import choose, separated_sections, unresolved_flags
 from .mapping import _export, load_placement
 from .models import _load, write_models
 from .record import dump
@@ -40,19 +40,27 @@ def _board(bounds):
 
 
 def _assemblies(source, data, option):
-    placed = [p.copy() for p in data["pieces"] if p["group"] and option.key in (p["group"], "sections")]
-    if option.key != "sections":
+    board = option.key in ("sections", "separate-flags")
+    placed = [p.copy() for p in data["pieces"] if p["group"] and (board or p["group"] == option.key)]
+    if not board:
         return placed, {}, None
+    if option.key == "separate-flags":
+        slots = separated_sections(data)
+        if set(slots) != {p["id"] for p in placed}:
+            raise ValueError("different sherds in the separated layout")
+        for p in placed:
+            slot = slots[p["id"]]
+            p["group"] = None if slot == p["id"] else slot
     boxes = {}
     for p in placed:
         v = _load(source, p, data["mm_per_unit"]).v
-        k = p["group"]
+        k = p["group"] or p["id"]
         lo, hi = boxes.get(k, (np.inf, -np.inf))
         boxes[k] = (np.minimum(lo, v.min(0)), np.maximum(hi, v.max(0)))
     offsets, gap = _board(boxes)
     for p in placed:
         pose = np.array(p["pose"])
-        pose[:3, 3] += offsets[p["group"]]
+        pose[:3, 3] += offsets[p["group"] or p["id"]]
         p["pose"] = pose.tolist()
     return placed, offsets, gap
 
@@ -136,7 +144,7 @@ def _models(source, folder, data, option, placed, guide, workers, progress):
     """Use exactly the same triangle round trip as a fresh assembly or map."""
     keys = [p["id"] for p in placed]
     name = "Surviving" if option.trial is not None else (
-        "Sections" if option.key == "sections" else option.key)
+        "Sections" if option.key in ("sections", "separate-flags") else option.key)
     if guide is not None:
         scans = {p["id"]: {} for p in data["pieces"]}
         scans.update({p["id"]: p for p in placed})
@@ -156,6 +164,9 @@ def instructions(record):
             "GLB uses metres, with Y up. OBJ uses millimetres, with Z up.",
             "Keep each full OBJ with its matching MTL. Colours identify pieces.",
             "Only measured scans belong to the surviving object. Empty areas stay open."]
+    if record.get("unchecked_links"):
+        action = "Shown apart" if record["links_separated"] else "Check these joins"
+        text.append(action+"   "+", ".join(record["unchecked_links"]))
     if record["guide"]:
         text.append("Reference_guide is a separate hypothesis. It is never measured clay.")
     if record["portable"]:
@@ -208,6 +219,19 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
         keys = {p["id"] for p in placed}
         if len(keys) != len(placed):
             raise ValueError("duplicate accession in model")
+        flags = [k for k in unresolved_flags(data) if set(k.split("-")) <= keys]
+        if option.key == "separate-flags":
+            n = len(flags)
+            singles = sum(p["group"] is None for p in placed)
+            what = f"{n} unchecked unusual " + ("join is" if n == 1 else "joins are")
+            meaning = (what + " shown apart. The spacing is for inspection. "
+                       "The saved assembly is unchanged.")
+            if singles:
+                meaning += f" {singles} " + ("sherd now stands" if singles == 1 else
+                                            "sherds now stand") + " alone."
+        elif flags:
+            what = "join" if len(flags) == 1 else "joins"
+            meaning += f" Includes {len(flags)} unchecked unusual {what}."
     except (IndexError, KeyError, AttributeError, TypeError, OverflowError) as exc:
         raise ValueError("incomplete or unreadable model record") from exc
     with _staging(out, progress) as folder:
@@ -219,6 +243,7 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
                     coordinates="Column-vector rigid poses from scan millimetres to OBJ millimetres (Z up). "
                                 "GLB metres (Y up) = [x, z, -y] / 1000.",
                     offsets_mm=offsets, display_gap_mm=gap,
+                    unchecked_links=flags, links_separated=option.key == "separate-flags",
                     pieces=[{k: p[k] for k in ("id", "file", "group", "pose", "sha256", "colour")}
                             for p in placed],
                     omitted=[dict(id=p["id"], file=p["file"], status=p["status"]) for p in data["pieces"]

@@ -12,6 +12,12 @@ In **Recent trays**, select an assembly or a vessel map and choose
 as well, check **Also make a copy with the hypothetical guide**. Choose
 **Create 3D model on Spartan**. This submits one export and preserves the fit.
 
+If an unchecked join looks unusual, **Separate unchecked unusual joins**
+makes a second arrangement available from the assembly. A sherd that loses
+its only connection gets its own space. Use the saved checks in the assembly
+you select. A check in a separate review file takes effect after a new run,
+and only where the position of one sherd against the other is unchanged.
+
 Open the new **3D model** row. **Open 3D model** shows the rotatable copy
 and its download options. **Save GLB…** saves the measured pieces alone as
 a light display file. **Copy full model path** locates the full-detail
@@ -35,12 +41,17 @@ models use one object per sherd. Empty areas stay open.
 ```sh
 sherd-fit export SCANS --placements fit/placements.json --layout sections --out separate
 sherd-fit export SCANS --placements fit/placements.json --layout A01 --out first-section
+sherd-fit export SCANS --placements fit/placements.json --layout separate-flags --out inspect
 sherd-fit export SCANS --placements study/placements.json --vessel study/vessel.json --layout map --out mapped
 ```
 
 - **sections** spaces the proposed assemblies apart on a display surface.
   Its spacing is arbitrary. Each section only translates, and the offsets
   in `export.json` undo the display spacing. **A01** keeps its saved frame.
+- **separate-flags** withholds unchecked links marked **Unusual fit**.
+  Every member of the original sections remains visible, including newly
+  isolated sherds. A name such as **A01.2** identifies a part of A01.
+  The original assembly and its check marks remain intact.
 - **map** uses the positions in the main map. **turns** selects the separate
   wall-turn result if available. **size-N** selects another saved size by
   its one-based row number. **repeat-N-M** selects search M at size N,
@@ -247,20 +258,35 @@ incomplete scan. A worn join can trigger this warning. A wrong join
 can also escape it, including one with a second path. The warning never
 splits a section, moves a sherd or changes a check mark.
 
-The filter needs 20 or more edge contacts across this tray with positive,
-finite readings for both gap variation and wall step. Face contacts are
-excluded. All comparable contacts contribute to the reference, including
-those with other paths. Let *g* and *w* be the exported readings in mm.
-Use *s* = ln(*g*) + ln(*w*) and the linearly interpolated quartiles Q1,
-Q3 of *s*. A sole link is flagged only if each reading exceeds its own
-tray median and *s* > Q3 + 1.5 × (Q3 − Q1). This is an inspection rule.
-Its meaning can change with the mix of scans or with a new assembly.
-It cannot identify the vessel a sherd came from.
+Two checks run independently. Each needs at least 20 reference contacts
+with positive, finite readings. Contacts measured by footprint alone are
+excluded. Either check can flag a sole link.
 
-The `link_review` entry in a new assembly’s `placements.json` gives the
-comparison count and, when available, the medians, limit and tested IDs.
-`joins.csv` includes the reason. In the saved cut table, `unusual_fit`
-is blank for untested contacts, including any in an older report.
+- **Gap and wall step** compares gap variation and wall step in mm with
+  all comparable contacts on this tray.
+- **Thickness and break angle** compares against contacts that have
+  another path through the assembly. At a station with both finished
+  surfaces present, add the two signed offsets along the outward normals.
+  Translation across the thickness largely cancels because the normals
+  oppose each other. The median absolute sum over at least six stations
+  gives a local thickness discrepancy in mm. At five depths along the
+  break, measure the angle in degrees between one smoothed face normal
+  and the reverse of the other. Use the median with at least 15 valid
+  readings covering at least 80% of the sample positions.
+
+For either pair of readings *x*, *y*, set *s* = ln(*x*) + ln(*y*).
+Calculate Q1 and Q3 by linear interpolation on the reference scores.
+Both readings must exceed their respective reference medians and
+*s* > Q3 + 1.5 × (Q3 − Q1). This rule helps plan an inspection.
+A different mixture of material can change the result. It cannot
+identify the vessel a sherd came from.
+
+In `placements.json`, `link_review` lists the union of tested and flagged
+IDs, with the original gap thresholds, `gap_tested`, `gap_flags` and a
+separate `shape` record for thickness and angle. An unavailable check
+has no thresholds. Older assemblies retain their original warnings.
+`joins.csv` includes the reasons and both new measurements. In the saved
+cut table, `unusual_fit` is blank for untested contacts.
 
 **Save cut table** exports the filtered list, one row per cut. The
 offset is measured along the break from its centre. For each cut, the

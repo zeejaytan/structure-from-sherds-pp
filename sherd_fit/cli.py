@@ -45,7 +45,7 @@ def arguments():
     mapping.add_argument("--ignore-marked", action="store_true",
                          help="search only unmarked triangles of a PLY with a guessed vertex field")
     export.add_argument("--vessel", type=Path, help="saved vessel.json for a guide layout")
-    export.add_argument("--layout", help="sections, A01, map, turns, size-N or repeat-N-M (one-based)")
+    export.add_argument("--layout", help="sections, separate-flags, A01, map, turns, size-N or repeat-N-M (one-based)")
     export.add_argument("--reference", type=Path, help="also include the unchanged guide as a separate object")
     export.add_argument("--full-only", dest="portable", action="store_false",
                         help="write full GLB and OBJ only, without the portable inspection copy")

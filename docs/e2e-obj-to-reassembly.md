@@ -55,7 +55,14 @@ Verify the returned object list and hashes before offering a download.
 requires at least six lines with facing edges. Select the reading to
 inspect its cut. From 0.5.4, **Unusual fit** draws attention to sole links
 with both a variable gap and a large wall step relative to other joins
-in this tray. This review step preserves all poses and decisions.
+in this tray. From 0.6.2, a second check measures the discrepancy in
+thickness and the angle between opposing break faces after fitting.
+It needs 20 measured contacts with another path as its reference. A
+warning from either check offers the optional `separate-flags` export
+for links without a saved check at the same relative pose. It verifies
+each disconnection, translates the resulting sections apart and keeps
+every formerly placed sherd. This review step preserves the original
+poses and decisions.
 Save any exclusions, then use `--review` in a new run. Keep `placements.json`
 and the unchanged original scans to reproduce the models with `sherd-fit rebuild`.
 From 0.3, saved reviews include the earlier placements for a paired view.

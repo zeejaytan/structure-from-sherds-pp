@@ -106,6 +106,52 @@ class ExportTests(unittest.TestCase):
         self.assertFalse(result["guide"])
         self.assertFalse((folder/"With-guide.glb").exists())
 
+    def test_hold_preserves_the_original_and_isolated_members(self):
+        pairs = ["S001-S002", "S003-S004"]
+        for g, k in zip(self.data["groups"], pairs):
+            a, b = k.split("-")
+            g["contacts"] = [dict(id=k, a=a, b=b, alternate=False, pose_id=k)]
+        self.data["link_review"] = dict(flagged=pairs)
+        self.data["review"] = dict(checked=pairs, positions={pairs[0]: "previous", pairs[1]: pairs[1]})
+        dump(self.saved, self.data)
+        self.assertEqual(choices(self.data)[-1].key, "separate-flags")
+        original = self.run_export("sections")
+        updated = self.run_export("separate-flags")
+        self.assertEqual(updated["unchecked_links"], pairs[:1])
+        self.assertTrue(updated["links_separated"])
+        self.assertFalse(original["links_separated"])
+        self.assertEqual(len(original["pieces"]), len(updated["pieces"]))
+        self.assertEqual(updated["omitted"], original["omitted"])
+        self.assertEqual(set(updated["offsets_mm"]), {"S001", "S002", "A02"})
+        self.assertEqual([p["group"] for p in updated["pieces"]], [None, None, "A02", "A02"])
+        for p, src in zip(updated["pieces"], self.data["pieces"]):
+            delta = np.array(p["pose"])-np.array(src["pose"])
+            np.testing.assert_allclose(delta[:3, 3], updated["offsets_mm"][p["group"] or p["id"]])
+            np.testing.assert_array_equal(delta[:3, :3], np.zeros((3, 3)))
+        self.assertEqual(digest(self.saved), digest(self.root/"separate-flags/placements.json"))
+        self.data["review"]["positions"][pairs[0]] = pairs[0]
+        self.assertNotIn("separate-flags", [o.key for o in choices(self.data)])
+
+    def test_divide_only_at_real_bridges(self):
+        from sherd_fit.layouts import choose, separated_sections
+        contacts = [dict(a=a, b=b, id=k, alternate=False) for k in
+                    ("S001-S002", "S002-S003", "S003-S004") for a, b in [k.split("-")]]
+        data = dict(groups=[dict(id="A01", members=["S004", "S003", "S001", "S002"],
+                                 contacts=contacts)], link_review=dict(flagged=["S002-S003"]))
+        self.assertEqual(choose(data, None, "sections").key, "A01")
+        self.assertEqual(choose(data, None, None).key, "A01")
+        self.assertEqual(separated_sections(data),
+                         {"S001": "A01.1", "S002": "A01.1", "S003": "A01.2", "S004": "A01.2"})
+        contacts.append(dict(a="S001", b="S003", id="S001-S003", alternate=True))
+        with self.assertRaises(ValueError):
+            separated_sections(data)
+        data["link_review"]["flagged"] = ["S001-S003"]
+        with self.assertRaises(ValueError):
+            separated_sections(data)
+        data["link_review"]["flagged"] = ["S001-S005"]
+        with self.assertRaises(ValueError):
+            separated_sections(data)
+
     def test_section_only_and_cli(self):
         dest = self.root/"one"
         self.assertEqual(main(["export", str(self.src), "--placements", str(self.saved), "--out", str(dest),

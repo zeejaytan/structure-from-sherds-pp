@@ -14,7 +14,8 @@ import numpy as np
 
 from .assembly import Group, assemble, shortlist
 from .bridges import separate
-from .contact import measure
+from .contact import FaceContact, measure
+from .relief import review_geometry
 from . import corners, facets, loops, solid
 from .intake import Piece, UNITS, prepare
 from .openings import complete
@@ -244,6 +245,10 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     for g in groups:
         upright(g, indices)
     validate_partition(groups, len(pieces), apart)
+    for group in groups:
+        for f in group.joins:
+            if not isinstance(f, FaceContact):
+                review_geometry(indices[f.i], indices[f.j], f)
     used = {i for g in groups for i in g.poses}
     if not used.issubset(active):
         raise RuntimeError("a sherd set aside was placed")

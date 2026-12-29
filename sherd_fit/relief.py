@@ -142,3 +142,24 @@ def compare(left, right, fit):
         fit.length * (max(0., hc+.26)*hs)**1.4 * (max(0., nc+.30)*ns)**.75
         * (.4 + strong.sum()/len(ok))**1.5 * min(1., fit.coverage/.92)**3
         / (1 + (fit.wall_step/.34)**2 + (fit.scatter/.15)**2))
+
+
+def review_geometry(left, right, fit):
+    """Measure two discrepancies at the final placement for review only.
+
+    Across the thickness, the two wall normals have opposite signs. A
+    translation through both walls largely cancels when summing the two
+    signed steps. Use only stations where both sides have valid readings.
+    """
+    from . import lips
+    x, y, nx, ny, good = lips.compare(left, right, fit.a, fit.b, fit.pose)
+    complete = good.all(axis=1)
+    if complete.sum() >= 6:
+        steps = dot(y-x, unit(nx+ny))
+        delta = np.abs(steps[complete].sum(axis=1))
+        fit.thickness_delta_mm = round(float(np.median(delta)), 4)
+    # _pairs already opposes the second normal in the first sherd's frame.
+    _, valid, _, a, _, b = _pairs(left, right, fit.pose, fit.a, fit.b)
+    if valid.sum() >= 15 and valid.mean() >= .8:
+        angle = np.arccos(np.clip(dot(a[valid], b[valid]), -1., 1.))
+        fit.fracture_angle_deg = round(float(np.degrees(np.median(angle))), 4)

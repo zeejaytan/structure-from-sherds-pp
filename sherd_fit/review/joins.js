@@ -16,18 +16,24 @@ const joinTab=document.querySelector('[data-page="joins"]');
 joinTab.hidden=!allJoins.length||!allJoins.every(c=>cutIndex.get(c).centre?.samples);
 const linkCheck=tray.link_review;
 const testedLinks=new Set(linkCheck?.tested||[]);
-if(linkCheck&&linkCheck.comparable>=linkCheck.minimum){
+if(linkCheck?.tested){
     $("join-filter").querySelector('[value="unusual"]').hidden=false;
 }
 function linkReviewNote(scope){
     const note=$("link-review");
     note.hidden=!linkCheck||(!["only","unusual"].includes(scope)&&!(scope==="all"&&unusualLinks.size));
     if(note.hidden)return;
-    if(linkCheck.comparable<linkCheck.minimum){
-        note.textContent=`Only ${linkCheck.comparable} joins have both readings. The unusual fit check needs ${linkCheck.minimum}.`;
-        return;
-    }
-    note.textContent=`Unusual fit · ${unusualLinks.size} of ${testedLinks.size} sole links flagged across the tray. Compared ${linkCheck.comparable} joins with both readings. Look for a variable gap and a step between walls. A worn break can trigger this warning. Other joins can still be wrong.`;
+    const shape=linkCheck.shape;
+    const gapNote=linkCheck.comparable<linkCheck.minimum
+        ?`Gap and wall step need ${linkCheck.minimum} comparable joins. Only ${linkCheck.comparable} are available.`
+        :`Gap and wall step compared against ${linkCheck.comparable} joins.`;
+    const shapeNote=!shape?"":shape.reference<shape.minimum
+        ?` Thickness and break angle need ${shape.minimum} measured joins with a second path. Only ${shape.reference} are available.`
+        :` Thickness and break angle compared against ${shape.reference} joins with a second path.`;
+    const count=linkCheck.tested
+        ?`${unusualLinks.size} of ${testedLinks.size} sole links flagged across the tray.`
+        :"No checks available.";
+    note.textContent=`Unusual fit · ${count} ${gapNote}${shapeNote} A worn break can trigger a warning. Other joins can still be wrong.`;
 }
 function joinMatches(c,scope,search){
     const row=cutIndex.get(c);

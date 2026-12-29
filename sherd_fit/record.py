@@ -135,37 +135,54 @@ def _contact(group, f, ids):
                 gap_spread_mm=round(f.roughness, 4), wall_step_mm=(
                     None if solid or f.wall_coverage == 0 else round(f.wall_step, 4)),
                 coverage=None if solid else round(f.coverage, 4), core_hits=int(f.clash),
+                thickness_delta_mm=None if solid else f.thickness_delta_mm,
+                fracture_angle_deg=None if solid else f.fracture_angle_deg,
                 shape_agreement=None if solid else round(f.agreement, 4),
                 outline_overlap=round(f.overlap, 4) if not solid and f.overlap else None,
                 relief_agreement=(round(f.fine_corr, 4)
                                   if not solid and f.scatter is not None else None))
 
 
-def link_review(contacts):
-    """Flag unusual sole links after assembly, using the exported readings.
+def _unusual(contacts, fields, *, cycles=False):
+    """Compare positive readings against the tray's own reference contacts."""
+    rows = [c for c in contacts if c["evidence"] != "footprint"
+            and all(c.get(k) is not None and np.isfinite(c[k]) and c[k] > 0 for k in fields)]
+    sample = [c for c in rows if not cycles or c["alternate"]]
+    result = dict(comparable=len(rows), minimum=20, flagged=[])
+    if cycles:
+        result["reference"] = len(sample)
+    if len(sample) < result["minimum"]:
+        return result
+    ref = np.array([[c[k] for k in fields] for c in sample])
+    typical = np.median(ref, axis=0)
+    lower, upper = np.quantile(np.log(ref).sum(axis=1), [.25, .75])
+    limit = float(upper + 1.5*(upper-lower))
+    candidates = [c for c in rows if not c["alternate"]]
+    readings = np.array([[c[k] for k in fields] for c in candidates]).reshape(-1, 2)
+    high = (readings > typical).all(axis=1) & (np.log(readings).sum(axis=1) > limit)
+    result.update({"median_"+k: float(m) for k, m in zip(fields, typical)})
+    result.update(log_product_limit=limit, tested=sorted(c["id"] for c in candidates),
+                  flagged=sorted(c["id"] for c, flag in zip(candidates, high) if flag))
+    return result
 
-    Include all comparable edge contacts in the reference distribution,
-    even those with another path. A tray with few measurements, face-only
-    contacts or missing wall evidence must not manufacture a warning.
+
+def link_review(contacts):
+    """Warn about sole links after assembly. Neither check changes a pose.
+
+    Gap and step use all comparable contacts. For fracture angle and local
+    thickness difference, use only contacts with another connection path
+    to establish the reference. Retain separate reasons and eligibility.
     """
-    rows = [c for c in contacts
-            if c["evidence"] != "footprint"
-            and all(c[k] is not None and np.isfinite(c[k]) and c[k] > 0
-                    for k in ("gap_spread_mm", "wall_step_mm"))]
-    review = dict(comparable=len(rows), minimum=20, flagged=[])
-    if len(rows) < review["minimum"]:
-        return review
-    readings = np.array([[c["gap_spread_mm"], c["wall_step_mm"]] for c in rows])
-    typical = np.median(readings, axis=0)
-    score = np.log(readings).sum(axis=1)
-    lower, upper = np.quantile(score, [.25, .75])
-    limit = upper + 1.5*(upper-lower)
-    unusual = (readings > typical).all(axis=1) & (score > limit)
-    review.update(tested=sorted(c["id"] for c in rows if not c["alternate"]),
-                  median_gap_spread_mm=float(typical[0]), median_wall_step_mm=float(typical[1]),
-                  log_product_limit=float(limit),
-                  flagged=sorted(c["id"] for c, high in zip(rows, unusual)
-                                 if high and not c["alternate"]))
+    contacts = list(contacts)
+    review = _unusual(contacts, ("gap_spread_mm", "wall_step_mm"))
+    if any("fracture_angle_deg" in c for c in contacts):
+        shape = _unusual(contacts, ("thickness_delta_mm", "fracture_angle_deg"), cycles=True)
+        review["shape"] = shape
+        review["gap_flags"] = review["flagged"]
+        review["gap_tested"] = review.get("tested", [])
+        review["flagged"] = sorted(set(review["flagged"]).union(shape["flagged"]))
+        if "tested" in shape:
+            review["tested"] = sorted(set(review["gap_tested"]).union(shape["tested"]))
     return review
 
 
@@ -199,8 +216,10 @@ def manifest(result, title):
     contacts = [c for g in groups for c in g["contacts"]]
     links = link_review(contacts)
     for c in contacts:
-        if c["id"] in links["flagged"]:
+        if c["id"] in links.get("gap_flags", links["flagged"]):
             c["inspect"].append("Unusual gap and wall step")
+        if c["id"] in links.get("shape", {}).get("flagged", []):
+            c["inspect"].append("Unusual thickness difference and fracture angle")
     review = decision_record(result.decisions, result.tray_id, groups)
     review["inventory"] = [p["file"] for p in pieces.values()]
     previous = len(result.decisions.inventory)
@@ -245,6 +264,6 @@ def save_records(directory, data):
          ["group", "a", "b", "review", "alternate", "evidence", "length_mm", "signed_gap_mm",
           "gap_spread_mm", "wall_step_mm", "coverage", "core_hits", "shape_agreement",
           "relief_agreement", "outline_overlap", "area_mm2", "smaller_side", "larger_side",
-          "centre_cut_mm", "centre_cut_samples"],
+          "centre_cut_mm", "centre_cut_samples", "thickness_delta_mm", "fracture_angle_deg"],
          (dict(c, group=g["id"], review=" / ".join(c["inspect"]))
           for g in data["groups"] for c in g["contacts"]))

@@ -100,3 +100,9 @@ button:disabled{cursor:default;opacity:.55}
 @media(max-width:1050px){.selection{max-width:calc(100% - 146px);padding:4px 6px;gap:3px}.selection button{padding:7px 8px}}
 @media(max-width:790px){.selection{max-width:calc(100% - 76px);padding-left:7px;gap:4px}.selection button{padding:7px 6px}.selection i{display:none}}
 @media(max-width:400px){.selection{display:grid;grid-template-columns:auto auto auto;row-gap:2px;justify-content:start}.selection #selected{grid-column:1/-1}.selection #clear{position:absolute;right:4px;bottom:9px}.selection #selected{margin-right:21px}}
+#held{margin-top:10px;border:0;color:#89421e}
+#held summary{padding:6px 0}
+#held p{margin-top:0}
+#links{display:flex;gap:5px;flex-wrap:wrap;max-height:150px;overflow:auto}
+#links button{font-size:12px;padding:6px;color:#6d3a21;background:#fcf2e5}
+#links button:hover{background:#f5e2c8}

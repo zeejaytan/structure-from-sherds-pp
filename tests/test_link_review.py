@@ -54,3 +54,45 @@ class LinkReviewTests(unittest.TestCase):
             self.assertEqual(result["comparable"], 20)
             self.assertEqual(result["tested"], ["J19"])
             self.assertEqual(result["flagged"], ["J19"])
+
+    @staticmethod
+    def with_shape(i, thickness=.03, angle=2., **kwargs):
+        return dict(row(i, **kwargs), thickness_delta_mm=thickness, fracture_angle_deg=angle)
+
+    def test_shape_requires_twenty_measured_other_paths(self):
+        rows = [self.with_shape(i, alternate=True) for i in range(19)]
+        rows += [self.with_shape(20, .4, 18.), self.with_shape(21),
+                 self.with_shape(22, .9, 80., alternate=True, method="footprint")]
+        for i, value in enumerate([None, math.nan, 0., math.inf, -1.], 23):
+            rows.extend([self.with_shape(i, value, alternate=True),
+                         self.with_shape(i+5, angle=value, alternate=True)])
+        result = link_review(rows)
+        self.assertEqual(result["shape"], dict(comparable=21, minimum=20, reference=19, flagged=[]))
+        self.assertEqual(result["flagged"], [])
+        json.dumps(result, allow_nan=False)
+
+    def test_shape_alone_can_run_when_gap_is_missing(self):
+        rows = [self.with_shape(i, alternate=True, gap=None) for i in range(20)]
+        rows += [self.with_shape(20, .4, 18.), self.with_shape(21, .4, 2.),
+                 self.with_shape(22, .03, 18.), self.with_shape(23, .8, angle=None)]
+        result = link_review(rows)
+        self.assertEqual(result["gap_tested"], [])
+        self.assertEqual(result["shape"]["tested"], ["J20", "J21", "J22"])
+        self.assertEqual(result["tested"], result["shape"]["tested"])
+        self.assertEqual(result["flagged"], ["J20"])
+        self.assertAlmostEqual(result["shape"]["log_product_limit"], math.log(.03*2.))
+        self.assertEqual(link_review(reversed(rows)), result)
+
+    def test_both_reasons_kept_and_reference_ignores_sole_links(self):
+        rows = [self.with_shape(i, alternate=True) for i in range(20)]
+        rows += [self.with_shape(20, .4, 18.), self.with_shape(21, gap=.4, step=.5),
+                 self.with_shape(22, .4, 18., gap=.4, step=.5)]
+        before = copy.deepcopy(rows)
+        result = link_review(rows)
+        self.assertEqual(result["gap_flags"], ["J21", "J22"])
+        self.assertEqual(result["shape"]["flagged"], ["J20", "J22"])
+        self.assertEqual(result["flagged"], ["J20", "J21", "J22"])
+        self.assertEqual(result["tested"], result["flagged"])
+        self.assertEqual(rows, before)
+        rows += [self.with_shape(i, .6, 20.) for i in range(23, 63)]
+        self.assertEqual(len(link_review(rows)["shape"]["flagged"]), 42)

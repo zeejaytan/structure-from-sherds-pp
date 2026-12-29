@@ -58,7 +58,15 @@ const apart=c=>hasPair("apart",piece[c.a].file,piece[c.b].file);
 let resetChecks=tray.checks_reset;
 const unusualLinks=new Set(tray.link_review?.flagged||[]);
 const unusual=c=>unusualLinks.has(c.id);
-const linkHint="This is the only connection. The gap varies more and the walls step further than usual in this tray. Check wear and scan quality before deciding.";
+const fractureAngle=c=>c.fracture_angle_deg==null?"—":Number(c.fracture_angle_deg).toFixed(1)+"°";
+function linkHint(c){
+    const check=tray.link_review, reasons=[];
+    if((check.gap_flags||check.flagged).includes(c.id))
+        reasons.push(`The gap varies by ${mm(c.gap_spread_mm,2)} with a wall step of ${mm(c.wall_step_mm,2)}.`);
+    if(check.shape?.flagged?.includes(c.id))
+        reasons.push(`The thickness differs by ${mm(c.thickness_delta_mm,2)} and the break faces differ by ${fractureAngle(c)}.`);
+    return `This is the only connection. ${reasons.join(" ")} Check wear and scan quality before deciding.`;
+}
 const attention=c=>c.inspect.length||apart(c)||[c.a,c.b].some(id=>review.aside.includes(piece[id].file));
 const back=label=>`<button data-action="back" class="back">${svg("back")}${label}</button>`;
 function hasPair(key,a,b){
@@ -291,8 +299,8 @@ function inspect(){
           <div>${c.inspect.map(label=>badge(label,true)).join(" ")} ${marked?badge("Checked"):""}</div>
           <div class="buttons"><button data-action="section" class="primary inspect-section">${svg("photo")}Inspect section</button></div>
           <p class="subtle" style="margin-top:10px">${description}</p>
-          ${unusual(c)?`<p class="subtle">${linkHint}</p>`:""}
-          ${details([["Estimated contact",contactSize(c)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],["Main evidence",reason]])}
+          ${unusual(c)?`<p class="subtle">${esc(linkHint(c))}</p>`:""}
+          ${details([["Estimated contact",contactSize(c)],["Signed separation",mm(c.signed_gap_mm,2)],["Gap variation",mm(c.gap_spread_mm,2)],["Wall step",mm(c.wall_step_mm,2)],...("fracture_angle_deg" in c&&c.evidence!=="footprint"?[["Thickness difference",mm(c.thickness_delta_mm,2)],["Break face angle",fractureAngle(c)]]:[]),["Main evidence",reason]])}
           <p class="subtle">A negative separation indicates local overlap. Measurements are estimates from sampled surfaces.</p>
           <div class="buttons">${button("check",svg("check")+(marked?"Checked":"Mark checked"),"secondary",marked)}
           ${button("apart",excluded?"Undo separation":"Keep apart","caution",excluded)}</div>
