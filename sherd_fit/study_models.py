@@ -50,6 +50,25 @@ def _layout(data, study, option, flags):
                 unchecked_links=review, poses=transforms)
 
 
+def wall_moments(groups):
+    """Enough to measure a rigid motion on the original wall-check points.
+
+    For a displacement D x + t the mean squared distance equals
+    |D mean + t|^2 + trace(D covariance D^T). Divide by N, not N-1.
+    A scan with more samples contributes more, as in vessel_pair._relative.
+    """
+    out = {}
+    for g in groups:
+        points = np.vstack([p.test.points for p in g.parts])
+        if not len(points):
+            continue
+        mean = points.mean(0)
+        q = points-mean
+        out[g.key] = dict(count=len(points), mean_mm=mean.tolist(),
+                          covariance_mm2=(q.T @ q/len(points)).tolist())
+    return out
+
+
 def study_models(tray, vessel, record, signature, workers, progress):
     """Reuse one mesh per mapped scan, including the saved repeat searches."""
     selections = [o for o in choices(tray.record, record) if o.trial is not None]
@@ -99,5 +118,6 @@ def study_models(tray, vessel, record, signature, workers, progress):
     inventory = [{k: p[k] for k in ("id", "file", "group", "status")} for p in tray.record["pieces"]]
     progress(f"Verified display meshes for {len(scans)} sherds across {len(layouts)} layouts")
     return dict(inventory=inventory, checks=checks, layouts=layouts, guide=include,
+                wall_moments=wall_moments(tray.groups),
                 study_sha256=signature, viewer=_viewer(),
                 binary=base64.b64encode(raw).decode("ascii"))

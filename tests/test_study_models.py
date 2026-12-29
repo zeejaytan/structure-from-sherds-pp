@@ -13,7 +13,7 @@ import trimesh
 
 from sherd_fit.geometry import Mesh, move, rigid
 from sherd_fit.models import _TO_GLTF
-from sherd_fit.study_models import _transform, study_models
+from sherd_fit.study_models import _transform, study_models, wall_moments
 
 
 class SavedStudyTest(TestCase):
@@ -26,7 +26,7 @@ class SavedStudyTest(TestCase):
         pieces = [dict(id=k, file=k+".ply", colour="#123456", group=None, status="loose", sha256=k)
                   for k in ["S001", "S002"]]
         base = dict(pieces=pieces, input_units="mm", mm_per_unit=1., tray="id", groups=[])
-        self.tray = SimpleNamespace(record=base, meshes={p["id"]: self.body for p in pieces},
+        self.tray = SimpleNamespace(record=base, groups=[], meshes={p["id"]: self.body for p in pieces},
                                     pieces={p["id"]: {"area_mm2": 84.} for p in pieces})
         poses = [dict(S001=self.a.tolist()), dict(S002=self.b.tolist())]
         parts, scans = [], {}
@@ -55,6 +55,23 @@ class SavedStudyTest(TestCase):
         expected = move(self.a, centre+delta) @ _TO_GLTF.T/1000
         actual = move(np.array(mat), delta @ _TO_GLTF.T/1000)
         np.testing.assert_allclose(actual, expected, atol=1.e-12)
+
+    def test_displacement_agrees_with_all_original_wall_points(self):
+        def part(points):
+            return SimpleNamespace(test=SimpleNamespace(points=points))
+        points = np.vstack((self.body.v, [[14., -67., 8.]]))
+        group = SimpleNamespace(key="S001", parts=[part(points[:4]), part(points[4:])])
+        other = SimpleNamespace(key="S002", parts=[part(np.empty((0, 3)))])
+        self.tray.groups = [group, other]
+        stats = self.build()["wall_moments"]
+        self.assertEqual(stats, wall_moments([group]))
+        self.assertEqual(stats["S001"]["count"], 5)
+        d = self.a[:3, :3]-self.b[:3, :3]
+        t = self.a[:3, 3]-self.b[:3, 3]
+        item = stats["S001"]
+        squared = np.linalg.norm(d @ item["mean_mm"]+t)**2 + np.trace(d @ item["covariance_mm2"] @ d.T)
+        expected = np.mean(np.sum((move(self.a, points)-move(self.b, points))**2, 1))
+        self.assertAlmostEqual(squared, expected, places=8)
 
     def test_stored_once_with_correct_inventory_and_units_in_each_layout(self):
         before = copy.deepcopy(self.study)

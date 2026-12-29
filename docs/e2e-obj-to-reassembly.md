@@ -94,6 +94,12 @@ From 0.7.1, the study page handles download links for both display
 formats so Firefox can save from the embedded viewer. Check downloaded
 coordinates, normals and bounds against the chosen layout in both
 Firefox and Chromium.
+From 0.8, **Compare** overlays two saved layouts. Hold a common section
+still using the rigid motion from its current pose to the comparison
+pose. Report the remaining displacement using moments of the original
+wall samples. Verify the values against direct point displacement.
+Only canvas copies move. The selected GLB and OBJ use the saved poses.
+See [the comparison method](vessel-study.md#hold-one-section-still).
 From 0.5.5, **Edit guide areas** in a vessel map saves rectangular
 regions tied to that guide and its units. **Load areas…** in the map
 dialog or `--regions guide-areas.json` excludes those parts from a new

@@ -10,6 +10,13 @@ choose **Map to vessel…**. [Compare a guide at several sizes](docs/vessel-stud
 inspect wall cuts and see which positions survive repeated searches.
 The measured sections stay rigid and missing areas stay open.
 
+Choose **Explore 3D → Compare** to hold one section still and see where
+the others went. The blue outlines belong to the comparison. **Save GLB**
+and **Save OBJ** download the visible measured pieces in their saved
+positions, with a separate guide if you turned it on. For original
+triangles or a board of independent groups, choose
+[**Export 3D…**](docs/sherd-fit.md#export-a-3d-model) in **Recent trays**.
+
 On this Windows workspace, double-click [Sherd Fit.cmd](scripts/remote/Sherd%20Fit.cmd).
 Choose **Example trays** for a first look at the results, or select your
 scan folder and confirm the units. [See what was tested](docs/notes/2026-12-16-mixed-tray.md)

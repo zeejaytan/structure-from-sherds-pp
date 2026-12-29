@@ -112,6 +112,56 @@ const models = doc.nodes.map((node, i) => {
         f: readArray(part.indices), projected: new Float32Array(4*v.length/3),
         guide: node.extras.role === "hypothesis"};
 });
+// These copies are for the canvas alone. The GLB arrays and the OBJ
+// coordinates in models always carry the unaligned saved arrangement.
+const diff=record.diff, drawBefore=$("draw-before");
+const shownChanges=new Map(), baseline=new Map();
+function changedDisplay(m,pose) {
+    function apply(values,offset){
+        const out=new Float32Array(values.length);
+        for(let i=0;i<values.length;i+=3){
+            const x=values[i],y=values[i+1],z=values[i+2];
+            for(let j=0;j<3;j++){
+                const a=pose[j];
+                out[i+j]=a[0]*x+a[1]*y+a[2]*z+(offset?a[3]:0);
+            }
+        }
+        return out;
+    }
+    return {...m,v:apply(m.v,true),normal:apply(m.normal,false)};
+}
+const onCanvas=m=>shownChanges.get(m.name) || m;
+if(diff){
+    const matched=new Map(diff.rows.map(x=>[x.k,x]));
+    for(const m of models){
+        if(diff.fixed)shownChanges.set(m.name,changedDisplay(m,diff.viewing));
+        const item=matched.get(m.group || m.name);
+        if(item && item.k!==diff.fixed && (item.mm===null || item.mm>1.e-6))baseline.set(m.name,changedDisplay(m,item.relation));
+    }
+}
+function outlines(){
+    if(!diff || !drawBefore.checked)return [];
+    return visible().map(m=>baseline.get(m.name)).filter(Boolean);
+}
+function paintOutlines(pixels,labels,w,h,ratio){
+    const thick=Math.max(1,Math.round(ratio*1.45));
+    for(let y=thick;y<h-thick;y++){
+        const end=(y+1)*w-thick;
+        for(let i=y*w+thick;i<end;i++){
+            const label=labels[i];
+            if(!label)continue;
+            const edge=labels[i-thick]!==label || labels[i+thick]!==label ||
+                       labels[i-thick*w]!==label || labels[i+thick*w]!==label;
+            const at=i*4;
+            if(edge){
+                pixels[at]=11;pixels[at+1]=82;pixels[at+2]=164;pixels[at+3]=246;
+            } else if(!owner[i]){
+                pixels[at]=38;pixels[at+1]=134;pixels[at+2]=200;
+                pixels[at+3]=Math.max(pixels[at+3],42);
+            }
+        }
+    }
+}
 const guide = models.find(m => m.guide);
 const pieces = models.filter(m => !m.guide);
 const items = new Map(record.pieces.map(p => [p.id, p]));
@@ -143,7 +193,7 @@ function fit() {
     const basis = axes(), lo = [Infinity,Infinity,Infinity], hi = lo.map(v => -v);
     // Leave space for a guide when switching between a map and its overlay.
     const target = !included.size || (included.size === pieces.length && guide) ? models : shown();
-    for (const {v} of target) {
+    for (const {v} of target.map(onCanvas).concat(outlines())) {
         for (let k = 0; k < 3; k++) {
             const r = basis[k];
             for (let i = 0; i < v.length; i += 3) {
@@ -267,7 +317,7 @@ function paint(fast) {
     if (canvas.height !== h) canvas.height=h;
     const s=pixels*ratio, tx=w/2+panX*ratio, ty=h/2+panY*ratio, basis=axes();
     const clay=buffer(w*h), overlay=withGuide() ? buffer(w*h) : null;
-    for (const m of shown()) drawMesh(m, m.guide ? overlay : clay, basis,w,h,s,tx,ty);
+    for (const m of shown()) drawMesh(onCanvas(m), m.guide ? overlay : clay, basis,w,h,s,tx,ty);
     owner=clay.labels;
     const pic=ctx.createImageData(w,h), rgba=pic.data, z=clay.depth;
     const palette=models.map(displayColour);
@@ -293,6 +343,12 @@ function paint(fast) {
             for(let k=0;k<3;k++) rgba[j+k]=b*rgba[j+k]+a*l*c[k];
             if (!id) rgba[j+3]=255*opacity;
         }
+    }
+    const previous=outlines();
+    if(previous.length){
+        const ghost=buffer(w*h);
+        for(const m of previous)drawMesh(m,ghost,basis,w,h,s,tx,ty);
+        paintOutlines(rgba,ghost.labels,w,h,ratio);
     }
     ctx.putImageData(pic,0,0);
     placeTags(w,h,ratio,fast);
@@ -486,7 +542,9 @@ function update() {
         input.indeterminate=n>0 && n<members.length;
     }
 }
-function showSelection(refit) {
+function showSelection(refit,keep=false) {
+    if(!keep)wish=null;
+    reflectSelection();
     const parts=visible();
     let name="custom";
     if (included.size===pieces.length) name="";
@@ -751,15 +809,72 @@ if (record.unchecked_links?.length) {
         $("links").append(b);
     }
 }
+const deltaRows=[];
+let wish=null;
+function reflectSelection() {
+    if(!diff)return;
+    for(const {button,members} of deltaRows)button.setAttribute("aria-pressed",
+        String(members.length===included.size && members.every(k=>included.has(k))));
+    const missing=wish?.filter(k=>!included.has(k)) || [];
+    $("selection-note").hidden=missing.length===0;
+    if(missing.length)set("selection-note",missing.length+(missing.length===1?" selected sherd is":" selected sherds are")+
+        " absent from this layout. Use Restore all for the current layout.");
+}
+function comparing() {
+    if(!diff)return;
+    $("relative").hidden=false;
+    const changeCount=diff.rows.length;
+    const start=diff.fixed?"Holding "+diff.fixed+" still. ":"Both layouts use the guide axes. ";
+    set("changes",start+(changeCount?"Select a row to isolate it. Select again for all.":"No sherd occurs in both layouts."));
+    set("differences","Only in the active layout · "+(diff.onlyHere.join(", ")||"none")+
+        ". Only in the comparison · "+(diff.onlyThere.join(", ")||"none")+".");
+    drawBefore.disabled=!changeCount;
+    drawBefore.onchange=()=>redraw();
+    const group=m=>m.group || m.name;
+    for(const row of diff.rows) {
+        const button=document.createElement("button"),value=document.createElement("span");
+        const members=pieces.filter(m=>[diff.fixed,row.k].includes(group(m))).map(m=>m.name);
+        button.type="button";
+        button.dataset.section=row.k;
+        button.textContent=row.k;
+        button.title=row.name+(row.points?" · "+row.points.toLocaleString("en")+" wall points":"");
+        value.textContent=row.k===diff.fixed?"Held still":
+            (row.mm===null?"":row.mm.toFixed(1)+" mm · ")+row.angle.toFixed(1)+"°";
+        button.append(value);
+        button.onclick=()=>{
+            if(button.getAttribute("aria-pressed")==="true")changeScope("");
+            else {
+                included.clear();for (const k of members)included.add(k);
+                showSelection(true);
+            }
+        };
+        deltaRows.push({button,members});
+        $("deltas").append(button);
+    }
+}
+function restoreSelection() {
+    const ids=record.show || record.camera?.selected;
+    if(!ids || !ids.length)return;
+    const selected=pieces.filter(m=>ids.includes(m.name) || ids.includes(m.group));
+    if(!selected.length && !diff)return;
+    included.clear();
+    for(const m of selected)included.add(m.name);
+    wish=record.show ? [...included] : ids;
+    showSelection(true,true);
+}
+comparing();
 orient("home");
 preset();
+restoreSelection();
 window.addEventListener("hashchange",preset);
 // A comparison can keep both the camera and the scale in pixels per mm.
 const start=record.camera;
 if(arrangement){
     window.sherdView=()=>({yaw,pitch,centre,pixels,panX,panY,lastView,guide:withGuide(),
-        opacity:$("alpha").value,clay:$("clay").checked,labels:$("labels").checked});
+        selected:wish || (included.size===pieces.length ? null : Array.from(included)),
+        outline:drawBefore.checked,opacity:$("alpha").value,clay:$("clay").checked,labels:$("labels").checked});
     if(start){
+        drawBefore.checked=start.outline!==false;
         $("labels").checked=start.labels;
         $("clay").checked=start.clay;
         $("guide").checked=Boolean(guide && start.guide);

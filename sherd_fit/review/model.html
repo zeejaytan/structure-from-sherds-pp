@@ -42,6 +42,18 @@
       <div class="kicker" id="kind">Saved assembly</div>
       <h1 id="headline"></h1>
       <p id="meaning"></p>
+      <div id="relative" hidden>
+        <label><input type="checkbox" id="draw-before" checked> <span id="draw-label">Show comparison outlines</span></label>
+        <p id="changes"></p>
+        <div id="deltas" role="group" aria-label="Isolate a section and its comparison"></div>
+        <p id="selection-note" role="status" hidden></p>
+        <details>
+          <summary>How to read the movement</summary>
+          <p>Measurements use the same wall points in both layouts. The root mean square distance includes turning and sliding. Guide axes include the effect of a change in size. Holding a section still compares the other positions relative to that section.</p>
+          <p>Blue outlines show a second placement of visible sherds present in both layouts. Close matches can hide the outlines. Only the active layout is saved, in its original coordinates.</p>
+          <p id="differences"></p>
+        </details>
+      </div>
       <p id="uncertain" hidden></p>
       <details id="held" hidden>
         <summary id="held-title"></summary>

@@ -98,6 +98,16 @@ main{display:block;height:auto}#stage{height:55dvh;min-height:345px}aside{paddin
 #controls .view-options label{font-size:13px;gap:7px;margin-top:5px}
 button:disabled{cursor:default;opacity:.55}
 #overlaps{margin-top:12px}
+#relative{margin:13px 0;background:#eff6f9;border-radius:10px;padding:12px;color:#154973;font-size:13px}
+#relative label{font-weight:650;gap:7px;font-size:14px}
+#relative p{font-size:13px;line-height:1.45;margin:7px 0 9px}
+#deltas{max-height:190px;overflow:auto;overscroll-behavior:contain}
+#deltas button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;font-size:13px;width:100%;background:#ffffffb0;border:1px solid #b6cbd9;padding:7px;margin:0 0 4px;border-radius:6px;font-variant-numeric:tabular-nums}
+#deltas button:hover,#deltas button[aria-pressed=true]{background:#175277;color:#fff}
+#deltas button span{white-space:nowrap;font-weight:400}
+#relative summary{padding:9px 0 0}
+#relative details{border:none;font-size:13px}
+#selection-note{color:#963e1e}
 #overlaps summary{color:#834125;padding:10px 0}
 #overlaps.empty summary{color:var(--ink)}
 #overlaps select{font-size:14px;margin-top:5px}

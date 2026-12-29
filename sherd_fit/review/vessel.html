@@ -320,7 +320,12 @@
  <div id="model-options">
   <label>Saved layout<select id="model-choice"></select></label>
   <label title="Preserve the viewing direction, magnification and centre in millimetres when changing layouts."><input type="checkbox" id="model-lock" checked> Lock camera</label>
+  <label hidden><input type="checkbox" id="model-compare"> Compare</label>
   <button id="model-close" type="button">Back to study</button>
+ </div>
+ <div id="model-baseline" hidden>
+  <label>Outline<select id="model-against" aria-label="Layout shown as outlines"></select></label>
+  <label>Hold still<select id="model-hold"></select></label>
  </div>
  <p role="status" id="model-note" hidden></p>
  <iframe title="Inspect the proposed positions and save measured sherds" id="model-frame"></iframe>

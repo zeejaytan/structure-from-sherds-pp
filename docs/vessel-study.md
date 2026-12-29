@@ -131,7 +131,7 @@ The marked regions may be useful and unmarked regions may also be wrong.
 
 Choose **Explore 3D** in a vessel study made with GLB enabled. It opens
 the current nonempty layout. The menu lists all saved nonempty sizes
-and repeat searches. Each change restores all pieces in the selected
+and repeat searches. Outside comparison mode a change restores all pieces in the selected
 layout. A **locked camera** preserves the physical scale, viewing
 direction, centre and pan. Uncheck it to fit each arrangement to the
 screen. This differs from the paired pictures in **Compare sizes**,
@@ -157,6 +157,51 @@ layout to avoid accumulating rounding error. Source scans and full
 models stay in their original folders. If protected edges prevent
 compact storage, the report offers the sherds alone or directs the
 reader to **Export 3D**. Empty layouts remain accessible on the map.
+
+### Hold one section still
+
+Open **Explore 3D** and check **Compare**. Choose the solid arrangement
+under **Saved layout** and the second arrangement under **Outline**.
+Blue outlines show the same sherds in that second arrangement. Only
+sherds present in both can have movement readings. Expand **How to read
+the movement** to see which IDs appear in just one layout.
+
+With **Guide axes**, displacement includes the effect of resizing the
+drawing. Pick a section under **Hold still** to register the two layouts
+on that section. This answers a different question. With one section
+in hand, how far would you have to move a second one to go from one
+proposal to the other? A shared turn of the whole assembly then gives
+zero relative movement. This can happen even when the assembly switches
+to the opposite side of a symmetrical drawing.
+
+Select another section in the blue list to see just the two sections.
+Select the row again to restore the whole layout. **Fit** includes the
+visible comparison outlines. If a chosen anchor is missing, the viewer
+uses the guide axes and identifies the missing section. The preference
+returns when the anchor is available again. The outline, alignment and
+camera are for inspection only. Downloads always use the active saved
+positions, including the guide at its selected size when enabled.
+
+For a direct link use `review.html#3d-<layout>?against=<other>&hold=A01`.
+Use any two available layout keys. Append `&show=A01,A03` to start with
+those sections visible.
+
+The active and comparison poses of section $k$ are $A_k$ and $B_k$,
+from section millimetres to guide millimetres. For anchor $a$, apply
+$H=B_a A_a^{-1}$ to the active layout. Without an anchor $H=I$.
+If the top three rows of $HA_k-B_k$ are $[D\mid t]$, a point $x$
+moves by $Dx+t$. The number beside the section is the root mean square
+distance over its independent wall-check points.
+
+$$
+ d = \sqrt{\lVert D\mu+t\rVert^2 + \operatorname{tr}(D C D^\top)}.
+$$
+
+The saved point mean $\mu$ and covariance $C$ use all these samples
+with divisor $N$. This gives the same value as transforming all the
+points, without estimating movement from simplified display meshes.
+The angle comes from the rotation of $HA_k B_k^{-1}$. Both quantities
+compare alternative placements. Neither tests the physical join.
 
 ### Mark a feature on any drawing
 
