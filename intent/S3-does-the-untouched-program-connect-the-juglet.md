@@ -61,8 +61,10 @@ denominator used). Our modifications are ruled out as the cause of the S1 zero.
 
 ## Where it stands
 
-The untouched program agrees with our copy: no genuine joins on the Juglet (honest
-0/10), beside the 8/8 Pot A control from the identical setup. The S1 cause finding
+The untouched program finds no genuine joins on the Juglet (honest
+0/10; pristine-juglet-sfs tickets 01 to 03). Our adapted pipeline has since rebuilt it (S1), so the
+gap lies in what the program is fed and one adjusted test, not in the material alone. The 0/10 stands
+beside the 8/8 Pot A control from the identical setup. The S1 cause finding
 stands, with our modifications ruled out as its source. What remains is the
 conservator's look at the staged pair (left: correct juglet; right: the attempt),
 then this question's render box is checked.

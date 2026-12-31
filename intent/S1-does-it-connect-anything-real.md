@@ -1,8 +1,7 @@
 # S1 — After the unit fixes, does it find any real joins?
 
-**Status:** open — the Juglet arm is now **settled at 0**, with the cause
-proven rather than assumed (2026-09-26). **The Tray-000 arm is still
-unmeasured and is the one that can answer the capability half.** ·
+**Status:** open — our adapted pipeline puts the Juglet together (4 of 4 runs, 2026-12-06), the untouched
+program does not. **A pot the recipe has not met (Tray 000) is still unmeasured.** ·
 **Blocked by:** none
 
 **2026-09-26, Juglet arm settled (0 joins, cause proven, not a
@@ -58,6 +57,27 @@ is attributed, any single-run join count on this corpus is a sample from
 a distribution, not a measurement.
 
 ## Where it stands
+
+Our adapted SfS++ pipeline now puts all nine Juglet sherds back into one closed, upright vessel, using
+only surfaces, edge lines and axes taken from the scans by our own code. It did so in 4 of 4 runs on 2026-12-06
+(12, 11, 12 and 12 of the 18 listed joins). Laid as a whole on your hand reassembly, no sherd is further than
+0.48 mm away on the average-distance measure (SfSpp_preprocessing appendage-handling 08).
+The untouched program finds no real join on the same vessel (S3), so the capability comes from our repaired
+inputs and an adjusted edge-direction test, not from the program as released. On the authors' own pots the
+program works: Pot A is complete, 8 of 8 sherds and 15 of 15 joins.
+
+The scans were enlarged three times and the settings were worked out on this vessel, so the Juglet result shows
+that the method can do it, not that it will on a pot it has not met.
+
+On Pot E, scaling the program's acceptance limits to the pot's size made the result worse, 53 of 62 joins against
+62 of 62 (ticket 330, 2026-11-11). The looser limits did not let wrong joins in directly: 13 and 10 pairs changed
+verdict in the two runs and none was a true join. The search chose differently from an almost unchanged list of
+candidates. This is the method failing, on one pot, and the scaling is not used.
+
+Weight: one real vessel, four runs of one tuned recipe; ten of the authors' pots as controls, two runs each.
+Next: Tray 000 or another pot the recipe has not met. That is still unmeasured, and it is what would show whether this travels.
+
+## Results by date, to 13 November 2026
 
 SfS++ has not found a real join on the Juglet. That "0" holds for the dotted break-line
 input it was given, so it is not yet a verdict on the method. Our copy's matching

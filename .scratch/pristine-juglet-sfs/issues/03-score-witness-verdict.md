@@ -10,7 +10,7 @@ reassembly looked at (not just counted), and S3 updated — so the loop closes i
 
 **Needs-eye:** `visual-qa/preview/retired/manifest-juglet-pristine.json` (stage the pair with the visual-qa-helper; mesh/point-cloud pair, never a bare picture)
 
-**Status:** results-in — attributed + staged by juglet-score-worker 2026-10-15; S3 verdict + board rebuild with lead
+**Status:** ready-for-human — result is in S3; waiting on the conservator's look at the staged pair (2026-12-31)
 
 - [x] SA/EA scored vs honest 0/10 denominator (and nominal /18 noted); V-B tolerances τR=20° τT=50mm
 - [ ] Render staged at a view resolving the seam scale; witnessed look + conservator note recorded below (numbers alone do not close this ticket)

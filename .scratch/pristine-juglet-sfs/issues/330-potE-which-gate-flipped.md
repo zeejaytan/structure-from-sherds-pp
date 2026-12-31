@@ -1,6 +1,6 @@
 # 330 — Pot E: which of the scaled gates admits the wrong joins
 
-**Status:** results-in
+**Status:** resolved — written into S1 (2026-12-31)
 **Answers:** S1
 **Depends on:** 326 (the patch and the diagnostic harness were built on branch `326-scale-free-assembly`; the harness source is on disk in the lead's 326 worktree)
 **Blocks:** nothing. Ticket 329 does not wait on this: its own rule leaves every pot at s = 1.000 by construction.

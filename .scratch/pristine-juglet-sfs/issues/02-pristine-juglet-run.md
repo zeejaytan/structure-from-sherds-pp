@@ -8,7 +8,7 @@ paper's k=5/b=3 — producing a join count the thesis can cite either way.
 
 **Blocked by:** 01 (data block + bind must land first).
 
-**Status:** results-in — gate probe + two E2E runs recorded; scoring/verdict stays in ticket 03
+**Status:** resolved — written into S3 (2026-12-31)
 
 - [x] Gate probe `gate_probe_b0.py juglet` recorded first (pass count at GT)
 - [x] Assembly submitted (shim build job + run job IDs recorded below with sacct State/ExitCode via `scripts/slurm_poll.sh`)
