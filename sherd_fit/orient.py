@@ -144,3 +144,4 @@ def upright(group, indices):
     bounds = p @ r.T
     display = rigid(r, -.5*(bounds.max(axis=0) + bounds.min(axis=0)))
     group.poses = {i: display @ pose for i, pose in group.poses.items()}
+    return display

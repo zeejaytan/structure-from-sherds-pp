@@ -94,6 +94,7 @@ function status(changed=false){
     $("save").classList.toggle("dirty",dirty);
 }
 function header(){
+    $("flow-tab").hidden=!tray.flow;
     document.title=tray.title+" · Sherd Fit";
     $("title").textContent=tray.title;
     $("title").title=tray.title;
@@ -119,6 +120,7 @@ function changePage(where){
     if(page==="assemblies"){rail();inspect();paint()}
     if(page==="scans")catalogue();
     if(page==="joins")joinTable();
+    if(page==="model-checks"&&!$("model-checks").childElementCount)flowReview();
     if(page==="review")summary();
     if(page==="changes")compareFits();
     if(innerWidth<=710)window.scrollTo(0,0);

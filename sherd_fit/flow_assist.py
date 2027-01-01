@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import contact, openings
+from . import contact, flow_seats, openings
 from .assembly import Group, compatible, permitted
 from .bridges import separate
 from .geometry import angle, inverse, move
@@ -89,7 +89,7 @@ class Search:
     fits: dict
     blocked: set
 
-    def support(self, i, j, pose, methods):
+    def support(self, i, j, pose, methods, *, show=False):
         result = {}
         for method in methods:
             options = self.observed[method].get((i, j), [])
@@ -98,6 +98,13 @@ class Search:
             result[method] = dict(seen=len(by_seed), near=sum(map(near, by_seed.values())),
                                   mm=round(closest[0], 2) if closest else None,
                                   degrees=round(closest[1], 2) if closest else None)
+            if show and by_seed:
+                key = min(by_seed, key=lambda k: max(by_seed[k][0], by_seed[k][1]*.5))
+                def cost(item):
+                    mm, deg = difference(item, pose, self.samples[i], self.samples[j])
+                    return max(mm, deg*.5)
+                best = min((t for k, t in options if k == key), key=cost)
+                result[method].update(seed=key, pose=best.tolist())
         return result
 
 
@@ -212,7 +219,7 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
 
     def describe(f, state):
         i, j = keyed(f)
-        support = trial.support(i, j, _motion(f), methods)
+        support = trial.support(i, j, _motion(f), methods, show=True)
         return dict(i=i, j=j, state=state, support=support)
 
     contacts = [describe(f, "control" if k in original else "added")
@@ -224,8 +231,9 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
             i, j = keyed(f)
             if i in membership and membership[i] is membership.get(j):
                 continue
-            if i in membership and j in membership and not permitted(
-                    membership[i], membership[j], trial.blocked):
+            side_a = membership.get(i) or Group({i: np.eye(4)}, [])
+            side_b = membership.get(j) or Group({j: np.eye(4)}, [])
+            if not permitted(side_a, side_b, trial.blocked):
                 continue
             if not usable(f) or f.length < 5. or f.wall_step > .55:
                 continue
@@ -240,6 +248,7 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
         row.update(pose=_motion(f).tolist(), length_mm=round(f.length, 2),
                    gap_mm=round(f.gap, 3), step_mm=round(f.wall_step, 3))
         held.append(row)
+    seats = flow_seats.propose(result, indices, candidates, held, trial)
     models = {}
     for m in methods:
         frames = [f for f in trial.frames if f.method == m]
@@ -248,14 +257,21 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
                          pairs=len(trial.observed[m]), starts=trial.offered[m],
                          matched=sum(bool(c["support"][m]["near"]) for c in contacts
                                      if c["state"] == "control"))
+    observations = []
+    allowed = set(active)
+    for frame in trial.frames:
+        if frame.method in methods:
+            for group in frame.groups:
+                shown = {i: p.tolist() for i, p in group.items() if i in allowed}
+                if shown:
+                    observations.append(dict(method=frame.method, seed=frame.seed, poses=shown))
     clusters = []
     if "moca" in methods:
-        allowed = set(active)
         for f in trial.frames:
             if f.method == "moca":
                 parts = [sorted(set(g) & allowed) for g in f.groups]
                 clusters.append(dict(seed=f.seed, groups=[p for p in parts if p]))
-    report = dict(mode="audit" if audit else "assist", models=models, clusters=clusters,
+    report = dict(seats=seats, observations=observations, mode="audit" if audit else "assist", models=models, clusters=clusters,
                   initial_placed=sum(len(g.poses) for g in groups), initial_joins=len(original),
                   added_joins=len(final)-len(original), contacts=contacts, held=held)
     return result, report
@@ -267,12 +283,17 @@ def by_accession(report, ids):
         a, b = ids[row["i"]], ids[row["j"]]
         if a > b:
             a, b = b, a
+            rest["support"] = {m: (dict(v, pose=inverse(np.asarray(v["pose"])).tolist())
+                                   if "pose" in v else v) for m, v in rest["support"].items()}
             if "pose" in rest:
                 rest["pose"] = inverse(np.asarray(rest["pose"])).tolist()
         return dict(a=a, b=b, **rest)
 
-    return dict(report, contacts=[pair(r) for r in report["contacts"]],
+    return dict(report, seats=flow_seats.by_accession(report["seats"], ids),
+                contacts=[pair(r) for r in report["contacts"]],
                 held=[pair(r) for r in report["held"]],
+                observations=[dict(row, poses={ids[k]: p for k, p in row["poses"].items()})
+                              for row in report["observations"]],
                 clusters=[dict(seed=row["seed"],
                                groups=[sorted(ids[i] for i in group) for group in row["groups"]])
                           for row in report["clusters"]])

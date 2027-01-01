@@ -258,7 +258,11 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
         progress(f"Flow comparison · {evidence['added_joins']} contacts added · "
                  f"{len(evidence['held'])} held for review")
     for g in groups:
-        upright(g, indices)
+        display = upright(g, indices)
+        # Seats stay in their parent frame, including the final display rotation.
+        for seat in evidence["seats"] if evidence else ():
+            if seat["section"][0] in g.poses:
+                seat["pose"] = (display @ np.asarray(seat["pose"])).tolist()
     validate_partition(groups, len(pieces), apart)
     for group in groups:
         for f in group.joins:

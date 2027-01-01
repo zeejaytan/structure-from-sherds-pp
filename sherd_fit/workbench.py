@@ -130,6 +130,9 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         write_models(source, work, data, workers, glb, progress)
         exported = time.perf_counter()
         gallery = pictures(source, data, workers, quality, progress)
+        if data.get("flow"):
+            from .flow_gallery import prepare
+            gallery["flow"] = prepare(source, data, workers, progress)
         if baseline is not None:
             if any(p.get("added") for p in data["pieces"]):
                 earlier = {p["id"] for p in data["pieces"] if not p.get("added")}

@@ -198,3 +198,59 @@ class FlowAssembly(unittest.TestCase):
         trial = flow_assist.search([], indices, [0, 1], set(), [], frames, 1, lambda s: None)
         self.assertEqual(trial.offered["garf"], 0)
         self.assertFalse(flow_assist.finish([], indices, [0, 1], trial)[0])
+
+    def test_inspection_and_export_share_a_position(self):
+        from sherd_fit.engine import solve
+        from sherd_fit.export3d import export_model
+        from sherd_fit.flow_gallery import prepare
+        from sherd_fit.layouts import choose, choices
+        from sherd_fit.record import manifest, save_records
+
+        record = manifest(solve(self.paths, flow=[self.path], audit_only=True), "check")
+        self.assertEqual(choose(record, None, None).key, "A01")
+        self.assertEqual(len(choices(record, include_flow=True)), 3)
+        frame = record["flow"]["observations"][0]
+        self.assertEqual(set(frame["poses"]), {"S001", "S002"})
+        for bad in ["flow-draw-0", "flow-seat-1", "flow-draw-01", "flow-draw-../1"]:
+            with self.assertRaises(ValueError):
+                choose(record, None, bad)
+        pack = prepare(self.root, record, 1, lambda s: None)
+        self.assertIn("garf", pack["pairs"]["S001-S002"])
+        self.assertEqual(len(pack["frames"]), 2)
+        save_records(self.root, record)
+        with TemporaryDirectory() as temp:
+            result = export_model(self.root, Path(temp)/"raw", placements=self.root/"placements.json",
+                                  layout="flow-draw-1", progress=lambda s: None)
+            self.assertIn("Raw model", result["meaning"])
+            for p in result["pieces"]:
+                np.testing.assert_allclose(p["pose"], frame["poses"][p["id"]], atol=1.e-8)
+            self.assertLess(result["max_export_error_mm"], .001)
+
+    def test_no_implicit_trial_or_inactive_scan(self):
+        from sherd_fit.flow_export import inspection_layout, seat_poses, pair_poses
+        from sherd_fit.layouts import choose
+
+        pose = np.eye(4).tolist()
+        p = dict(id="S001", file="a", group=None, pose=None, status="set aside")
+        obs = dict(poses={"S001": pose}, seed=7, method="garf")
+        data = dict(groups=[], pieces=[p], flow=dict(observations=[obs]))
+        with self.assertRaises(ValueError):
+            choose(data, None, None)
+        with self.assertRaises(ValueError):
+            inspection_layout(data, choose(data, None, "flow-draw-1"))
+        g = dict(members=["S002", "S003"])
+        other = dict(p, group="A01", pose=pose, status="placed")
+        pieces = {"S001":dict(p, status="loose"), "S002":other, "S003":other}
+        links = [dict(neighbour=i) for i in g["members"]]
+        seat = dict(piece="S001", pose=pose, section=g["members"], contacts=links)
+        self.assertEqual(len(seat_poses(seat, pieces, [g])), 3)
+        with self.assertRaises(ValueError):
+            seat_poses(dict(seat, contacts=links[:1]*2), pieces, [g])
+        bad = np.eye(4)
+        bad[0, 0] = -1
+        with self.assertRaises(ValueError):
+            pair_poses(dict(state="review", a="S001", b="S002", pose=bad), pieces)
+        t = rigid(np.eye(3), [10., 0., 0.])
+        row = dict(state="review", a="S001", b="S002", pose=t.tolist())
+        trial = pair_poses(row, pieces)
+        np.testing.assert_allclose(trial["S001"], inverse(t))

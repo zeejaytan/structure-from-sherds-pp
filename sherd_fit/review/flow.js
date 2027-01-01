@@ -1,0 +1,169 @@
+"use strict";
+// Limited to the local report. No weights or Python needed for inspection.
+function flowReview(){
+    const evidence=tray.flow, pack=gallery.flow;
+    if(!evidence)return;
+    const root=$("model-checks"), canTurn=Boolean(pack?.binary);
+    const names=Object.keys(evidence.models);
+    const entries=[...evidence.held,...evidence.contacts];
+    const summary=Object.entries(evidence.models).map(([method,model])=>
+        `<div><b>${esc(method.toUpperCase())}</b><strong>${model.matched} <small>/ ${evidence.initial_joins}</small></strong>
+         <span>control joins near a prediction</span>
+         <small>${units(model.seeds.length,"seed")} · ${units(model.windows,"run")} · ${model.starts} poses checked</small></div>`).join("");
+    const state={control:"Control",added:"Added",review:"For review"};
+    const groupLink=id=>`<button class="flow-scan" data-piece="${id}" title="${esc(piece[id].file)}">${id}</button>`;
+    function seat(row,index){
+        const n=index+1;
+        const lengths=row.contacts.map(x=>x.length_mm.toFixed(1)).join(" and ");
+        const neighbours=row.contacts.map(c=>c.neighbour).join(" and ");
+        return `<article class="flow-seat"><img src="${gallery.thumbs[row.piece]}" alt="">
+        <div><strong>Try ${row.piece} against ${neighbours}</strong>
+        <p>Two contacts span ${lengths} mm. Starting from each one gave positions ${row.convergence_mm.toFixed(2)} mm apart. This measures repeatability. Accuracy is unknown.</p>
+        <small>Unplaced in the fit · separate trial flow-seat-${n}</small></div>
+        ${canTurn?`<button class="secondary" data-seat="${index}">Try in 3D</button>`:""}</article>`;
+    }
+    root.innerHTML=`<div class="flow-body">
+      <div class="flow-heading"><div><h2 class="hero">Model checks</h2>
+      <p>${evidence.mode==="audit"?"Audit only. The geometry fit is unchanged.":`Started with ${evidence.initial_placed} sherds and ${units(evidence.initial_joins,"join")}. Added ${units(evidence.added_joins,"contact")} after checking the scans.`}</p></div>
+      <div class="flow-switch"><button aria-pressed="true" data-mode="links">Contacts</button><button aria-pressed="false" data-mode="runs">Model runs</button></div></div>
+      ${pack?.notice?`<p class="flow-note">${esc(pack.notice)}</p>`:""}
+      <div id="flow-links">
+        <div class="flow-summary">${summary}</div>
+        <details class="flow-key"><summary>How to read the movements</summary>
+        <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
+        <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
+        ${(evidence.seats||[]).map(seat).join("")}
+        <div class="flow-tools"><h3 id="flow-total"></h3>
+          <select id="flow-filter" aria-label="Contact type"><option value="">All contacts</option>
+            <option value="review">For review</option><option value="added">Added</option>
+            <option value="control">Control</option><option value="near">Near a prediction</option></select>
+          <input id="flow-find" type="search" aria-label="Search by sherd or filename" placeholder="Sherd or filename"></div>
+        <div id="flow-list"></div>
+      </div>
+      <div id="flow-runs" hidden>
+        <p class="flow-note">These are model proposals. A MOCA group may contain pieces from different vessels. A GARF or TORA window is a set of pieces tested together. Neither establishes a join.</p>
+        <div class="flow-tools"><h3 id="run-total"></h3>
+          <select id="run-model" aria-label="Model">${names.map(m=>`<option value="${m}" ${m==="moca"?"selected":""}>${esc(m.toUpperCase())}</option>`).join("")}</select>
+          <select id="run-seed" aria-label="Seed"></select>
+          <select id="run-focus" aria-label="Containing sherd"><option value="">All sherds</option>${pieces.map(p=>`<option>${p.id}</option>`).join("")}</select>
+        </div><div id="run-list"></div>
+      </div></div>`;
+    function movement(m,x){
+        const v=x.support[m];
+        if(!v.seen)return '<span class="flow-none">No shared group</span>';
+        return `<span class="flow-value ${v.near?"agrees":""}">${v.mm.toFixed(2)} mm · ${v.degrees.toFixed(1)}°</span>
+            <small>${v.near} of ${v.seen} near</small>`;
+    }
+    function links(){
+        const text=$("flow-find").value.trim().toLowerCase(), kind=$("flow-filter").value;
+        const rows=entries.filter(x=>(!kind||x.state===kind||
+            (kind==="near"&&Object.values(x.support).some(v=>v.near)))&&
+            [x.a,x.b,piece[x.a].file,piece[x.b].file].some(t=>t.toLowerCase().includes(text)));
+        $("flow-total").textContent=units(rows.length,"pair");
+        $("flow-list").innerHTML=rows.length?`<div class="flow-scroll"><table>
+           <thead><tr><th>Pair</th><th>Fit</th>${names.map(m=>`<th>${esc(m.toUpperCase())}</th>`).join("")}<th>Inspect</th></tr></thead>
+           <tbody>${rows.map(row=>{
+             const key=row.a+"-"+row.b;
+             const n=entries.indexOf(row);
+             const hint=row.state==="review"?`${row.length_mm.toFixed(1)} mm break`:piece[row.a].group;
+             return `<tr><td>${groupLink(row.a)} <span>+</span> ${groupLink(row.b)}</td>
+             <td><b>${state[row.state]}</b><small>${esc(hint)}</small></td>
+             ${names.map(m=>`<td>${movement(m,row)}</td>`).join("")}
+             <td><div class="flow-actions">${canTurn&&pack.pairs[key]?`<button class="secondary" data-compare="${n}">3D</button>`:""}
+              ${row.state==="review"?"":`<button class="secondary" data-join="${key}">Join</button>`}</div></td></tr>`;
+           }).join("")}</tbody></table></div>`:'<p class="flow-note">No pairs match these filters. You can still inspect individual model runs.</p>';
+    }
+    function runs(){
+        const seed=Number($("run-seed").value), model=$("run-model").value, focus=$("run-focus").value;
+        const rows=evidence.observations.filter(r=>r.method===model&&r.seed===seed&&(!focus||r.poses[focus]));
+        const kind=model==="moca"?"group":"window";
+        $("run-total").textContent=units(rows.length,kind);
+        $("run-list").innerHTML=rows.map((r,i)=>{
+            const keys=Object.keys(r.poses).sort(), ix=evidence.observations.indexOf(r);
+            return `<article class="flow-run"><div>
+                <strong>${esc(model.toUpperCase())} ${kind} · ${units(keys.length,"sherd")}</strong>
+                <small>Seed ${seed} · flow-draw-${ix+1}</small>
+                ${canTurn?`<button class="secondary" data-flow-run="${ix}">Inspect in 3D</button>`:""}</div>
+                <div class="flow-chips">${keys.map(groupLink).join("")}</div></article>`;
+        }).join("")||'<p class="flow-note">No group contains this sherd in the selected run.</p>';
+    }
+    function seeds(){
+        const items=evidence.models[$("run-model").value].seeds;
+        $("run-seed").replaceChildren(...items.map(i=>new Option("Seed "+i,i)));
+        runs();
+    }
+    $("run-model").onchange=seeds;
+    $("run-seed").onchange=$("run-focus").onchange=runs;
+    $("flow-filter").onchange=$("flow-find").oninput=links;
+    links();seeds();
+
+    const dialog=$("flow-box"), viewer=$("flow-view"), pick=$("flow-view-select");
+    function open(title,options){
+        $("flow-view-title").textContent=title;
+        pick.replaceChildren(...options.map((item,i)=>new Option(item.label,String(i))));
+        pick.disabled=options.length===1;
+        $("flow-lock").checked=true;
+        $("flow-lock").closest("label").hidden=pick.disabled;
+        function draw(camera){
+            const o=options[Number(pick.value)], keys=Object.keys(o.transforms);
+            const record={title:tray.title,transforms:o.transforms,guide:false,description:o.label,
+                fullHint:o.full?`Full detail is available with export --layout ${o.key}.`:
+                    "Inspection copy only. Use the original scans for measurements.",
+                eligible:keys.length,meaning:o.note,camera,
+                layout:{key:o.key,label:o.label,trial:null,repeat:null,count:keys.length,scale:null},
+                pieces:pieces.filter(p=>keys.includes(p.id)),omitted:pieces.filter(p=>!keys.includes(p.id)),
+                display_check:{samples_each_way:2048,objects:Object.fromEntries(keys.map(k=>[k,pack.checks[k]]))}};
+            const content=JSON.stringify(record).replace(/</g,"\\u003c").replace(/>/g,"\\u003e").replace(/&/g,"\\u0026");
+            viewer.srcdoc=pack.viewer.replace("/*GLB*/",()=>pack.binary).replace("/*RECORD*/",()=>content);
+        }
+        pick.onchange=()=>{
+            const last=viewer.contentWindow?.sherdView?.();
+            const camera=last?{...last,selected:null,lock:$("flow-lock").checked}:null;
+            draw(camera);
+        };
+        dialog.showModal();
+        draw(null);
+    }
+    $("flow-done").onclick=()=>dialog.close();
+    dialog.onclose=()=>viewer.removeAttribute("srcdoc");
+    root.onclick=e=>{
+        const btn=e.target.closest("button");
+        if(!btn)return;
+        const d=btn.dataset;
+        if(d.mode){
+            $("flow-links").hidden=d.mode!=="links";
+            $("flow-runs").hidden=d.mode!=="runs";
+            for(const b of root.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b===btn));
+        }
+        if(!canTurn)return;
+        if(d.compare!==undefined){
+            const row=entries[+d.compare], id=row.a+"-"+row.b;
+            const reference=pack.pairs[id], trial=row.state==="review";
+            const options=[{label:trial?"Review position":"Fitted contact",transforms:reference.fit,
+                key:trial?"flow-pair-"+(+d.compare+1):"contact-"+id,full:trial,
+                note:trial?"One possible contact. This pair remains outside the assembled model.":
+                    "Saved geometry fit. Check the contact in the join inspector."}];
+            for(const name of names){
+                const v=row.support[name];
+                if(!reference[name])continue;
+                options.push({label:name.toUpperCase()+" · seed "+v.seed,transforms:reference[name],
+                    key:"proposal-"+name+"-"+id+"-"+v.seed,full:false,
+                    note:`Unverified prediction with ${row.a} held still. Difference from the fitted pose is ${v.mm.toFixed(2)} mm and ${v.degrees.toFixed(1)}°. Use Fit if the other piece is off screen.`});
+            }
+            open(row.a+" + "+row.b,options);
+        }else if(d.flowRun!==undefined){
+            const index=+d.flowRun, row=evidence.observations[index];
+            const label=row.method.toUpperCase()+" · seed "+row.seed;
+            open("Model run "+(index+1),[{label,transforms:pack.frames[index],key:"flow-draw-"+(index+1),
+                full:true,note:"Raw model suggestion only. Positions can overlap. Membership and contacts are unverified."}]);
+        }else if(d.seat!==undefined){
+            const i=+d.seat, row=evidence.seats[i];
+            const [before,after]=pack.seats[i];
+            open("Try "+row.piece,[
+                {label:"Proposed position",transforms:after,key:"flow-seat-"+(i+1),full:true,
+                 note:"Review only. The section stays fixed. Two contacts locate the loose sherd provisionally."},
+                {label:"Existing section",transforms:before,key:piece[row.section[0]].group,full:true,
+                 note:"Section before the test. This is the position in the assembled model."}]);
+        }
+    };
+}

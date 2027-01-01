@@ -7,8 +7,10 @@ a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
 An [optional flow model](sherd-fit-flow.md) can propose rigid movements from
 independently centred scans before fitting. Supply one or more `--flow`
 files to `assemble` to check those proposals against the completed geometry
-fit. Add `--audit-only` to leave the assemblies unchanged. The geometry path
-reads triangle faces, samples each piece independently, locates both wall
+fit. Add `--audit-only` to leave the assemblies unchanged. Open **Model checks** to inspect
+relative movements and separate trials. The optional `flow-seat-N`,
+`flow-pair-N` and `flow-draw-N` export layouts require explicit selection.
+The geometry path reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed
 group for incompatible placements, refines rigid poses and measures the final
 contacts. A second search checks shorter exposed breaks, looks for new

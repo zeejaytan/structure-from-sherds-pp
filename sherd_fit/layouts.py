@@ -147,7 +147,24 @@ def separated_sections(data, key="separate-flags"):
     return members
 
 
-def choices(data, study=None):
+def _proposals(data):
+    """Inspection choices always require explicit selection."""
+    flow = data.get("flow", {})
+    for i, row in enumerate(flow.get("seats", []), 1):
+        yield Layout(f"flow-seat-{i}", f"Trial {i} · {row['piece']} with neighbours",
+                     len(row["section"])+1)
+    for i, row in enumerate(flow.get("held", []), 1):
+        yield Layout(f"flow-pair-{i}", f"Review {i} · {row['a']} and {row['b']}", 2)
+    for i, row in enumerate(flow.get("observations", []), 1):
+        n = len(row["poses"])
+        method = row["method"]
+        if method not in ("garf", "tora", "moca") or type(row["seed"]) is not int or not n:
+            raise ValueError("invalid model suggestion")
+        label = f"Raw {method.upper()} {i} · seed {row['seed']}"
+        yield Layout(f"flow-draw-{i}", label, n)
+
+
+def choices(data, study=None, *, include_flow=False):
     """All available *nonempty* layouts, in display order."""
     try:
         results = []
@@ -168,13 +185,15 @@ def choices(data, study=None):
             if gaps and len(gaps) < len(flags):
                 results.append(Layout("separate-gap", f"Separate gap warnings ({len(gaps)})", count))
             results.append(Layout("separate-flags", "Separate unchecked unusual joins", count))
+        if include_flow:
+            results.extend(_proposals(data))
         return results
     except (KeyError, IndexError, TypeError, AttributeError, OverflowError) as exc:
         raise ValueError("invalid 3D export record") from exc
 
 
 def choose(data, study, key):
-    options = choices(data, study)
+    options = choices(data, study, include_flow=bool(key and key.startswith("flow-")))
     if not options:
         raise ValueError("this result contains no placed sherds to export")
     if not key:

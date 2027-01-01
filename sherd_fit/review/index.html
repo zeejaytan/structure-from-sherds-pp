@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Sherd Fit</title>
 <style>/*STYLES*/</style>
 </head>
@@ -17,6 +17,7 @@
     <button data-page="assemblies">Assemblies</button>
     <button data-page="joins" hidden>Joins</button>
     <button data-page="scans">All sherds</button>
+    <button id="flow-tab" data-page="model-checks" hidden>Model checks</button>
     <button data-page="review">My review <span id="change-count"></span></button>
   </nav>
   <div class="actions">
@@ -108,9 +109,19 @@
     The arrows in the section view follow the current list. The saved table includes all cuts in this list.</p>
   </div>
 </main>
+<main class="listing" id="model-checks" hidden></main>
 <main class="listing" id="review" hidden></main>
 <main class="listing" id="changes" hidden></main>
 <main class="listing" id="sheet" hidden></main>
+<dialog id="flow-box" aria-labelledby="flow-view-title">
+  <div class="flow-controls">
+    <h2 id="flow-view-title">Compare positions</h2>
+    <select id="flow-view-select" aria-label="Displayed position"></select>
+    <label><input type="checkbox" id="flow-lock" checked>Hold view</label>
+    <button class="secondary" id="flow-done">Close</button>
+  </div>
+  <iframe title="Rotatable comparison" id="flow-view"></iframe>
+</dialog>
 <dialog id="helpbox">
   <div class="row"><h2>Reading this tray</h2><button class="square" id="dismiss" data-icon="close" aria-label="Close"></button></div>
   <p>The tool proposes groups of touching sherds. Two groups can still belong to one vessel. Missing areas are left open. Colour follows the scan and can repeat.</p>
@@ -142,6 +153,7 @@
 <div role="status" class="toast" id="toast" hidden></div>
 <noscript>Enable JavaScript locally to inspect this tray. The inventory, poses and join table are also available as CSV and JSON files.</noscript>
 <script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>/*FLOW_SCRIPT*/</script>
 <script>/*SCRIPT*/</script>
 <script>/*SECTION_SCRIPT*/</script>
 <script>/*JOIN_SCRIPT*/</script>

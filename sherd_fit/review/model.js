@@ -35,7 +35,7 @@ set("accuracy", "Across " + record.display_check.samples_each_way.toLocaleString
     " samples per sherd in each direction, 95% on every piece were within " +
     up(Math.max(...errors.map(x => x.p95_mm))) + " mm of the other surface. Largest sampled distance " +
     up(Math.max(...errors.map(x => x.max_mm))) + " mm. Unsampled areas can differ more.");
-set("full", record.transforms ? "For original triangles, use Export 3D with layout "+info.key+"." : Object.keys(record.models).join("\n"));
+set("full", record.fullHint || (record.transforms ? "For original triangles, use Export 3D with layout "+info.key+"." : Object.keys(record.models).join("\n")));
 set("omitted-label", "Omitted from this model · " + record.omitted.length);
 set("omitted", record.omitted.map(p => p.id + "   " + p.file +
     (p.status === "placed" ? "" : " (" + p.status + ")")).join("\n") || "No scans omitted.");
@@ -414,6 +414,7 @@ function saveOBJ(parts) {
     const text=["# Sherd Fit. Display copy. Millimetres, Z up. Gaps left open."];
     const source=doc.asset.extras;
     if (source.meaning) text.push("# "+source.meaning.replaceAll("°"," degrees").replace(/[^\x20-\x7e]/g," "), "# Placement SHA256 "+source.placement_sha256);
+    if (record.fullHint) text.push("# Layout "+source.layout, "# "+record.meaning);
     if (source.study_sha256) text.push("# Study SHA256 "+source.study_sha256,
         "# Layout "+source.layout+" at "+Number((100*source.guide_scale).toFixed(4))+" percent of the drawing");
     let offset=1;

@@ -119,3 +119,36 @@ A and B take the respective original scans in mm into the prediction frame,
 the initial movement of the second into the first is inverse(A) times B.
 Different groups and draws have unrelated frames. Never compare their
 absolute translations. Transformations with scale, reflection or shear are invalid.
+
+## Review and export
+
+Open `review.html` and choose **Model checks**. **Contacts** separates the
+ordinary fit, added joins and pairs held for inspection. Look for a model
+that saw both sherds together. A blank comparison means there is no shared
+prediction. Use **3D** to compare the closest suggestion with the measured
+fit while keeping the first piece still. **Hold view** keeps the same camera.
+**Model runs** lets you inspect every group and filter by method, seed and
+piece. An isolated window never establishes that the pieces share a vessel.
+
+An extra trial can appear when one loose piece touches two different
+neighbours in a section. Start at each break independently, refine both
+contacts with the whole section fixed, and require agreement within 1 mm
+and 2°. Each pass must also satisfy the contact and collision checks. The
+two starts may come from the same prediction. Agreement measures stability.
+It cannot establish that the join is real. The piece stays out of the fit.
+
+Download a display GLB or OBJ in the viewer. To export original triangles,
+use the number shown for the inspection layout in this particular report.
+
+```sh
+sherd-fit export SCANS --placements fit/placements.json --layout flow-seat-1 --out seat
+sherd-fit export SCANS --placements fit/placements.json --layout flow-pair-1 --out pair
+sherd-fit export SCANS --placements fit/placements.json --layout flow-draw-1 --out prediction
+```
+
+Numbers start at 1 within each list. A seat shows a whole section with one
+loose piece, a pair shows a held match, and a draw shows one model group
+or window. Each option requires an explicit selection. Predicted positions
+can conflict with one another or a review decision. They never change the
+saved assembly. The trial and ordinary exports both test the actual displayed
+positions for possible overlaps. Keep the export receipt with the model.

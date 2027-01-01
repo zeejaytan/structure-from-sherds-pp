@@ -235,7 +235,13 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
             if study.get("placements_sha256") != signature:
                 raise ValueError("choose the original placements saved with this map")
         option = choose(data, study, layout)
-        if option.trial is None:
+        proposal = option.key.startswith("flow-")
+        if proposal:
+            from .flow_export import inspection_layout
+            if reference is not None or vessel is not None:
+                raise ValueError("a model proposal cannot include a vessel map or guide")
+            placed, meaning = inspection_layout(data, option)
+        elif option.trial is None:
             if reference is not None:
                 raise ValueError("only a saved vessel layout can include a guide")
             placed, offsets, gap = _assemblies(source, data, option)
@@ -253,7 +259,7 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
         keys = {p["id"] for p in placed}
         if len(keys) != len(placed):
             raise ValueError("duplicate accession in model")
-        flags = [k for k in unresolved_flags(data) if set(k.split("-")) <= keys]
+        flags = [] if proposal else [k for k in unresolved_flags(data) if set(k.split("-")) <= keys]
         held = held_links(data, option.key)
         if option.key in SPLIT:
             n = len(held)
@@ -275,11 +281,17 @@ def export_model(source, out, *, placements, vessel=None, layout=None, reference
         raise ValueError("incomplete or unreadable model record") from exc
     screen = None
     if option.trial is None:
-        screen = inspect_sections(source, data, placed, offsets, workers, progress)
+        # For a trial the assembly graph and the old poses do not describe
+        # what the conservator will actually see. Test the displayed pieces.
+        visible = data
+        if proposal:
+            visible = dict(data, pieces=placed, groups=[dict(id=option.key, members=sorted(keys))])
+        screen = inspect_sections(source, visible, placed, offsets, workers, progress)
         n = len(screen["warnings"])
         if n:
             what = "overlap" if n == 1 else "overlaps"
-            meaning += f" Check {n} possible {what} in the saved sections."
+            scope = "this trial" if proposal else "the saved sections"
+            meaning += f" Check {n} possible {what} in {scope}."
     with _staging(out, progress) as folder:
         files, error = _models(source, folder, data, option, placed, guide, workers, progress)
         info = dict(schema="sherd-fit/export-1", version=__version__, tray=data["tray"], title=data["title"],
