@@ -20,6 +20,22 @@ def pair_poses(row, pieces):
     return {a: left, b: left @ relative}
 
 
+def context_poses(data, row, pieces):
+    """Reposition both sides of a held pair without altering any internal join."""
+    from .layouts import context_groups
+
+    anchors = pair_poses(row, pieces)
+    placed = {}
+    for anchor, members in context_groups(data, row).items():
+        placed[anchor] = anchors[anchor]
+        if len(members) > 1:
+            change = anchors[anchor] @ inverse(checked_pose(pieces[anchor]["pose"], anchor))
+            for i in members:
+                if i != anchor:
+                    placed[i] = change @ checked_pose(pieces[i]["pose"], i)
+    return placed
+
+
 def seat_poses(row, pieces, groups):
     section, loose = row["section"], row["piece"]
     neighbours = {c["neighbour"] for c in row["contacts"]}
@@ -42,6 +58,9 @@ def inspection_layout(data, option):
     elif kind == "pair":
         poses = pair_poses(audit["held"][index], pieces)
         meaning = "Trial only. This possible contact was held for review."
+    elif kind == "context":
+        poses = context_poses(data, audit["held"][index], pieces)
+        meaning = "Trial only. The proposed contact moves each attached section as one."
     elif kind == "draw":
         poses = audit["observations"][index]["poses"]
         meaning = ("Raw model suggestion only. The pieces can overlap or belong to different "

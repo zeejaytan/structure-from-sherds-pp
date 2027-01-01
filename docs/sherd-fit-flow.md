@@ -235,6 +235,12 @@ ordinary fit, added joins and pairs held for inspection. Look for a model
 that saw both sherds together. A blank comparison means there is no shared
 prediction. Use **3D** to compare the closest suggestion with the measured
 fit while keeping the first piece still. **Hold view** keeps the same camera.
+Choose **Neighbours** for a held pair to bring its attached sherds into
+the same trial. Each side of the proposed join moves as one rigid object.
+The gap is a signed separation across the break and the step measures
+offset at the wall. Both are medians in mm. A narrow gap can occur along
+a short, unrelated break. Check the wall line from more than one angle.
+
 **Model runs** lets you inspect every group and filter by method, seed and
 piece. An isolated window never establishes that the pieces share a vessel.
 
@@ -255,12 +261,14 @@ use the number shown for the inspection layout in this particular report.
 ```sh
 sherd-fit export SCANS --placements fit/placements.json --layout flow-seat-1 --out seat
 sherd-fit export SCANS --placements fit/placements.json --layout flow-pair-1 --out pair
+sherd-fit export SCANS --placements fit/placements.json --layout flow-context-1 --out neighbours
 sherd-fit export SCANS --placements fit/placements.json --layout flow-draw-1 --out prediction
 ```
 
 Numbers start at 1 within each list. A seat shows a whole section with one
 loose piece, a pair shows a held match, and a draw shows one model group
-or window. Each option requires an explicit selection. Predicted positions
+or window. A context uses the same number as its held pair and is
+available when at least one other sherd is attached to either side. Each option requires an explicit selection. Predicted positions
 can conflict with one another or a review decision. They never change the
 saved assembly. The trial and ordinary exports both test the actual displayed
 positions for possible overlaps. Keep the export receipt with the model.

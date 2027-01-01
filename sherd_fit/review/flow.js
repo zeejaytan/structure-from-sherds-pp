@@ -33,6 +33,7 @@ function flowReview(){
         <div class="flow-summary">${summary}</div>
         <details class="flow-key"><summary>How to read the movements</summary>
         <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
+        <p>For a review pair, the gap is the signed separation across the break. A negative value suggests penetration. The step is the offset between adjacent wall surfaces. Both are medians in mm. Even a very small gap can occur at the wrong position. Choose Neighbours to see any attached sections in place.</p>
         <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
         ${conflicts.length?`<details class="flow-key"><summary>Set aside for overlap · ${units(conflicts.length,"pair")}</summary>
           <p>The proposed break could meet in isolation. With the other sherds attached, sampled clay occupies the same space. The sections stay apart.</p>
@@ -72,10 +73,12 @@ function flowReview(){
              const key=row.a+"-"+row.b;
              const n=entries.indexOf(row);
              const hint=row.state==="review"?`${row.length_mm.toFixed(1)} mm break`:piece[row.a].group;
+             const dimensions=row.state==="review"?`<small>Gap ${row.gap_mm.toFixed(2)} mm<br>Step ${row.step_mm.toFixed(2)} mm</small>`:"";
              return `<tr><td>${groupLink(row.a)} <span>+</span> ${groupLink(row.b)}</td>
-             <td><b>${state[row.state]}</b><small>${esc(hint)}</small></td>
+             <td><b>${state[row.state]}</b><small>${esc(hint)}</small>${dimensions}</td>
              ${names.map(m=>`<td data-model="${esc(nameOf(m))}">${movement(m,row)}</td>`).join("")}
              <td><div class="flow-actions">${canTurn&&pack.pairs[key]?`<button class="secondary" data-compare="${n}">3D</button>`:""}
+              ${canTurn&&pack.pairs[key]?.neighbours?`<button class="secondary" data-compare="${n}" data-context>Neighbours</button>`:""}
               ${row.state==="review"?"":`<button class="secondary" data-join="${key}">Join</button>`}</div></td></tr>`;
            }).join("")}</tbody></table></div>`:'<p class="flow-note">No pairs match these filters. You can still inspect individual model runs.</p>';
     }
@@ -155,6 +158,13 @@ function flowReview(){
                 options.push({label:nameOf(name)+" · seed "+v.seed,transforms:reference[name],
                     key:"proposal-"+name+"-"+id+"-"+v.seed,full:false,
                     note:`Unverified prediction with ${row.a} held still. Difference from the fitted pose is ${v.mm.toFixed(2)} mm and ${v.degrees.toFixed(1)}°. Use Fit if the other piece is off screen.`});
+            }
+            if(trial&&reference.neighbours){
+                const whole={label:"With neighbours",transforms:reference.neighbours,
+                    key:"flow-context-"+(+d.compare+1),full:true,
+                    note:"Trial only. Each attached section moves as one. Check the surrounding walls before trusting this position."};
+                if(d.context!==undefined)options.unshift(whole);
+                else options.push(whole);
             }
             open(row.a+" + "+row.b,options);
         }else if(d.flowRun!==undefined){

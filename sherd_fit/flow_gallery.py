@@ -8,7 +8,7 @@ import json
 
 import numpy as np
 
-from .flow_export import pair_poses, seat_poses
+from .flow_export import context_poses, pair_poses, seat_poses
 from .geometry import checked_pose
 from .models import _load
 from .portable import _check, _glb, _viewer, LIMIT
@@ -42,6 +42,10 @@ def _layouts(data, centres):
             left = checked_pose(pieces[a]["pose"], a)
             right = checked_pose(pieces[b]["pose"], b)
         views = {"fit": convert({a: left, b: right})}
+        if row["state"] == "review" and "conflicts" in audit:
+            whole = context_poses(data, row, pieces)
+            if len(whole) > 2 and whole.keys() <= centres.keys():
+                views["neighbours"] = convert(whole)
         for name, support in row["support"].items():
             if "pose" in support:
                 views[name] = convert({a: left, b: left @ checked_pose(support["pose"], b)})

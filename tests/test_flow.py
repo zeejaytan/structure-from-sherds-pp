@@ -308,6 +308,43 @@ class FlowAssembly(unittest.TestCase):
                 np.testing.assert_allclose(p["pose"], frame["poses"][p["id"]], atol=1.e-8)
             self.assertLess(result["max_export_error_mm"], .001)
 
+    def test_review_pair_moves_both_attached_sections_rigidly(self):
+        from sherd_fit.flow_export import inspection_layout
+        from sherd_fit.flow_gallery import _layouts
+        from sherd_fit.layouts import choose, inspection_members
+
+        turn = Rotation.from_euler("y", .72).as_matrix()
+        fixed = [rigid(turn, [i*10., 5., i]) for i in range(4)]
+        shift = rigid(turn.T, [15., 4., 1.])
+        pieces = [dict(id=k, file=k+".ply", group="X" if i < 2 else "Y",
+                       pose=fixed[i].tolist(), status="placed") for i, k in enumerate("ABCD")]
+        groups = [dict(id="X", members=["A", "B"]), dict(id="Y", members=["C", "D"])]
+        held = dict(state="review", a="B", b="C", pose=shift.tolist(), support={})
+        audit = dict(contacts=[], held=[held], observations=[], seats=[], conflicts=[])
+        data = dict(groups=groups, pieces=pieces, flow=audit, review=dict(apart=[]))
+        self.assertEqual(choose(data, None, None).key, "sections")
+        option = choose(data, None, "flow-context-1")
+        self.assertEqual(inspection_members(data, option.key), list("ABCD"))
+        rows, meaning = inspection_layout(data, option)
+        self.assertIn("Trial only", meaning)
+        a, b, c, d = [np.asarray(p["pose"]) for p in rows]
+        for actual, expected in [(a, fixed[0]), (b, fixed[1]), (inverse(b) @ c, shift),
+                                 (inverse(c) @ d, inverse(fixed[2]) @ fixed[3])]:
+            np.testing.assert_allclose(actual, expected, atol=1.e-9)
+        self.assertEqual(pieces[3]["pose"], fixed[3].tolist())
+        views = _layouts(data, {k: np.zeros(3) for k in "ABCD"})["pairs"]["B-C"]
+        self.assertEqual(set(views["neighbours"]), set("ABCD"))
+        self.assertEqual(views["fit"]["C"], views["neighbours"]["C"])
+        data["review"]["apart"] = [["A.ply", "D.ply"]]
+        with self.assertRaisesRegex(ValueError, "apart"):
+            inspection_layout(data, option)
+        audit["conflicts"].append(dict(pair=["C", "B"]))
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            inspection_layout(data, option)
+        del audit["conflicts"]
+        with self.assertRaises(ValueError):
+            choose(data, None, option.key)
+
     def test_no_implicit_trial_or_inactive_scan(self):
         from sherd_fit.flow_export import inspection_layout, seat_poses, pair_poses
         from sherd_fit.layouts import choose

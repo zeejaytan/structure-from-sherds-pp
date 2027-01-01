@@ -147,6 +147,33 @@ def separated_sections(data, key="separate-flags"):
     return members
 
 
+def context_groups(data, row):
+    """An inspected join can move each attached section as a single object."""
+    pieces = {p["id"]: p for p in data["pieces"]}
+    if row["state"] != "review" or "conflicts" not in data["flow"]:
+        raise ValueError("the trial needs a whole-section check")
+    if any(set(r["pair"]) == {row["a"], row["b"]} for r in data["flow"]["conflicts"]):
+        raise ValueError("this trial would overlap another sherd")
+    sides = {}
+    seen = set()
+    for anchor in (row["a"], row["b"]):
+        section = pieces[anchor]["group"]
+        members = [anchor]
+        if section is not None:
+            matches = [g["members"] for g in data["groups"] if g["id"] == section]
+            if len(matches) != 1:
+                raise ValueError("unknown section in review pair")
+            members = matches[0]
+            expected = {i for i, p in pieces.items() if p["group"] == section}
+            if set(members) != expected:
+                raise ValueError("incomplete section in review pair")
+        if len(set(members)) != len(members) or seen.intersection(members):
+            raise ValueError("a trial must connect two different sides")
+        sides[anchor] = members
+        seen.update(members)
+    return sides
+
+
 def _proposals(data):
     """Inspection choices always require explicit selection."""
     flow = data.get("flow", {})
@@ -155,6 +182,11 @@ def _proposals(data):
                      len(row["section"])+1)
     for i, row in enumerate(flow.get("held", []), 1):
         yield Layout(f"flow-pair-{i}", f"Review {i} · {row['a']} and {row['b']}", 2)
+        if "conflicts" in flow:
+            sides = context_groups(data, row)
+            n = sum(len(g) for g in sides.values())
+            if n > 2:
+                yield Layout(f"flow-context-{i}", f"Review {i} · {row['a']} and {row['b']} with neighbours", n)
     for i, row in enumerate(flow.get("observations", []), 1):
         n = len(row["poses"])
         method = row["method"]
@@ -207,6 +239,9 @@ def inspection_members(data, key):
     elif kind == "pair":
         row = audit["held"][index]
         keys = [row["a"], row["b"]]
+    elif kind == "context":
+        sides = context_groups(data, audit["held"][index])
+        keys = [i for members in sides.values() for i in members]
     else:
         keys = list(audit["observations"][index]["poses"])
     active = {p["id"] for p in data["pieces"] if p["status"] not in ("possible repeat", "set aside")}
