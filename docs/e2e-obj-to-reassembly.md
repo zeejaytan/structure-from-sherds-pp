@@ -4,7 +4,9 @@
 
 For a directory of individual scaled meshes, [Sherd Fit](sherd-fit.md) is
 a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
-It reads triangle faces, samples each piece independently, locates both wall
+An [optional flow model](sherd-fit-flow.md) can propose rigid movements from
+independently centred scans before fitting. The ordinary geometry path
+reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed
 group for incompatible placements, refines rigid poses and measures the final
 contacts. A second search checks shorter exposed breaks, looks for new

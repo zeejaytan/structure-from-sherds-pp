@@ -1,0 +1,77 @@
+# Flow matching in Sherd Fit
+
+These optional tools produce **suggestions** about where measured sherds might go.
+A conservator can run the model once on a CUDA machine and keep its small
+`flow.json` beside the scans. Predictions use the original scan frames with
+all lengths converted to millimetres. No reference vessel or known assembly
+is required.
+
+## Choose a model
+
+| Model | What the released method contributes | What to watch on pottery |
+| --- | --- | --- |
+| [GARF](https://arxiv.org/html/2504.05400v1) | Fracture features and a translation and rotation for each fragment. | Designed for one object. A short, smooth, worn break can be ambiguous. |
+| [TORA](https://arxiv.org/html/2604.04050v1) | A learned point field trained with structural information. We recover one rigid transform per piece by least squares. | Also assumes a single object. A stable-looking arrangement can contain gaps or overlap. |
+| [MOCA](https://arxiv.org/html/2612.13582v1) | Proposes which pieces belong together as well as their movements, without a known object count. | Two sherds placed in one cluster may lie far apart on the same vessel. The authors report sensitivity to erosion and missing fragments. |
+
+No published benchmark supplies an accuracy figure for an unknown tray of archaeological scans.
+
+## Generate suggestions
+
+Install Sherd Fit normally. Separately follow the authors' environment and
+weight instructions for [GARF](https://github.com/ai4ce/GARF),
+[TORA](https://github.com/nahyuklee/tora) or
+[MOCA](https://github.com/GradientSpaces/MOCA). Use the released base
+models. MOCA also needs the ShapeVAE in its documented location under
+`third_party/Hunyuan3D-2`. Use only trusted code, interpreters and checkpoints.
+The model process imports repository code and reads full Lightning checkpoints.
+Sherd Fit does not bundle weights, modify model repositories or train a model.
+A file supplied at assembly time is data only.
+
+```sh
+sherd-fit predict SCANS --units mm --method moca --python /env/moca/bin/python --repo /models/MOCA --checkpoint /models/MOCA/weights/MOCA_base.ckpt --out pile
+sherd-fit predict SCANS --units mm --method tora --python /env/tora/bin/python --repo /models/tora --checkpoint /weights/bbad_everyday_cka.ckpt --out field
+sherd-fit predict SCANS --units mm --method garf --python /env/garf/bin/python --repo /models/GARF --checkpoint /weights/GARF.ckpt --out rigid
+```
+
+Use one or several commands. Choose the actual scan units. Use `--review`
+to apply the same inventory decisions during prediction as during assembly.
+Set-aside pieces and detected repeats stay out of model input. Every file
+remains in the fingerprint. Renaming, adding, replacing or rescaling scans
+requires fresh predictions. Use a new output folder each time.
+
+- `--draws 3 --seed 17` requests three noise draws beginning at 17. The
+  initial independent rotations and surface sample use the first seed.
+  GPU operations may vary between runs. Keep the exact file.
+- GARF and TORA see at most 20 pieces per call in these adapters. The
+  default `--window 16` covers larger trays with overlapping contexts.
+  Thickness and random variation shape each context. Optional
+  `--sort-with pile/flow.json` also favours frequent MOCA co-assignments.
+  A window has no standing as a vessel identification.
+- `--span-mm` controls the normalization length for GARF or twice the
+  normalization length for TORA. By default GARF uses the largest fragment
+  extent. TORA estimates a diameter from the surface area of a two-sided
+  disc, bounded between one and 2.5 times that extent. This is a scale
+  heuristic. Each translation is converted back before the model result
+  reaches the assembler. The original sherds always retain their size.
+
+## What the model sees
+
+Each fragment is centred and independently turned before inference. Only
+anonymous geometry and a sampling plan go to the model. GARF and TORA see
+5,000 area-weighted points per window with at least 20 per piece. Their
+largest sampled piece anchors a local frame at the origin. This differs from
+giving the model the correct position of an anchor on an intact vessel.
+GARF runs one initialization step and 20 refinement steps. TORA uses the
+sample configuration with the training-only teacher omitted and a nominal
+scale condition of 0.5. MOCA takes the whole pile in metres through its
+surface and shape caches and converts each returned input frame back to
+the scan frame. There is no display spacing in these poses.
+
+In a `sherd-fit/flow-1` record the inventory is a sorted list of filename
+and SHA-256 pairs. Each prediction contains a seed, mutually disjoint groups
+and a 4 by 4 rigid matrix for each included filename. In a group, if matrices
+A and B take the respective original scans in mm into the prediction frame,
+the initial movement of the second into the first is inverse(A) times B.
+Different groups and draws have unrelated frames. Never compare their
+absolute translations. Transformations with scale, reflection or shear are invalid.

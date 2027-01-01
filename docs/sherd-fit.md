@@ -5,6 +5,12 @@ physical surface shape. Decoration, catalogue labels and expected forms have
 no vote. A group can be a single joined pair, part of a pot or an entire
 vessel. A tray may yield no safe joins.
 
+## Optional flow matching
+
+[Generate suggestions with GARF, TORA or MOCA](sherd-fit-flow.md) in a
+separate environment. Keep the ordinary fit as a control. The scan-only
+workflow requires none of these models.
+
 ## Export a 3D model
 
 **Explore 3D** inside a new vessel study opens a rotatable display copy.
