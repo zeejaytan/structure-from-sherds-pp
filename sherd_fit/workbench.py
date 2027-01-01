@@ -60,6 +60,11 @@ joins.csv lists measured contacts in the proposed assemblies.
 placements.json records the original file digests and poses in millimetres.
 review.json contains the decisions already applied in this run.
 """
+    if "flow" in data:
+        text += """
+flow.csv compares predicted movements with measured contacts. Review pairs
+stay outside the models. Supply the same --flow files again when revising.
+"""
     if data.get("delivery") == "example":
         text += """
 This is an example tray. Its full 3D files were checked and discarded.
@@ -149,13 +154,14 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
 
 
 def assemble(source, out, *, units, review=None, workers=1, title=None, quality="standard",
-             glb=True, progress=print, delivery="models"):
+             glb=True, progress=print, delivery="models", flow=(), audit_only=False):
     """Take only the scan directory, scale and optional review into fitting."""
     _destination(source, out)
     if quality not in PRESETS:
         raise ValueError("invalid report quality")
     decisions, baseline = read_review(review) if review else (None, None)
-    result = solve(paths_in(source), units, workers, decisions, progress)
+    result = solve(paths_in(source), units, workers, decisions, progress,
+                   flow=flow, audit_only=audit_only)
     return publish(result, source, out, title=title, workers=workers, quality=quality,
                    glb=glb, progress=progress, delivery=delivery, baseline=baseline)
 

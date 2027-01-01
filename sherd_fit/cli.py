@@ -38,9 +38,13 @@ def arguments():
                          help="model execution device (default cuda)")
     predict.add_argument("--seed", type=int, default=17, help="first draw seed (default 17)")
     predict.add_argument("--draws", type=int, default=3, help="draws per tray (default 3)")
-    predict.add_argument("--window", type=int, default=16, help="GARF/TORA context size, 2–20")
+    predict.add_argument("--window", type=int, default=16, help="GARF/TORA context size, 2–100")
     predict.add_argument("--span-mm", type=float, help="optional GARF/TORA normalization span in mm")
     predict.add_argument("--sort-with", type=Path, help="MOCA flow.json for GARF/TORA context selection")
+    fit.add_argument("--flow", type=Path, action="append", default=[],
+                     help="optional flow.json from predict, repeat to compare models")
+    fit.add_argument("--audit-only", action="store_true",
+                     help="measure flow suggestions without extending any section")
     fit.add_argument("--title", help="tray name in the inspection report")
     for sub in (fit, mapping):
         sub.add_argument("--quality", choices=("quick", "standard", "fine"), default="standard",

@@ -43,9 +43,11 @@ requires fresh predictions. Use a new output folder each time.
 - `--draws 3 --seed 17` requests three noise draws beginning at 17. The
   initial independent rotations and surface sample use the first seed.
   GPU operations may vary between runs. Keep the exact file.
-- GARF and TORA see at most 20 pieces per call in these adapters. The
+- GARF and TORA work on one object hypothesis at a time. The
   default `--window 16` covers larger trays with overlapping contexts.
-  Thickness and random variation shape each context. Optional
+  Set `--window 40` for a single pass over 40 pieces, up to 100.
+  Large groups leave fewer sampled points per fragment. Thickness and
+  random variation shape smaller contexts. Optional
   `--sort-with pile/flow.json` also favours frequent MOCA co-assignments.
   A window has no standing as a vessel identification.
 - `--span-mm` controls the normalization length for GARF or twice the
@@ -54,6 +56,36 @@ requires fresh predictions. Use a new output folder each time.
   disc, bounded between one and 2.5 times that extent. This is a scale
   heuristic. Each translation is converted back before the model result
   reaches the assembler. The original sherds always retain their size.
+
+## Check models against actual breaks
+
+```sh
+sherd-fit assemble SCANS --units mm --out audit --flow pile/flow.json --flow rigid/flow.json --audit-only
+sherd-fit assemble SCANS --units mm --out assisted --flow rigid/flow.json --flow field/flow.json --flow pile/flow.json
+```
+
+Both start with the ordinary geometry control. Omit the files you do not
+have. `--audit-only` protects the entire control and reports suggestions.
+For an assisted fit, existing sections may move as whole units. Their
+internal joins stay fixed. A new placement must survive the original
+scan contact, occupied volume, review and vessel-wall checks. Combining
+two established sections requires more than one measured contact. For
+a single new link we also require a distinctive, continuous break and
+agreement from at least two model and seed combinations. Several
+overlapping windows of one seed count once. Different noise draws are
+correlated and do not estimate the probability of a correct join.
+
+`placements.json` contains the flow audit. `flow.csv` gives one row per
+model and contact. State `control` marks a geometry join, `added` an
+extension, and `review` a tentative pair outside the assembly. `seen` counts
+distinct seeds that reported the pair together, including pairs in the
+same single-object window. `near` counts seeds within 5 mm of surface
+movement and 10 degrees of the measured relative pose. The movement
+is the larger of two root mean square distances, one on each sampled sherd
+with the other held fixed. The reported mm and degrees come from the same
+closest movement, minimizing the larger error relative to those limits.
+A zero with no observations means the pose was never compared.
+None of these is a probability or a ground-truth measurement.
 
 ## Execution device
 

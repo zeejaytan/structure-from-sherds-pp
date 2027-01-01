@@ -156,7 +156,8 @@ def _garf(torch, model, batch, points, sizes, unit):
     batch["pointclouds"] = torch.as_tensor(
         np.vstack([p/s for p, s in zip(points, scale)]), dtype=torch.float32,
         device=device).unsqueeze(0)
-    batch["graph"] = torch.ones((1, 20, 20), device=device)
+    pad = batch["points_per_part"].shape[1]
+    batch["graph"] = torch.ones((1, pad, pad), device=device)
     valid = batch["points_per_part"] > 0
     ref = torch.arange(len(points), device=device) == int(sizes.argmax())
     scaled = torch.as_tensor(scale/unit, device=device, dtype=torch.float32)[:, None]
@@ -204,7 +205,7 @@ def _single(torch, repo, checkpoint, method, data, jobs, device):
         for job in jobs:
             _seed(torch, job["seed"])
             sizes, points, centres, normals = _clouds(data, job["ids"])
-            counts = np.pad(sizes, (0, 20 - len(sizes)))
+            counts = np.pad(sizes, (0, max(0, 20 - len(sizes))))
             batch = dict(points_per_part=torch.as_tensor(counts, device=device)[None],
                          pointclouds_normals=torch.as_tensor(
                              normals, device=device, dtype=torch.float32)[None])

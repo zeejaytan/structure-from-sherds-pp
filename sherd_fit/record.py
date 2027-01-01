@@ -229,6 +229,10 @@ def manifest(result, title):
     rejected = [dict(a=ids[row["i"]], b=ids[row["j"]],
                      **{key: v for key, v in row.items() if key not in ("i", "j")})
                 for row in result.separations]
+    extra = {}
+    if getattr(result, 'flow', None) is not None:
+        from .flow_assist import by_accession
+        extra["flow"] = by_accession(result.flow, ids)
     return dict(schema="sherd-fit/tray-1", version=__version__, title=title, tray=result.tray_id,
                 input_units=result.units, mm_per_unit=result.factor,
                 convention="Column vectors. Multiply input xyz by mm_per_unit before applying "
@@ -236,7 +240,7 @@ def manifest(result, title):
                            "Loose pieces have no pose. No missing surface is filled.",
                 counts=result.counts, seconds={k: round(v, 3) for k, v in result.timings.items()},
                 pieces=list(pieces.values()), groups=groups,
-                separations=rejected, link_review=links,
+                separations=rejected, link_review=links, **extra,
                 review=review, checks_reset=len(result.decisions.checked)-len(review["checked"]))
 
 
@@ -254,6 +258,12 @@ def _csv(path, keys, rows):
 
 def save_records(directory, data):
     dump(directory/"placements.json", data)
+    if "flow" in data:
+        audit = data["flow"]
+        rows = (dict(a=p["a"], b=p["b"], state=p["state"], method=method, **v)
+                for p in audit["contacts"] + audit["held"] for method, v in p["support"].items())
+        _csv(directory/"flow.csv",
+             ["a", "b", "state", "method", "seen", "near", "mm", "degrees"], rows)
     baseline = {p["id"]: [p["group"], p["pose"]] if p["group"] else None
                 for p in data["pieces"]}
     dump(directory/"review.json", dict(data["review"], baseline=baseline))

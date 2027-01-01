@@ -50,6 +50,7 @@ class Result:
     timings: dict
     repeats: list[Repeat] = field(default_factory=list)
     separations: list[dict] = field(default_factory=list)
+    flow: dict | None = None
 
     @property
     def factor(self):
@@ -182,7 +183,8 @@ def _decisions(pieces, choices):
     return active, apart, distinct
 
 
-def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message: None):
+def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message: None,
+          *, flow=(), audit_only=False):
     if units not in UNITS or workers < 1:
         raise ValueError("choose mm, cm, m or in and at least one worker")
     start = time.perf_counter()
@@ -193,6 +195,12 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     active, repeats = detect(pieces, indices, active, distinct)
     if repeats:
         progress(f"Possible repeat scans held for review: {len(repeats)}")
+    if audit_only and not flow:
+        raise ValueError("--audit-only requires at least one --flow file")
+    if flow:
+        from .flow import load
+        frames = load(flow, pieces, units)
+        progress(f"Read {len(frames)} model observations. Fitting the geometry control first")
     loaded = time.perf_counter()
     progress(f"Comparing break profiles across {len(active)} sherds")
     offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]
@@ -242,6 +250,13 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     supported = solid.attach(groups, indices, active, apart, workers, progress)
     if seated or supported or separations:
         groups.sort(key=lambda g: (-len(g.poses), min(g.poses)))
+    evidence = None
+    if flow:
+        from .flow_assist import search, finish
+        trial = search(groups, indices, active, apart, separations, frames, workers, progress)
+        groups, evidence = finish(groups, indices, active, trial, audit=audit_only)
+        progress(f"Flow comparison · {evidence['added_joins']} contacts added · "
+                 f"{len(evidence['held'])} held for review")
     for g in groups:
         upright(g, indices)
     validate_partition(groups, len(pieces), apart)
@@ -264,4 +279,4 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
                   loose=len(loose), set_aside=len(choices.aside), repeats=len(repeats))
     timings = dict(prepare=loaded-start, propose=offered-loaded,
                    measure=compared-offered, assemble=finished-compared, solve=finished-start)
-    return Result(pieces, units, groups, loose, choices, counts, timings, repeats, separations)
+    return Result(pieces, units, groups, loose, choices, counts, timings, repeats, separations, evidence)

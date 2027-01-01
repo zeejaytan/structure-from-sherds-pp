@@ -118,8 +118,8 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
 
     target = _destination(source, out)
     if (method not in flow.METHODS or units not in UNITS or not 1 <= draws <= 100
-            or not 0 <= seed <= 2**32-draws or workers < 1 or not 2 <= window <= 20):
-        raise ValueError("use a known model, 1–100 draws, valid seed and window of 2–20 sherds")
+            or not 0 <= seed <= 2**32-draws or workers < 1 or not 2 <= window <= 100):
+        raise ValueError("use a known model, 1–100 draws, valid seed and window of 2–100 sherds")
     if span_mm is not None and (not np.isfinite(span_mm) or not 1 <= span_mm <= 10000):
         raise ValueError("the model span must be between 1 and 10000 mm")
     if method == "moca" and (span_mm is not None or sort_with is not None):

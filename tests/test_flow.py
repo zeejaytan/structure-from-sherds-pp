@@ -77,7 +77,7 @@ class FlowInput(unittest.TestCase):
         for n in [2, 19, 20, 21, 38, 40, 99, 100]:
             pieces = [SimpleNamespace(thickness=i/10 or None) for i in range(n)]
             active = list(range(n))
-            for size in [2, 7, 16, 20]:
+            for size in [2, 7, 16, 20, 64, 100]:
                 batches = windows(active, pieces, size, 6)
                 self.assertEqual(set(active), set().union(*batches))
                 self.assertEqual(batches, windows(active, pieces, size, 6))
@@ -116,3 +116,85 @@ class FlowInput(unittest.TestCase):
         torch.testing.assert_close(actual[5:], changed[5:])
         with self.assertRaises(ValueError):
             _variable_attention(qkv, offsets, 4)
+
+
+class FlowAssembly(unittest.TestCase):
+    def setUp(self):
+        from test_sherd_fit import panel
+        from sherd_fit.intake import digest
+
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.paths = []
+        poses = {}
+        for i in [0, 1]:
+            path = self.root / f"part-{i}.ply"
+            t = rigid(Rotation.from_rotvec([.8-i, .5, i]).as_matrix(), [20.*i, -5., 4.])
+            mesh = panel(bool(i))
+            mesh.vertices = move(t, mesh.vertices)
+            mesh.export(path)
+            self.paths.append(path)
+            poses[path.name] = inverse(t).tolist()
+        self.data = dict(schema=flow.SCHEMA, method="garf", units="mm", pose_units="mm",
+                         inventory=[[p.name, digest(p)] for p in self.paths],
+                         checkpoint_sha256="2"*64,
+                         predictions=[dict(seed=s, poses=poses, groups=[list(poses)])
+                                      for s in [123, 124]])
+        self.path = self.root/"flow.json"
+        self.save()
+
+    def save(self):
+        self.path.write_text(json.dumps(self.data), encoding="utf8")
+
+    def test_audit_preserves_control_and_identifies_the_same_pose(self):
+        from sherd_fit.engine import solve
+        from sherd_fit.record import manifest, save_records
+
+        ordinary = manifest(solve(self.paths), "control")
+        record = manifest(solve(self.paths, flow=[self.path, self.path], audit_only=True), "check")
+        self.assertEqual(ordinary['groups'], record['groups'])
+        self.assertEqual(ordinary['pieces'], record['pieces'])
+        self.assertNotIn('flow', ordinary)
+        self.assertEqual(record['flow']['models']['garf']['windows'], 2)
+        self.assertEqual(record['flow']['models']['garf']['matched'], 1)
+        self.assertEqual(record['flow']['contacts'][0]['support']['garf']['near'], 2)
+        save_records(self.root, record)
+        self.assertIn("control,garf,2,2", (self.root/"flow.csv").read_text(encoding="utf8"))
+
+    def test_flow_does_not_override_a_decision(self):
+        from sherd_fit.engine import Decisions, solve
+
+        a, b = [p.name for p in self.paths]
+        for review in [Decisions(aside={a}), Decisions(apart={(a, b)})]:
+            result = solve(self.paths, decisions=review, flow=[self.path])
+            self.assertEqual(result.flow['models']['garf']['pairs'], 0)
+            self.assertEqual(result.flow['held'], [])
+            self.assertFalse(result.groups)
+
+    def test_only_geometry_can_recover_a_suppressed_candidate(self):
+        from sherd_fit import flow_assist
+        from sherd_fit.intake import prepare
+
+        pieces, indices = prepare(self.paths, 1., 1, lambda s: None)
+        frames = flow.load([self.path], pieces, "mm")
+        trial = flow_assist.search([], indices, [0, 1], set(), [], frames, 1, lambda s: None)
+        self.assertEqual(trial.offered["garf"], 1)
+        self.assertEqual(flow_assist.finish([], indices, [0, 1], trial, audit=True)[0], [])
+        groups, report = flow_assist.finish([], indices, [0, 1], trial)
+        self.assertEqual(report["added_joins"], 1)
+        self.assertEqual(len(groups[0].poses), 2)
+        # Rename a repeated context to a fresh window with the *same* seed.
+        self.data["predictions"][1]["seed"] = 123
+        self.save()
+        frames = flow.load([self.path], pieces, "mm")
+        trial = flow_assist.search([], indices, [0, 1], set(), [], frames, 1, lambda s: None)
+        self.assertFalse(flow_assist.finish([], indices, [0, 1], trial)[0])
+        # Strong agreement at a physically disconnected position has no force.
+        self.data["predictions"][1]["seed"] = 124
+        self.data["predictions"][0]["poses"][self.paths[0].name][0][3] += 200.
+        self.save()
+        frames = flow.load([self.path], pieces, "mm")
+        trial = flow_assist.search([], indices, [0, 1], set(), [], frames, 1, lambda s: None)
+        self.assertEqual(trial.offered["garf"], 0)
+        self.assertFalse(flow_assist.finish([], indices, [0, 1], trial)[0])
