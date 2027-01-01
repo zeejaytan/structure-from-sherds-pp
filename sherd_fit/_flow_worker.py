@@ -48,7 +48,50 @@ def _seed(torch, seed):
     torch.manual_seed(seed)
 
 
-def _load(torch, repo, checkpoint, method):
+def _attention(qkv, dropout_p=0., softmax_scale=None, causal=False, softcap=0.):
+    """CPU reference for dense, unmasked self-attention in the release models."""
+    import torch
+
+    if dropout_p or causal or softcap:
+        raise ValueError("this CPU route supports plain inference attention only")
+    q, k, v = (t.transpose(1, 2).float() for t in qkv.unbind(dim=2))
+    out = torch.nn.functional.scaled_dot_product_attention(q, k, v, scale=softmax_scale)
+    return out.transpose(1, 2).contiguous().to(qkv.dtype)
+
+
+def _variable_attention(qkv, cu_seqlens, max_seqlen, **kwargs):
+    """Keep attention inside the original segments, including padded PTv3 blocks."""
+    import torch
+
+    sizes = torch.diff(cu_seqlens).tolist()
+    if not sizes or min(sizes) < 0 or max(sizes) > int(max_seqlen) or sum(sizes) != len(qkv):
+        raise ValueError("invalid attention segment sizes")
+    # Run equally sized sequences as a batch. A single large packed score
+    # matrix would allow cross-fragment leakage and waste quadratic memory.
+    chunks = torch.split(qkv, sizes)
+    same = {}
+    for i, size in enumerate(sizes):
+        if size:
+            same.setdefault(size, []).append(i)
+    result = list(chunks)
+    for ids in same.values():
+        block = _attention(torch.stack([chunks[i] for i in ids]), **kwargs)
+        for i, item in zip(ids, block):
+            result[i] = item
+    return torch.cat(result).contiguous()
+
+
+def _cpu_attention():
+    # This process serves one model and exits. Rebind only the two packed
+    # CUDA kernels used by its attention layers. No files in the external
+    # environment are altered and GPU execution never enters this branch.
+    import flash_attn
+
+    flash_attn.flash_attn_qkvpacked_func = _attention
+    flash_attn.flash_attn_varlen_qkvpacked_func = _variable_attention
+
+
+def _load(torch, repo, checkpoint, method, device):
     import hydra
     from omegaconf import OmegaConf
 
@@ -74,9 +117,21 @@ def _load(torch, repo, checkpoint, method):
                    for k, v in weights.items()}
     else:
         weights = {k: v for k, v in weights.items()
-                   if not k.startswith(("teacher.", "projector.", "alignment_loss."))}
+                   if not k.startswith(("teacher.", "alignment_teacher.", "projector.",
+                                        "alignment_loss."))}
     model.load_state_dict(weights, strict=True)
-    return model.eval().cuda()
+    model = model.eval().to(device)
+    if device.type == "cpu":
+        import spconv.pytorch as spconv
+
+        for layer in model.modules():
+            if isinstance(layer, spconv.SubMConv3d):
+                # spconv's CPU kernel cannot fuse bias. The unfused route
+                # adds it afterwards. Norms and dropout stay in eval mode.
+                layer.algo = spconv.ConvAlgo.Native
+                if layer.bias is not None:
+                    layer.training = True
+    return model
 
 
 def _clouds(data, ids):
@@ -96,21 +151,22 @@ def _garf(torch, model, batch, points, sizes, unit):
 
     # The fracture encoder sees each fragment at its own scale. The denoiser
     # sees their relative sizes in a single common reference frame.
+    device = batch["points_per_part"].device
     scale = np.array([np.abs(p).max() for p in points])
     batch["pointclouds"] = torch.as_tensor(
         np.vstack([p/s for p, s in zip(points, scale)]), dtype=torch.float32,
-        device="cuda").unsqueeze(0)
-    batch["graph"] = torch.ones((1, 20, 20), device="cuda")
+        device=device).unsqueeze(0)
+    batch["graph"] = torch.ones((1, 20, 20), device=device)
     valid = batch["points_per_part"] > 0
-    ref = torch.arange(len(points), device="cuda") == int(sizes.argmax())
-    scaled = torch.as_tensor(scale/unit, device="cuda", dtype=torch.float32)[:, None]
+    ref = torch.arange(len(points), device=device) == int(sizes.argmax())
+    scaled = torch.as_tensor(scale/unit, device=device, dtype=torch.float32)[:, None]
     q = Rotation.random(len(points)).as_quat()[:, [3, 0, 1, 2]]
-    state = torch.randn(len(points), 7, device="cuda")
-    state[:, 3:] = torch.as_tensor(q, device="cuda")
-    identity = torch.tensor([0., 0., 0., 1., 0., 0., 0.], device="cuda")
+    state = torch.randn(len(points), 7, device=device)
+    state[:, 3:] = torch.as_tensor(q, device=device)
+    identity = torch.tensor([0., 0., 0., 1., 0., 0., 0.], device=device)
     state[ref] = identity
     scheduler = model.val_noise_scheduler
-    with torch.autocast("cuda", dtype=torch.float16):
+    with torch.autocast("cuda", dtype=torch.float16, enabled=device.type == "cuda"):
         latent = model.feature_extractor(batch)["point"]
         latent["batch"] = latent["batch"].clone()
         for steps in (1, 20):
@@ -127,37 +183,38 @@ def _garf(torch, model, batch, points, sizes, unit):
 
 
 def _tora(torch, model, batch, points, sizes, unit):
-    x = torch.as_tensor(np.vstack(points)/unit, device="cuda", dtype=torch.float32)[None]
+    device = batch["points_per_part"].device
+    x = torch.as_tensor(np.vstack(points)/unit, device=device, dtype=torch.float32)[None]
     mask = np.repeat(np.arange(len(points)) == sizes.argmax(), sizes)
-    anchor = torch.as_tensor(mask, device="cuda")[None]
+    anchor = torch.as_tensor(mask, device=device)[None]
     # This API calls its clamped reference 'gt'. Only the centred anchor is
     # supplied. No transformation or location of the intact object is known.
     batch.update(pointclouds=x, pointclouds_gt=torch.where(anchor[..., None], x, 0.),
-                 anchor_indices=anchor, scales=torch.tensor([.5], device="cuda"))
+                 anchor_indices=anchor, scales=torch.tensor([.5], device=device))
     latent = model._encode(batch)
     y = model.sample_rectified_flow(batch, latent)[0].float().cpu().numpy().astype(float)
     chunks = np.split(y * unit, sizes.cumsum()[:-1])
     return [fit_points(p, q) for p, q in zip(points, chunks)]
 
 
-def _single(torch, repo, checkpoint, method, data, jobs):
-    model = _load(torch, repo, checkpoint, method)
+def _single(torch, repo, checkpoint, method, data, jobs, device):
+    model = _load(torch, repo, checkpoint, method, device)
     predict = _garf if method == "garf" else _tora
     with torch.no_grad():
         for job in jobs:
             _seed(torch, job["seed"])
             sizes, points, centres, normals = _clouds(data, job["ids"])
             counts = np.pad(sizes, (0, 20 - len(sizes)))
-            batch = dict(points_per_part=torch.as_tensor(counts, device="cuda")[None],
+            batch = dict(points_per_part=torch.as_tensor(counts, device=device)[None],
                          pointclouds_normals=torch.as_tensor(
-                             normals, device="cuda", dtype=torch.float32)[None])
+                             normals, device=device, dtype=torch.float32)[None])
             poses = predict(torch, model, batch, points, sizes, job["unit_mm"])
             for transform, centre in zip(poses, centres):
                 transform[:3, 3] -= transform[:3, :3] @ centre
             yield poses, [0] * len(poses)
 
 
-def _moca(torch, repo, checkpoint, data, jobs):
+def _moca(torch, repo, checkpoint, data, jobs, device):
     import trimesh
     import demo
 
@@ -168,7 +225,6 @@ def _moca(torch, repo, checkpoint, data, jobs):
     vae = encoder / "weights" / "hunyuan3d-vae-v2-0-withencoder" / "model.fp16.safetensors"
     if not vae.is_file():
         raise FileNotFoundError(f"install the MOCA ShapeVAE at {vae}")
-    device = torch.device("cuda")
     with tempfile.TemporaryDirectory(prefix="flow-pile-") as tmp:
         root = Path(tmp)
         centres = demo.write_dataset(root, parts)
@@ -203,16 +259,19 @@ def main(repo, checkpoint, request, output):
     sys.path.insert(0, str(repo))
     import torch
 
-    if not torch.cuda.is_available():
-        raise RuntimeError("the selected model environment needs a visible CUDA device")
     spec = json.loads(request.read_text(encoding="utf8"))
+    device = torch.device(spec["device"])
+    if device.type == "cpu":
+        _cpu_attention()
+    elif not torch.cuda.is_available():
+        raise RuntimeError("no visible CUDA device. Try --device cpu in the same environment")
     jobs = spec["jobs"]
     method = spec["method"]
     _seed(torch, jobs[0]["seed"])
     with np.load(request.with_suffix(".npz"), allow_pickle=False) as data, output.open(
             "x", encoding="utf8") as file:
-        runs = (_moca(torch, repo, checkpoint, data, jobs) if method == "moca" else
-                _single(torch, repo, checkpoint, method, data, jobs))
+        runs = (_moca(torch, repo, checkpoint, data, jobs, device) if method == "moca" else
+                _single(torch, repo, checkpoint, method, data, jobs, device))
         for i, (poses, labels) in enumerate(runs, 1):
             result = dict(poses=[p.tolist() for p in poses], groups=labels)
             print(json.dumps(result, allow_nan=False), file=file, flush=True)

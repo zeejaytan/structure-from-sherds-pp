@@ -94,3 +94,25 @@ class FlowInput(unittest.TestCase):
         np.testing.assert_allclose(np.vstack(points), 0.)
         np.testing.assert_allclose(centres, 1.)
         self.assertEqual(normals.shape, (5000, 3))
+
+    def test_attention_respects_part_boundaries_and_scale(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("model Python required for the CPU attention reference")
+        from sherd_fit._flow_worker import _variable_attention
+        gen = torch.Generator().manual_seed(42)
+        qkv = torch.randn((14, 3, 2, 8), generator=gen)
+        offsets = torch.tensor([0, 5, 9, 14], dtype=torch.int32)
+        actual = _variable_attention(qkv, offsets, 5, softmax_scale=.26)
+        expected = []
+        for part in torch.split(qkv, [5, 4, 5]):
+            q, k, v = part.permute(1, 2, 0, 3)
+            w = torch.softmax(.26 * q @ k.transpose(1, 2), dim=-1)
+            expected.append((w @ v).transpose(0, 1))
+        torch.testing.assert_close(actual, torch.cat(expected))
+        qkv[:5] *= 100
+        changed = _variable_attention(qkv, offsets, 5, softmax_scale=.26)
+        torch.testing.assert_close(actual[5:], changed[5:])
+        with self.assertRaises(ValueError):
+            _variable_attention(qkv, offsets, 4)

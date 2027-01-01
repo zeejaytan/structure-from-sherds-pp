@@ -34,6 +34,8 @@ def arguments():
     predict.add_argument("--python", type=Path, required=True, help="model environment Python")
     predict.add_argument("--repo", type=Path, required=True, help="trusted local model checkout")
     predict.add_argument("--checkpoint", type=Path, required=True, help="trusted local model weights")
+    predict.add_argument("--device", choices=("cuda", "cpu"), default="cuda",
+                         help="model execution device (default cuda)")
     predict.add_argument("--seed", type=int, default=17, help="first draw seed (default 17)")
     predict.add_argument("--draws", type=int, default=3, help="draws per tray (default 3)")
     predict.add_argument("--window", type=int, default=16, help="GARF/TORA context size, 2–20")

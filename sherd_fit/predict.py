@@ -87,20 +87,23 @@ def _restore(row, job, frames, files):
                 poses=poses)
 
 
-def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed):
+def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers):
     entry = Path(__file__).with_name("_flow_worker.py").resolve()
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         path = Path(tmp).resolve()
         spec, result = path / "input.json", path / "output.jsonl"
         frames = _pack(spec.with_suffix(".npz"), pieces, active, UNITS[units], method, seed)
-        dump(spec, dict(method=method, jobs=jobs))
+        dump(spec, dict(method=method, jobs=jobs, device=device))
         cmd = [python, entry, repo, checkpoint, spec, result]
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", WANDB_MODE="disabled",
                    HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+        if device == "cpu":
+            env.update(TORCH_COMPILE_DISABLE="1", OMP_NUM_THREADS=str(workers),
+                       MKL_NUM_THREADS=str(workers), CUDA_VISIBLE_DEVICES="")
         run = subprocess.run(cmd, cwd=path, env=env)
         if run.returncode:
             raise RuntimeError(f"{method.upper()} exited with status {run.returncode}. "
-                               "Check its Python environment, repository, weights and CUDA device.")
+                               "Check its Python environment, repository, weights and device selection.")
         rows = result.read_text(encoding="utf8").splitlines()
         if len(rows) != len(jobs):
             raise RuntimeError("incomplete prediction run")
@@ -109,7 +112,7 @@ def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed):
 
 
 def predict(source, out, *, units, method, python, repo, checkpoint, review=None, workers=1,
-            seed=17, draws=3, window=16, span_mm=None, sort_with=None, progress=print):
+            seed=17, draws=3, window=16, span_mm=None, sort_with=None, device="cuda", progress=print):
     """Generate a portable suggestion file. No change to the assembly or inputs."""
     from .engine import Decisions, _decisions, _match_inventory
 
@@ -121,6 +124,8 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
         raise ValueError("the model span must be between 1 and 10000 mm")
     if method == "moca" and (span_mm is not None or sort_with is not None):
         raise ValueError("MOCA uses the whole pile at actual scale. Omit --span-mm and --sort-with")
+    if device not in ("cpu", "cuda"):
+        raise ValueError("choose cpu or cuda")
     repo, checkpoint = Path(repo).resolve(), Path(checkpoint).resolve()
     marker = {"moca": "demo.py", "tora": "config/sample.yaml", "garf": "configs/app.yaml"}
     if not (repo / marker[method]).is_file() or not checkpoint.is_file():
@@ -150,10 +155,10 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
     progress(f"{method.upper()} · {len(active)} scans · {len(repeats)} repeats held · "
              f"{draws} draws · {len(jobs)} model calls")
     fingerprint = digest(checkpoint)
-    rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed)
+    rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers)
     data = dict(schema=flow.SCHEMA, method=method, units=units, pose_units="mm",
                 inventory=flow.inventory(pieces), checkpoint_sha256=fingerprint,
-                preparation_seed=seed, span_mm=span_mm, window=None if method == "moca" else window,
+                preparation_seed=seed, device=device, span_mm=span_mm, window=None if method == "moca" else window,
                 sort_sha256=digest(Path(sort_with)) if sort_with else None, predictions=rows)
     flow.decode(data, pieces, units)
     if (paths != paths_in(source) or any(digest(p.path) != p.digest for p in pieces)

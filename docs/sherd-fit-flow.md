@@ -55,6 +55,18 @@ requires fresh predictions. Use a new output folder each time.
   heuristic. Each translation is converted back before the model result
   reaches the assembler. The original sherds always retain their size.
 
+## Execution device
+
+The default is `--device cuda`. An experimental `--device cpu` path uses the
+same model environments and weights on a CPU node. The worker substitutes
+[PyTorch scaled dot product attention](https://docs.pytorch.org/docs/2.8/generated/torch.nn.functional.scaled_dot_product_attention.html)
+for the two packed FlashAttention calls, preserving segment boundaries.
+For GARF and TORA it requests native sparse convolution with separate bias
+addition. These changes live only inside the model process. The third-party
+packages still need to import successfully, including the extension libraries.
+Use `--workers` to set its CPU thread count. CPU and GPU rounding can differ.
+Keep the execution device and actual output with any reported comparison.
+
 ## What the model sees
 
 Each fragment is centred and independently turned before inference. Only
