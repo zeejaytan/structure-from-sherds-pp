@@ -47,6 +47,51 @@ class FlowInput(unittest.TestCase):
         options["garf-lora"][0, 1].append((123, np.eye(4)))
         self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 2)
 
+    def test_garf_centre_uses_anonymous_samples_and_a_shared_frame(self):
+        from sherd_fit.predict import _assign_offsets
+
+        eye = np.eye(4)
+        spin = rigid(Rotation.from_euler("z", .9).as_matrix(), [19., -3., 0.])
+        frames = [rigid(np.eye(3), [0., 4., 0.]), eye]
+        # The two scans' sample means in the GARF frame are (0,0,0) and (10,0,0).
+        relative = rigid(np.eye(3), [10., 0., 0.])
+        job = dict(ids=[0, 1], seed=3)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"tiny.npz"
+            pts = np.zeros((5000, 6))
+            np.savez(path, areas=np.array([3., 1.]), s0=pts+[0., 4., 0., 0., 0., 0.], s1=pts)
+            for common in [eye, spin]:
+                poses = {3: common, 1: common @ relative}
+                garf = flow.Frame("garf-lora", 3, [poses], "a"*64, "b"*64)
+                _assign_offsets(path, [garf], [job], [3, 1], frames)
+                # 20 each plus 3:1 of 4960. Second piece gets 1260 points.
+                np.testing.assert_allclose(job["anchor_offset_mm"], [-2.52, 0., 0.], atol=1.e-8)
+            for model, wrong in [(garf, dict(job, seed=4)), (garf, dict(job, ids=[1])),
+                                 (flow.Frame("tora", 3, [poses], "b"*64), job)]:
+                with self.assertRaises(ValueError):
+                    _assign_offsets(path, [model], [wrong], [3, 1], frames)
+
+    def test_garf_estimate_and_tora_same_seed_cannot_confirm_each_other(self):
+        from sherd_fit.flow_assist import Search, _votes
+
+        pieces, data = example()
+        row = dict(data["predictions"][0], groups=[[p.name for p in pieces]])
+        refs = flow.decode(dict(data, method="garf", predictions=[row]), pieces, "m")
+        anchored = dict(data, method="tora", predictions=[dict(row, anchor_offset_mm=[1., 2., 3.])],
+                        anchor_sha256="c"*64)
+        other = flow.decode(anchored, pieces, "m")
+        self.assertIn("garf-centred", other[0].context)
+        for bad in [dict(anchored, method="garf"), dict(anchored, free_anchor=True),
+                    dict(anchored, anchor_sha256=None), dict(anchored, predictions=[row]),
+                    dict(anchored, predictions=[dict(row, anchor_offset_mm=[float("nan"), 0., 1.])])]:
+            with self.assertRaises(ValueError):
+                flow.decode(bad, pieces, "m")
+        options = {m: {(0, 1): [(9, np.eye(4))]} for m in ("garf", "tora")}
+        trial = Search(refs+other, [np.zeros((4, 3))]*2, options, {}, {}, set())
+        self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 1)
+        other[0].context = "standard"
+        self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 2)
+
     def test_an_existing_neighbour_can_rule_out_a_review_pair(self):
         from unittest.mock import patch
         from sherd_fit import assembly, flow_assist as assist

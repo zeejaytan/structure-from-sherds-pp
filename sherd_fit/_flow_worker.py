@@ -261,15 +261,19 @@ def _garf(torch, model, batch, points, sizes, unit):
     return [pose(rot, t*unit) for rot, t in zip(r, values[:, :3])]
 
 
-def _tora(torch, model, batch, points, sizes, unit, free_anchor=False):
+def _tora(torch, model, batch, points, sizes, unit, free_anchor=False, anchor_offset_mm=None):
     device = batch["points_per_part"].device
-    x = torch.as_tensor(np.vstack(points)/unit, device=device, dtype=torch.float32)[None]
     mask = np.repeat(np.arange(len(points)) == sizes.argmax(), sizes)
+    cloud = np.vstack(points)
+    if anchor_offset_mm is not None:
+        # Keep the centred source points for the later rigid fit.
+        cloud[mask] += np.asarray(anchor_offset_mm)
+    x = torch.as_tensor(cloud/unit, device=device, dtype=torch.float32)[None]
     if free_anchor:
         mask[:] = False
     anchor = torch.as_tensor(mask, device=device)[None]
-    # This API calls its clamped reference 'gt'. Only the centred anchor is
-    # supplied. No transformation or location of the intact object is known.
+    # This API calls its clamped reference 'gt'. Only a centred piece or
+    # an estimate from GARF is supplied. The intact object is unknown.
     batch.update(pointclouds=x, pointclouds_gt=torch.where(anchor[..., None], x, 0.),
                  anchor_indices=anchor, scales=torch.tensor([.5], device=device))
     latent = model._encode(batch)
@@ -289,7 +293,10 @@ def _single(torch, repo, checkpoint, method, data, jobs, device, adapter=None):
             batch = dict(points_per_part=torch.as_tensor(counts, device=device)[None],
                          pointclouds_normals=torch.as_tensor(
                              normals, device=device, dtype=torch.float32)[None])
-            kwargs = {"free_anchor": job.get("free_anchor", False)} if method == "tora" else {}
+            kwargs = {}
+            if method == "tora":
+                kwargs.update(free_anchor=job.get("free_anchor", False),
+                              anchor_offset_mm=job.get("anchor_offset_mm"))
             poses = predict(torch, model, batch, points, sizes, job["unit_mm"], **kwargs)
             for transform, centre in zip(poses, centres):
                 transform[:3, 3] -= transform[:3, :3] @ centre

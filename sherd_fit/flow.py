@@ -68,12 +68,24 @@ def decode(data, pieces, units):
                else "standard")
     if data.get("free_anchor"):
         context += "-free"
+    anchor = data.get("anchor_sha256")
+    if anchor is not None:
+        if (data["method"] != "tora" or data.get("free_anchor")
+                or not isinstance(anchor, str) or not re.fullmatch("[0-9a-f]{64}", anchor)):
+            raise ValueError("invalid GARF reference for TORA")
+        context += "-garf-centred"
     frames = []
     for row in rows:
         if (not isinstance(row, dict) or type(row.get("seed")) is not int
                 or not 0 <= row["seed"] < 2**32 or not isinstance(row.get("groups"), list)
                 or not row["groups"] or not isinstance(row.get("poses"), dict)):
             raise ValueError("invalid flow observation")
+        if anchor is not None or "anchor_offset_mm" in row:
+            shift = row.get("anchor_offset_mm")
+            if (anchor is None or not isinstance(shift, list) or len(shift) != 3
+                    or any(type(x) not in (int, float) or not -10000 <= x <= 10000 for x in shift)
+                    or np.linalg.norm(shift) > 10000):
+                raise ValueError("invalid GARF reference movement")
         if data["method"] != "moca" and len(row["groups"]) != 1:
             raise ValueError("only MOCA predicts multiple groups")
         groups, seen = [], set()

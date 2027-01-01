@@ -81,19 +81,25 @@ def run_predictions(run, request, source, units, review, workers, update):
             raise ValueError(f"the installed weights changed for {name}")
         sort_with = (out/"moca"/"flow.json"
                      if profile.context == "sorted" and method != "moca" else None)
+        anchor = (out/"garf-lora"/"flow.json"
+                  if profile.context == "centred" and method == "tora" else None)
         with _environment(cfg, out):
             record = predict(source, out/name, units=units, review=review, workers=workers,
                              method=method, python=cfg["python"], repo=cfg["repo"],
                              checkpoint=cfg["checkpoint"], adapter=adapter, seed=101,
                              draws=request["draws"], window=5 if profile.context == "local" else 16,
                              neighbours=profile.context == "local", free_anchor=profile.context == "free",
-                             sort_with=sort_with, progress=update)
+                             sort_with=sort_with, anchor_from=anchor, progress=update)
         if record["adapter_sha256"] != expected or record["checkpoint_sha256"] != cfg["checkpoint_sha256"]:
             raise ValueError("model installation changed during inference")
         path = out/name/"flow.json"
         labels[name] = dict(source=cfg["revision"], sha256=digest(path),
                             base=record["checkpoint_sha256"], adapter=record["adapter_sha256"],
                             windows=len(record["predictions"]))
+        if anchor:
+            if record["anchor_sha256"] != labels["garf-lora"]["sha256"]:
+                raise ValueError("the centre estimate belongs to a different GARF prediction")
+            labels[name]["anchor_sha256"] = record["anchor_sha256"]
         paths.append(path)
     dump(run/"keep"/"predictions.json", dict(settings=request, models=labels))
     return paths

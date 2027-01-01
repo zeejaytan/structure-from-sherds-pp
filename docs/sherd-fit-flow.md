@@ -166,7 +166,10 @@ The default is **Geometry only**. Choose **Base, worn and MOCA** for a
 paired comparison, **GARF · worn** or **TORA · worn** for one adapter,
 or **MOCA then GARF · worn** to use suggested groups as a search hint.
 **GARF · local worn** tests small groups picked from break profiles.
-**TORA · free worn** lets every piece move. The last two are experiments.
+**GARF · compare local** compares the two GARF versions on these groups.
+**TORA · free worn** lets every piece move. **GARF then TORA · worn**
+uses the first model to estimate the reference position for the second.
+These are experimental comparisons.
 
 Start in review mode. For each model, choose one to ten attempts. Each
 starts from the same sequence of seeds beginning at 101. Selecting
@@ -213,7 +216,7 @@ Optional `cuda_home` and `hf_home` set the local toolkit and offline cache.
 A revision or weight mismatch stops the comparison. Keep the installations,
 their dependencies and this configuration under trusted control.
 
-## Two optional tests
+## Optional experiments
 
 - `--neighbours --window 5` builds one overlapping context per active
   piece, skipping duplicates and exclusions. It ranks candidate neighbours
@@ -227,6 +230,29 @@ their dependencies and this configuration under trusted control.
   experiment for a missing reference frame. The weights were trained under
   particular anchoring conditions. Retain separate records for comparisons.
   For a direct comparison run the two fits separately.
+
+### Estimate a starting point for TORA
+
+A loose tray gives no known location for the largest piece relative to the
+vessel centre. After predicting with GARF, try TORA with the same scan
+inventory, seeds, review and window settings.
+
+```sh
+sherd-fit predict SCANS --units mm --method tora --python "$TORA_PYTHON" \
+  --repo "$TORA_REPO" --checkpoint "$TORA_BASE" --out centred \
+  --anchor-from rigid/flow.json --seed 17 --draws 3
+sherd-fit assemble SCANS --units mm --out combined --audit-only \
+  --flow rigid/flow.json --flow centred/flow.json
+```
+
+For each seed and window, estimate the centre of the sampled clay in
+GARF's prediction. Express the displacement of the largest sample from
+that centre in its independently rotated axes. TORA gets just this offset
+in mm, converted to its working scale. Missing material or a wrong grouping
+can bias the estimate. Omit `--free-anchor` when using this option.
+The result records the source prediction hash and the offset for each
+window. A TORA seed using this estimate counts with GARF as a single
+vote for adding a contact. Use separate runs to compare with ordinary TORA.
 
 ## Review and export
 

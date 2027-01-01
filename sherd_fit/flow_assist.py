@@ -151,13 +151,18 @@ def _motion(fit):
 
 def _votes(trial, i, j, pose, methods):
     # Reusing a seed after adapting a model is not an independent vote.
+    # A TORA draw using GARF's centre estimate cannot corroborate that
+    # same GARF draw independently. Merge both families for linked seeds.
+    coupled = {f.seed for f in trial.frames
+               if f.method in methods and f.context.endswith("-garf-centred")}
     votes = set()
     for method in methods:
         options = trial.observed[method].get((i, j), [])
         family = method.removesuffix("-lora")
         for seed, err in _best(options, pose, trial.samples[i], trial.samples[j]).items():
             if near(err):
-                votes.add((family, seed))
+                related = seed in coupled and family in ("garf", "tora")
+                votes.add(("garf" if related else family, seed))
     return len(votes)
 
 

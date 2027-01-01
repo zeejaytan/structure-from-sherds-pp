@@ -45,6 +45,8 @@ def arguments():
                          help="let TORA move every piece, including the largest")
     predict.add_argument("--neighbours", action="store_true",
                          help="choose local GARF/TORA windows by break profile (try --window 5)")
+    predict.add_argument("--anchor-from", type=Path,
+                         help="estimate TORA reference offsets from corresponding GARF flow.json windows")
     predict.add_argument("--sort-with", type=Path, help="MOCA flow.json for GARF/TORA context selection")
     fit.add_argument("--flow", type=Path, action="append", default=[],
                      help="optional flow.json from predict, repeat to compare models")

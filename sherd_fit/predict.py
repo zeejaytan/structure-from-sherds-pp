@@ -121,16 +121,58 @@ def _restore(row, job, frames, files):
         name = files[j]
         groups.setdefault(label, []).append(name)
         poses[name] = (checked_pose(raw, name) @ frames[j]).tolist()
-    return dict(seed=job["seed"], unit_mm=job["unit_mm"], groups=list(groups.values()),
-                poses=poses)
+    restored = dict(seed=job["seed"], unit_mm=job["unit_mm"], groups=list(groups.values()),
+                    poses=poses)
+    if "anchor_offset_mm" in job:
+        restored["anchor_offset_mm"] = job["anchor_offset_mm"]
+    return restored
 
 
-def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers, adapter=None):
+def _assign_offsets(path, predictions, jobs, active, frames):
+    """Locate TORA's fixed piece relative to the clay observed by GARF.
+
+    A common rigid transform of a GARF window cancels. Only the estimated
+    shift of the largest sample in its own axes goes to the TORA worker.
+    """
+    from ._flow_worker import _clouds
+    from .geometry import inverse
+
+    references = {}
+    for f in predictions:
+        if f.method not in ("garf", "garf-lora") or len(f.groups) != 1:
+            raise ValueError("--anchor-from needs GARF predictions")
+        group = f.groups[0]
+        key = f.seed, tuple(sorted(group))
+        if key in references:
+            raise ValueError("more than one reference for the same seed and window")
+        references[key] = group
+    with np.load(path, allow_pickle=False) as arrays:
+        for job in jobs:
+            ids = job["ids"]
+            chosen = [active[j] for j in ids]
+            group = references.get((job["seed"], tuple(sorted(chosen))))
+            if group is None:
+                raise ValueError("match the GARF seeds, review, window size and context options")
+            counts, _, centres, _ = _clouds(arrays, ids)
+            transforms = [group[i] @ inverse(frames[j]) for i, j in zip(chosen, ids)]
+            predicted = [move(t, c) for t, c in zip(transforms, centres)]
+            centre = np.average(predicted, weights=counts, axis=0)
+            k = int(counts.argmax())
+            shift = (predicted[k]-centre) @ transforms[k][:3, :3]
+            if not np.isfinite(shift).all() or np.linalg.norm(shift) > 10000:
+                raise ValueError("invalid GARF estimate of the object centre")
+            job["anchor_offset_mm"] = shift.tolist()
+
+
+def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers,
+         adapter=None, references=None):
     entry = Path(__file__).with_name("_flow_worker.py").resolve()
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         path = Path(tmp).resolve()
         spec, result = path / "input.json", path / "output.jsonl"
         frames = _pack(spec.with_suffix(".npz"), pieces, active, UNITS[units], method, seed)
+        if references is not None:
+            _assign_offsets(spec.with_suffix(".npz"), references, jobs, active, frames)
         dump(spec, dict(method=method, jobs=jobs, device=device, adapter=str(adapter) if adapter else None))
         cmd = [python, entry, repo, checkpoint, spec, result]
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", WANDB_MODE="disabled",
@@ -151,7 +193,7 @@ def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, de
 
 def predict(source, out, *, units, method, python, repo, checkpoint, review=None, workers=1,
             seed=17, draws=3, window=16, span_mm=None, sort_with=None, device="cuda",
-            free_anchor=False, neighbours=False, adapter=None, progress=print):
+            free_anchor=False, neighbours=False, adapter=None, anchor_from=None, progress=print):
     """Generate a portable suggestion file. No change to the assembly or inputs."""
     from .engine import Decisions, _decisions, _match_inventory
 
@@ -161,6 +203,8 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
         raise ValueError("use a known model, 1–100 draws, valid seed and window of 2–100 sherds")
     if span_mm is not None and (not np.isfinite(span_mm) or not 1 <= span_mm <= 10000):
         raise ValueError("the model span must be between 1 and 10000 mm")
+    if anchor_from is not None and (method != "tora" or free_anchor):
+        raise ValueError("--anchor-from needs TORA with its reference piece fixed")
     if free_anchor and method != "tora":
         raise ValueError("--free-anchor is only available for TORA")
     if method == "moca" and (span_mm is not None or sort_with is not None or neighbours):
@@ -208,7 +252,10 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
              f"{draws} draws · {len(jobs)} model calls")
     fingerprint = digest(checkpoint)
     adaptation = digest(adapter) if adapter else None
-    rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers, adapter)
+    anchor_hash = digest(Path(anchor_from)) if anchor_from is not None else None
+    references = flow.load([anchor_from], pieces, units) if anchor_hash else None
+    rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed, device,
+                workers, adapter, references)
     data = dict(schema=flow.SCHEMA, method=method, units=units, pose_units="mm",
                 inventory=flow.inventory(pieces), checkpoint_sha256=fingerprint,
                 adapter_sha256=adaptation,
@@ -216,6 +263,10 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
                 window=None if method == "moca" else window, neighbours=neighbours,
                 free_anchor=free_anchor,
                 sort_sha256=digest(Path(sort_with)) if sort_with else None, predictions=rows)
+    if anchor_hash:
+        if digest(Path(anchor_from)) != anchor_hash:
+            raise ValueError("GARF reference changed during prediction")
+        data["anchor_sha256"] = anchor_hash
     flow.decode(data, pieces, units)
     if (paths != paths_in(source) or any(digest(p.path) != p.digest for p in pieces)
             or digest(checkpoint) != fingerprint or (adapter and digest(adapter) != adaptation)):

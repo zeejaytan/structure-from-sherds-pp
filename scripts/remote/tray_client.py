@@ -656,6 +656,10 @@ def _verify(folder, files, record, summary):
         for name, row in result["models"].items():
             source = audit["models"][name]
             adapter = source["adapter"]
+            if task["models"] == "centred" and name == "tora-lora":
+                if (source.get("anchor_sha256") != audit["models"]["garf-lora"]["sha256"]
+                        or row["contexts"] != ["standard-garf-centred"]):
+                    raise RuntimeError("The TORA reference did not match the requested GARF run.")
             if (row["checkpoints"] != [source["base"]]
                     or row["adapters"] != ([adapter] if adapter else [])
                     or row["windows"] != source["windows"]

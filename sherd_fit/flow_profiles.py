@@ -32,6 +32,11 @@ PROFILES = {
                     "Inspect possible vessel groups and positions without supplying the vessel count."),
     "local": Profile("GARF · local worn", ("garf-lora",),
                      "Test small groups chosen from the breaks. Slower on large trays.", "local"),
+    "centred": Profile("GARF then TORA · worn", ("garf-lora", "tora-lora"),
+                       "Use GARF to estimate TORA’s reference position in each group. Experimental.",
+                       "centred"),
+    "local-pair": Profile("GARF · compare local", ("garf", "garf-lora"),
+                          "Compare base and worn GARF on the same small groups.", "local"),
     "free": Profile("TORA · free worn", ("tora-lora",),
                     "Allow the largest piece to move as well. Experimental.", "free"),
 }
