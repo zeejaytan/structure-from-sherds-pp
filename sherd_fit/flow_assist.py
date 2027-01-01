@@ -110,6 +110,9 @@ class Search:
 
 def search(groups, indices, active, apart, separations, frames, workers, progress):
     from .engine import _evaluate
+    from .flow_sections import check_control
+
+    check_control(frames, groups, active)
 
     methods = sorted({f.method for f in frames})
     observed = {m: defaultdict(list) for m in methods}
@@ -280,6 +283,8 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
                          pairs=len(trial.observed[m]), starts=trial.offered[m],
                          matched=sum(bool(c["support"][m]["near"]) for c in contacts
                                      if c["state"] == "control"))
+        if frames and all(f.blocks for f in frames):
+            models[m]["fixed_units"] = len(frames[0].blocks)
     observations = []
     allowed = set(active)
     for frame in trial.frames:

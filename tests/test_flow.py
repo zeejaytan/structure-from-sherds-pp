@@ -25,6 +25,61 @@ def example():
 
 
 class FlowInput(unittest.TestCase):
+    def test_sections_cannot_credit_their_inputs_or_change_the_control(self):
+        from sherd_fit.assembly import Group
+        from sherd_fit.flow_sections import check_control
+
+        pieces, data = example()
+        rows = data["predictions"]
+        row = dict(rows[0], groups=[[p.name for p in pieces]])
+        info = dict(data, method="garf", schema=flow.SECTION_SCHEMA, predictions=[row],
+                    fixed_blocks=rows[0]["groups"])
+        frames = flow.decode(info, pieces, "m")
+        pairs = {(i, j) for i, j, _ in frames[0].pairs()}
+        self.assertEqual(pairs, {(0, 2), (0, 3), (1, 2), (1, 3)})
+        shift = rigid(np.eye(3), [1., 0., 0.])
+        groups = [Group({i: np.eye(4), i+1: shift}, []) for i in (0, 2)]
+        check_control(frames, groups, range(4))
+        with self.assertRaisesRegex(ValueError, "sections changed"):
+            check_control(frames, groups[:1], range(4))
+        frames[0].groups[0][3][1, 3] += .05
+        with self.assertRaisesRegex(ValueError, "internally"):
+            check_control(frames, groups, range(4))
+        partial = dict(row, groups=[["0.ply", "1.ply", "2.ply"]],
+                       poses={k: v for k, v in row["poses"].items() if k != "3.ply"})
+        for bad in [dict(info, predictions=[partial]), dict(info, schema=flow.SCHEMA),
+                    dict(info, method="moca"), dict(info, fixed_blocks=[["0.ply"], ["0.ply"]]),
+                    dict(info, fixed_blocks=[["0.ply"], ["1.ply"]])]:
+            with self.assertRaises(ValueError):
+                flow.decode(bad, pieces, "m")
+
+    def test_section_sampler_round_trip(self):
+        from sherd_fit.assembly import Group
+        from sherd_fit.flow_sections import pool
+
+        active = [0, 2, 3]
+        pieces = [SimpleNamespace(area=100., thickness=4., extent=8.) for _ in range(4)]
+        group_pose = rigid(Rotation.from_euler("x", .3).as_matrix(), [-4., 8., 2.])
+        groups = [Group({0: np.eye(4), 3: group_pose}, [])]
+        frames = [rigid(Rotation.from_euler("y", j).as_matrix(), [j, 1., -2.]) for j in active]
+        rng = np.random.default_rng(77)
+        arrays = {f"s{i}": rng.uniform(-1., 1., (5000, 6)) for i in range(3)}
+        prop = SimpleNamespace(i=2, j=3, quality=9., span=8.)
+        blocks = pool(pieces, active, groups, [prop], {(2, 3)}, frames, arrays, 7)
+        self.assertEqual(blocks.members, [[0, 2], [1]])
+        self.assertEqual(blocks.apart, {(0, 1)})
+        self.assertEqual((blocks.offers[0].i, blocks.offers[0].j), (1, 0))
+        self.assertEqual(blocks.arrays["s0"].shape, (5000, 6))
+        np.testing.assert_equal(blocks.arrays["s1"], arrays["s1"])
+        result = dict(poses=[frames[2], np.eye(4)], groups=[0, 0])
+        job = dict(seed=8, ids=[0, 1], unit_mm=10.)
+        expanded, plan = blocks.expand(result, job)
+        restored = _restore(expanded, plan, blocks.frames, list("abc"))
+        x = {k: np.asarray(v) for k, v in restored["poses"].items()}
+        np.testing.assert_allclose(inverse(x["a"]) @ x["c"], group_pose, atol=1.e-9)
+        with self.assertRaises(ValueError):
+            blocks.expand(dict(result, groups=[0, 1]), job)
+
     def test_one_seed_shared_by_adaptations_is_one_vote(self):
         from sherd_fit.flow_assist import Search, _votes
         pieces, data = example()

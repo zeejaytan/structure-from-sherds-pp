@@ -8,9 +8,12 @@ function flowReview(){
     const nameOf=m=>m.toUpperCase().replace("-LORA"," + LoRA");
     const entries=[...evidence.held,...evidence.contacts];
     const conflicts=evidence.conflicts||[];
+    const informed=model=>model.fixed_units?
+        `<strong>${model.fixed_units}</strong><span>moving units · internal joins excluded</span>`:
+        `<strong>${model.matched} <small>/ ${evidence.initial_joins}</small></strong>
+         <span>control joins near a prediction</span>`;
     const summary=Object.entries(evidence.models).map(([method,model])=>
-        `<div><b>${esc(nameOf(method))}</b><strong>${model.matched} <small>/ ${evidence.initial_joins}</small></strong>
-         <span>control joins near a prediction</span>
+        `<div><b>${esc(nameOf(method))}</b>${informed(model)}
          <small>${units(model.seeds.length,"seed")} · ${units(model.windows,"run")} · ${model.starts} poses checked</small></div>`).join("");
     const state={control:"Control",added:"Added",review:"For review"};
     const groupLink=id=>`<button class="flow-scan" data-piece="${id}" title="${esc(piece[id].file)}">${id}</button>`;
@@ -52,6 +55,7 @@ function flowReview(){
         <div class="flow-summary">${summary}</div>
         <details class="flow-key"><summary>How to read the movements</summary>
         <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
+        <p>In a whole-section run the network sees previously fitted sherds as one unit. Their internal joins are inputs. They are excluded from agreement counts. Otherwise each active sherd moves individually.</p>
         <p>For a review pair, the gap is the signed separation across the break. A negative value suggests penetration. The step is the offset between adjacent wall surfaces. Both are medians in mm. Even a very small gap can occur at the wrong position. Choose Neighbours to see any attached sections in place.</p>
         <p>Overlap warnings use the original triangles in the widest available trial, including neighbours. The test looks for a point at least 0.35 mm inside both closed scans. Open, inconsistent or folded surfaces can give only partial evidence. Small overlaps can escape the check.</p>
         <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
@@ -77,6 +81,7 @@ function flowReview(){
       </div></div>`;
     function movement(m,x){
         const v=x.support[m];
+        if(evidence.models[m].fixed_units&&x.state==="control")return '<span class="flow-none">Given in section</span>';
         if(!v.seen)return '<span class="flow-none">No shared group</span>';
         return `<span class="flow-value ${v.near?"agrees":""}">${v.mm.toFixed(2)} mm · ${v.degrees.toFixed(1)}°</span>
             <small>${v.near} of ${v.seen} near</small>`;
@@ -191,7 +196,9 @@ function flowReview(){
             const index=+d.flowRun, row=evidence.observations[index];
             const label=nameOf(row.method)+" · seed "+row.seed;
             open("Model run "+(index+1),[{label,transforms:pack.frames[index],key:"flow-draw-"+(index+1),
-                full:true,note:"Raw model suggestion only. Positions can overlap. Membership and contacts are unverified."}]);
+                full:true,note:evidence.models[row.method].fixed_units?
+                    "The internal joins were supplied to the model. Relative positions between sections are unverified.":
+                    "Raw model suggestion only. Positions can overlap. Membership and contacts are unverified."}]);
         }else if(d.seat!==undefined){
             const i=+d.seat, row=evidence.seats[i];
             const [before,after]=pack.seats[i];

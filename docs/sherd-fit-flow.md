@@ -166,6 +166,7 @@ The default is **Geometry only**. Choose **Base, worn and MOCA** for a
 paired comparison, **GARF · worn** or **TORA · worn** for one adapter,
 or **MOCA then GARF · worn** to use suggested groups as a search hint.
 **GARF · local worn** tests small groups picked from break profiles.
+**GARF · whole sections** tries those groups with the earlier fits held rigid.
 **GARF · compare local** compares the two GARF versions on these groups.
 **TORA · free worn** lets every piece move. **GARF then TORA · worn**
 uses the first model to estimate the reference position for the second.
@@ -215,6 +216,39 @@ installation or MOCA. Optional `extra_python` is a list of import directories.
 Optional `cuda_home` and `hf_home` set the local toolkit and offline cache.
 A revision or weight mismatch stops the comparison. Keep the installations,
 their dependencies and this configuration under trusted control.
+
+## Move previously fitted sections together
+
+Choose **GARF · whole sections** on the desktop or use the two steps below.
+Choose the same scans, units and review decisions both times.
+
+```sh
+sherd-fit predict scans --units mm --method garf --python "$GARF_PY" \
+  --repo "$GARF_REPO" --checkpoint "$GARF_BASE" --adapter "$GARF_ADAPTER" \
+  --sections --neighbours --window 5 --draws 3 --seed 101 --out section-ideas
+sherd-fit assemble scans --units mm --flow section-ideas/flow.json \
+  --audit-only --out section-review
+```
+
+Sherd Fit runs the ordinary fit first. A joined section becomes one
+moving unit, and each loose sherd is still a separate unit. The window
+counts **units**. In this example a model call sees up to five of them.
+We use 5,000 sampled points per unit, allocated by estimated exposed area.
+Nearby opposing samples at internal breaks are thinned only for inference.
+The original scans remain rigid and the break checks use individual sherds.
+
+The `sherd-fit/flow-sections-1` record lists all units in `fixed_blocks`.
+One rigid motion is expanded back to every member. Prior contacts cannot
+earn support from this pass. On reuse, Sherd Fit checks the membership and
+relative positions against a fresh ordinary fit and rejects partial or
+changed sections. When everything is already in one section the command
+uses the ordinary independent scan comparison. If nothing joined, each
+unit is a loose sherd. This mode also accepts TORA, and cannot be combined
+with MOCA, `--sort-with` or `--anchor-from`.
+
+A mistake in the ordinary fit travels with its section. Check that fit
+first. Inspect **Neighbours** on a new proposal to see the surrounding
+sherds, including any overlap warnings. A review pair remains a trial.
 
 ## Optional experiments
 

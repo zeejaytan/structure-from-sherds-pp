@@ -43,6 +43,8 @@ def arguments():
     predict.add_argument("--span-mm", type=float, help="optional GARF/TORA normalization span in mm")
     predict.add_argument("--free-anchor", action="store_true",
                          help="let TORA move every piece, including the largest")
+    predict.add_argument("--sections", action="store_true",
+                         help="fit geometry first and move whole sections with GARF or TORA")
     predict.add_argument("--neighbours", action="store_true",
                          help="choose local GARF/TORA windows by break profile (try --window 5)")
     predict.add_argument("--anchor-from", type=Path,

@@ -16,6 +16,7 @@ from .geometry import checked_pose, inverse
 
 
 SCHEMA = "sherd-fit/flow-1"
+SECTION_SCHEMA = "sherd-fit/flow-sections-1"
 METHODS = ("garf", "tora", "moca")
 
 
@@ -28,9 +29,14 @@ class Frame:
     adapter: str | None = None
     context: str = "standard"
 
+    blocks: tuple[frozenset[int], ...] = ()
+
     def pairs(self):
+        units = {i: n for n, block in enumerate(self.blocks) for i in block}
         for group in self.groups:
             for i, j in combinations(sorted(group), 2):
+                if units and units[i] == units[j]:
+                    continue
                 yield i, j, inverse(group[i]) @ group[j]
 
 
@@ -47,8 +53,30 @@ def unique(pairs):
     return result
 
 
+def _read_blocks(data, names):
+    if data["schema"] != SECTION_SCHEMA:
+        if "fixed_blocks" in data:
+            raise ValueError("measured sections require a section prediction record")
+        return ()
+    blocks = data.get("fixed_blocks")
+    if (data["method"] == "moca" or data.get("anchor_sha256")
+            or not isinstance(blocks, list) or len(blocks) < 2):
+        raise ValueError("invalid fixed sections in a prediction")
+    seen = set()
+    result = []
+    for block in blocks:
+        if not isinstance(block, list) or not block:
+            raise ValueError("expected a nonempty section")
+        for name in block:
+            if not isinstance(name, str) or name not in names or name in seen:
+                raise ValueError("invalid or repeated piece in fixed sections")
+            seen.add(name)
+        result.append(frozenset(names[name] for name in block))
+    return tuple(result)
+
+
 def decode(data, pieces, units):
-    if (not isinstance(data, dict) or data.get("schema") != SCHEMA
+    if (not isinstance(data, dict) or data.get("schema") not in (SCHEMA, SECTION_SCHEMA)
             or data.get("method") not in METHODS or data.get("pose_units") != "mm"):
         raise ValueError("expected a Sherd Fit flow-1 file with poses in mm")
     if data.get("units") != units or data.get("inventory") != inventory(pieces):
@@ -68,6 +96,9 @@ def decode(data, pieces, units):
                else "standard")
     if data.get("free_anchor"):
         context += "-free"
+    blocks = _read_blocks(data, names)
+    if blocks:
+        context += "-sections"
     anchor = data.get("anchor_sha256")
     if anchor is not None:
         if (data["method"] != "tora" or data.get("free_anchor")
@@ -102,7 +133,11 @@ def decode(data, pieces, units):
             groups.append(group)
         if len(seen) < 2 or seen != row["poses"].keys():
             raise ValueError("flow groups and poses disagree or contain too few sherds")
-        frames.append(Frame(method, row["seed"], groups, checkpoint, adapter, context))
+        if blocks:
+            visible = [b for b in blocks if not b.isdisjoint(groups[0])]
+            if len(visible) < 2 or set(groups[0]) != set().union(*visible):
+                raise ValueError("a prediction must contain at least two complete moving units")
+        frames.append(Frame(method, row["seed"], groups, checkpoint, adapter, context, blocks))
     return frames
 
 

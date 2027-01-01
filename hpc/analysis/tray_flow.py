@@ -83,12 +83,13 @@ def run_predictions(run, request, source, units, review, workers, update):
                      if profile.context == "sorted" and method != "moca" else None)
         anchor = (out/"garf-lora"/"flow.json"
                   if profile.context == "centred" and method == "tora" else None)
+        local = profile.context in ("local", "sections")
         with _environment(cfg, out):
             record = predict(source, out/name, units=units, review=review, workers=workers,
                              method=method, python=cfg["python"], repo=cfg["repo"],
                              checkpoint=cfg["checkpoint"], adapter=adapter, seed=101,
-                             draws=request["draws"], window=5 if profile.context == "local" else 16,
-                             neighbours=profile.context == "local", free_anchor=profile.context == "free",
+                             draws=request["draws"], window=5 if local else 16, sections=profile.context == "sections",
+                             neighbours=local, free_anchor=profile.context == "free",
                              sort_with=sort_with, anchor_from=anchor, progress=update)
         if record["adapter_sha256"] != expected or record["checkpoint_sha256"] != cfg["checkpoint_sha256"]:
             raise ValueError("model installation changed during inference")

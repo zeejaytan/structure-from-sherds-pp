@@ -184,7 +184,7 @@ def _decisions(pieces, choices):
 
 
 def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message: None,
-          *, flow=(), audit_only=False):
+          *, flow=(), audit_only=False, capture_offers=None):
     if units not in UNITS or workers < 1:
         raise ValueError("choose mm, cm, m or in and at least one worker")
     start = time.perf_counter()
@@ -204,6 +204,8 @@ def solve(paths, units="mm", workers=1, decisions=None, progress=lambda message:
     loaded = time.perf_counter()
     progress(f"Comparing break profiles across {len(active)} sherds")
     offers = [p for p in _proposals(indices, active, workers) if (p.i, p.j) not in apart]
+    if capture_offers is not None:
+        capture_offers(offers)
     flat = facets.candidates(indices, active, apart)
     offered = time.perf_counter()
     for i in active:
