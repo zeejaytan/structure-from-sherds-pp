@@ -120,6 +120,21 @@ the initial movement of the second into the first is inverse(A) times B.
 Different groups and draws have unrelated frames. Never compare their
 absolute translations. Transformations with scale, reflection or shear are invalid.
 
+## Two optional tests
+
+- `--neighbours --window 5` builds one overlapping context per active
+  piece, skipping duplicates and exclusions. It ranks candidate neighbours
+  by agreement among the local break profiles, then considers neighbours
+  of the chosen pieces. Thickness and optional MOCA co-membership help
+  order similar candidates. No fitted position enters the network. Local
+  windows may need many more model calls. Small windows can lose information
+  about the overall shape.
+- `--free-anchor` for TORA clears the anchor mask, so even the largest
+  sherd is allowed to move. It uses the same weights. This is an inference
+  experiment for a missing reference frame. The weights were trained under
+  particular anchoring conditions. Retain separate records for comparisons.
+  For a direct comparison run the two fits separately.
+
 ## Review and export
 
 Open `review.html` and choose **Model checks**. **Contacts** separates the

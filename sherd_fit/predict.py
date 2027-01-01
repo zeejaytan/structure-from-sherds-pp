@@ -43,6 +43,44 @@ def windows(active, pieces, size, seed, affinity=None):
     return batches
 
 
+def neighbourhoods(active, pieces, size, seed, proposals, apart, affinity=None):
+    """Give each sherd a local window. No fitted pose is passed to the model.
+
+    Start with the most plausible break, then include likely neighbours of
+    either piece. Broad, repeated matches dominate. Thickness and optional
+    MOCA co-membership break ties. Deduplicate identical contexts.
+    """
+    rng = np.random.default_rng(seed)
+    weights = np.zeros((len(pieces), len(pieces)))
+    for p in proposals:
+        h = np.log1p(max(0., p.quality))*min(1., p.span/8.)
+        if h > weights[p.i, p.j]:
+            weights[p.i, p.j] = weights[p.j, p.i] = h
+    widths = np.array([p.thickness or np.nan for p in pieces])
+    contexts = set()
+    for root in active:
+        related = np.maximum(weights[root], 0.)
+        diff = np.nan_to_num(np.abs(widths-widths[root]), nan=1.)
+        tie = .4/(1.+diff) + rng.random(len(pieces))*.5
+        if affinity is not None:
+            tie += .7*affinity[root]
+        chosen = [root]
+        while len(chosen) < size:
+            eligible = [i for i in active if i not in chosen and
+                        all(tuple(sorted((i, j))) not in apart for j in chosen)]
+            if not eligible:
+                break
+            rank = .45*weights[root] + .55*related + tie
+            best = max(eligible, key=lambda i: (rank[i], -i))
+            chosen.append(best)
+            related = np.maximum(related, weights[best])
+        if len(chosen) >= 2:
+            contexts.add(tuple(sorted(chosen)))
+    if not contexts:
+        raise ValueError("no eligible pairs remain for local windows")
+    return [list(c) for c in sorted(contexts)]
+
+
 def _unit(method, pieces, batch, span_mm):
     if method == "moca":
         return None
@@ -112,7 +150,8 @@ def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, de
 
 
 def predict(source, out, *, units, method, python, repo, checkpoint, review=None, workers=1,
-            seed=17, draws=3, window=16, span_mm=None, sort_with=None, device="cuda", progress=print):
+            seed=17, draws=3, window=16, span_mm=None, sort_with=None, device="cuda",
+            free_anchor=False, neighbours=False, progress=print):
     """Generate a portable suggestion file. No change to the assembly or inputs."""
     from .engine import Decisions, _decisions, _match_inventory
 
@@ -122,8 +161,10 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
         raise ValueError("use a known model, 1–100 draws, valid seed and window of 2–100 sherds")
     if span_mm is not None and (not np.isfinite(span_mm) or not 1 <= span_mm <= 10000):
         raise ValueError("the model span must be between 1 and 10000 mm")
-    if method == "moca" and (span_mm is not None or sort_with is not None):
-        raise ValueError("MOCA uses the whole pile at actual scale. Omit --span-mm and --sort-with")
+    if free_anchor and method != "tora":
+        raise ValueError("--free-anchor is only available for TORA")
+    if method == "moca" and (span_mm is not None or sort_with is not None or neighbours):
+        raise ValueError("MOCA uses the whole pile at actual scale. Omit --span-mm, --neighbours and --sort-with")
     if device not in ("cpu", "cuda"):
         raise ValueError("choose cpu or cuda")
     repo, checkpoint = Path(repo).resolve(), Path(checkpoint).resolve()
@@ -139,18 +180,25 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
     paths = paths_in(source)
     pieces, indices = prepare(paths, UNITS[units], workers, progress)
     _match_inventory(pieces, units, choices, progress)
-    active, _, distinct = _decisions(pieces, choices)
+    active, apart, distinct = _decisions(pieces, choices)
     active, repeats = detect(pieces, indices, active, distinct)
     if len(active) < 2:
         raise ValueError("at least two distinct active scans are needed")
+    if neighbours:
+        from .engine import _proposals
+        progress("Choosing local windows from break profiles")
+        proposals = _proposals(indices, active, workers)
     del indices
     affinity = (flow.affinities(flow.load([sort_with], pieces, units), len(pieces))
                 if sort_with else None)
     jobs = []
     for s in range(seed, seed+draws):
-        groups = [active] if method == "moca" else windows(active, pieces, window, s, affinity)
+        if neighbours:
+            groups = neighbourhoods(active, pieces, window, s, proposals, apart, affinity)
+        else:
+            groups = [active] if method == "moca" else windows(active, pieces, window, s, affinity)
         for group in groups:
-            jobs.append(dict(seed=s, ids=[active.index(i) for i in group],
+            jobs.append(dict(seed=s, free_anchor=free_anchor, ids=[active.index(i) for i in group],
                              unit_mm=_unit(method, pieces, group, span_mm)))
     progress(f"{method.upper()} · {len(active)} scans · {len(repeats)} repeats held · "
              f"{draws} draws · {len(jobs)} model calls")
@@ -158,7 +206,9 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
     rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers)
     data = dict(schema=flow.SCHEMA, method=method, units=units, pose_units="mm",
                 inventory=flow.inventory(pieces), checkpoint_sha256=fingerprint,
-                preparation_seed=seed, device=device, span_mm=span_mm, window=None if method == "moca" else window,
+                preparation_seed=seed, device=device, span_mm=span_mm,
+                window=None if method == "moca" else window, neighbours=neighbours,
+                free_anchor=free_anchor,
                 sort_sha256=digest(Path(sort_with)) if sort_with else None, predictions=rows)
     flow.decode(data, pieces, units)
     if (paths != paths_in(source) or any(digest(p.path) != p.digest for p in pieces)

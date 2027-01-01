@@ -5,7 +5,9 @@
 For a directory of individual scaled meshes, [Sherd Fit](sherd-fit.md) is
 a separate path. Run `sherd-fit assemble SCANS --units mm --out first-fit`.
 An [optional flow model](sherd-fit-flow.md) can propose rigid movements from
-independently centred scans before fitting. Supply one or more `--flow`
+independently centred scans before fitting. GARF and TORA can use small
+windows chosen by break profile with `--neighbours --window 5`. TORA also
+allows `--free-anchor` when an anchor location is unknown. Supply one or more `--flow`
 files to `assemble` to check those proposals against the completed geometry
 fit. Add `--audit-only` to leave the assemblies unchanged. Open **Model checks** to inspect
 relative movements and separate trials. The optional `flow-seat-N`,

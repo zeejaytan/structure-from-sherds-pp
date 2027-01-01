@@ -40,6 +40,10 @@ def arguments():
     predict.add_argument("--draws", type=int, default=3, help="draws per tray (default 3)")
     predict.add_argument("--window", type=int, default=16, help="GARF/TORA context size, 2–100")
     predict.add_argument("--span-mm", type=float, help="optional GARF/TORA normalization span in mm")
+    predict.add_argument("--free-anchor", action="store_true",
+                         help="let TORA move every piece, including the largest")
+    predict.add_argument("--neighbours", action="store_true",
+                         help="choose local GARF/TORA windows by break profile (try --window 5)")
     predict.add_argument("--sort-with", type=Path, help="MOCA flow.json for GARF/TORA context selection")
     fit.add_argument("--flow", type=Path, action="append", default=[],
                      help="optional flow.json from predict, repeat to compare models")

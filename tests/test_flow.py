@@ -73,6 +73,21 @@ class FlowInput(unittest.TestCase):
         self.assertAlmostEqual(np.linalg.det(warped[:3, :3]), 1.)
         np.testing.assert_allclose(inverse(warped) @ warped, np.eye(4), atol=1e-10)
 
+    def test_local_context_is_reproducible_and_obeys_apart(self):
+        from sherd_fit.predict import neighbourhoods
+        parts = [SimpleNamespace(thickness=3.) for _ in range(6)]
+        candidates = [SimpleNamespace(i=i, j=j, quality=300., span=22.)
+                      for i, j in [(0, 1), (1, 2), (1, 5), (4, 5)]]
+        args = ([0, 1, 2, 4, 5], parts, 3, 56, candidates, {(1, 5)})
+        groups = neighbourhoods(*args)
+        self.assertEqual(groups, neighbourhoods(*args))
+        self.assertIn([0, 1, 2], groups)
+        self.assertEqual({i for g in groups for i in g}, {0, 1, 2, 4, 5})
+        self.assertFalse(any(1 in g and 5 in g for g in groups))
+        self.assertEqual(len(groups), len(set(map(tuple, groups))))
+        with self.assertRaises(ValueError):
+            neighbourhoods([1, 5], parts, 4, 1, [], {(1, 5)})
+
     def test_windows_cover_awkward_remainders(self):
         for n in [2, 19, 20, 21, 38, 40, 99, 100]:
             pieces = [SimpleNamespace(thickness=i/10 or None) for i in range(n)]

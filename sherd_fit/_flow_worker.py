@@ -183,10 +183,12 @@ def _garf(torch, model, batch, points, sizes, unit):
     return [pose(rot, t*unit) for rot, t in zip(r, values[:, :3])]
 
 
-def _tora(torch, model, batch, points, sizes, unit):
+def _tora(torch, model, batch, points, sizes, unit, free_anchor=False):
     device = batch["points_per_part"].device
     x = torch.as_tensor(np.vstack(points)/unit, device=device, dtype=torch.float32)[None]
     mask = np.repeat(np.arange(len(points)) == sizes.argmax(), sizes)
+    if free_anchor:
+        mask[:] = False
     anchor = torch.as_tensor(mask, device=device)[None]
     # This API calls its clamped reference 'gt'. Only the centred anchor is
     # supplied. No transformation or location of the intact object is known.
@@ -209,7 +211,8 @@ def _single(torch, repo, checkpoint, method, data, jobs, device):
             batch = dict(points_per_part=torch.as_tensor(counts, device=device)[None],
                          pointclouds_normals=torch.as_tensor(
                              normals, device=device, dtype=torch.float32)[None])
-            poses = predict(torch, model, batch, points, sizes, job["unit_mm"])
+            kwargs = {"free_anchor": job.get("free_anchor", False)} if method == "tora" else {}
+            poses = predict(torch, model, batch, points, sizes, job["unit_mm"], **kwargs)
             for transform, centre in zip(poses, centres):
                 transform[:3, 3] -= transform[:3, :3] @ centre
             yield poses, [0] * len(poses)
