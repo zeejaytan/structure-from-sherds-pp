@@ -93,7 +93,7 @@ class ClientChecks(unittest.TestCase):
         self.assertEqual(cfg["export"]["overlay"], guide)
         self.assertEqual(cfg["export"]["ids"], members)
         self.assertEqual(cfg["export"]["vessel_sha256"], client._digest(v))
-        self.assertEqual(cfg["export"], json.loads((dest/"job.json").read_text())["export"])
+        self.assertEqual(cfg["export"], json.loads((dest/"job.json").read_text(encoding="utf8"))["export"])
         client._write(v, dict(study, title="edited"))
         with self.assertRaises(ValueError):
             client.export_choices(self.folder, row)
@@ -117,6 +117,38 @@ class ClientChecks(unittest.TestCase):
         self.assertFalse((self.folder/"changed.glb").exists())
         with self.assertRaises(ValueError):
             client._verify_glb(p, ["S001"])
+
+    def test_new_comparison_uses_pinned_gpu_script_and_keeps_options(self):
+        with patch.object(client, "_poll_command"), patch.object(client, "ARTIFACTS", self.folder), \
+                patch.object(client, "call", return_value=REV), patch.object(client, "remote") as setup, \
+                patch.object(client, "_receipt", return_value=(RUN, "124")) as submit:
+            dest = client.submit("/project/input", units="m", models="compare", draws=2,
+                                 progress=lambda s: None)
+        expected = dict(models="compare", draws=2, extend=False)
+        self.assertEqual(json.loads(setup.call_args.args[1])["prediction"], expected)
+        self.assertEqual(json.loads((dest/"job.json").read_text(encoding="utf8"))["prediction"], expected)
+        self.assertIn(REV+":hpc/sbatch/tray_models.sbatch", submit.call_args.args[0])
+        for args in [dict(models="unknown"), dict(extend=True), dict(models="free", draws=0),
+                     dict(models="garf", placements=Path("positions.json"))]:
+            with self.assertRaises(ValueError):
+                client.submit("/project/input", **args)
+
+    def test_flow_draw_selection_has_no_dependency_on_mesh_processing(self):
+        members = ["S001", "S002"]
+        row = dict(poses={i: [] for i in members}, method="garf-lora", seed=102)
+        data = dict(schema="sherd-fit/tray-1", tray="a"*64, input_units="mm",
+                    pieces=[dict(id=k, status="loose") for k in members], groups=[],
+                    flow=dict(observations=[row]))
+        path = self.folder/"placements.json"
+        client._write(path, data)
+        meta = dict(complete=True, tray=data["tray"], units="mm", source="/project/scans", title="Example")
+        options = client.export_choices(self.folder, meta)
+        self.assertEqual([o.key for o in options], ["flow-draw-1"])
+        expected = client._export_request(data, path, options[0].key, None, None)
+        self.assertEqual(expected["ids"], members)
+        data["pieces"][0]["status"] = "possible repeat"
+        with self.assertRaises(ValueError):
+            client._export_request(data, path, options[0].key, None, None)
 
     def test_folder_selection(self):
         for k in range(100):

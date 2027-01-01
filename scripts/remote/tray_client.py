@@ -19,6 +19,8 @@ import uuid
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+from sherd_fit.flow_profiles import PROFILES, model_request
+
 ARTIFACTS = REPO/"artifacts"/"sherd-fit"
 PROJECT = "/data/gpfs/projects/punim2657"
 AREA = PROJECT + "/SfSpp"
@@ -282,7 +284,7 @@ def export_choices(folder, info):
     hashes = info.get("sha256") or {}
     if any(file in hashes and hashes[file] != _digest(folder/file) for file in files):
         raise ValueError("These saved positions have changed. Collect the original result again.")
-    return choices(data, study)
+    return choices(data, study, include_flow=study is None)
 
 
 def export_options(folder, info, key, include=False):
@@ -309,7 +311,11 @@ def _export_request(data, placements, key, vessel, overlay):
                                 or not PurePosixPath(overlay).is_absolute() or any(c in overlay for c in "\n\r\0")):
         raise ValueError("A guide overlay needs a vessel map and the original absolute guide path on Spartan.")
     owners = {g["id"]: g["members"] for g in data["groups"]}
-    if study:
+    if option.key.startswith("flow-"):
+        from sherd_fit.layouts import inspection_members
+        owners = {option.key: inspection_members(data, option.key)}
+        selected = [option.key]
+    elif study:
         owners = {s["id"]: s["members"] for s in study["sections"]}
         if option.repeat is None:
             selected = study["trials"][option.trial]["selected"]
@@ -329,8 +335,11 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
            review=None, placements=None, preview=False, ticket="", progress=print,
            reference=None, reference_units=None, reference_local=False, confirmed_reference=None,
            sizes="80,90,100,110,120", tolerance=4., ignore_marked=False, regions=None,
-           export=None, vessel=None, overlay=None):
+           export=None, vessel=None, overlay=None, models="none", draws=3, extend=False):
     """No raw paths, review text or scan names enter an SSH command."""
+    request = model_request(models, draws, extend)
+    if request and (placements or reference or export):
+        raise ValueError("Model checks apply only to a new fit.")
     _poll_command("0")
     token = uuid.uuid4().hex
     if ticket and not TICKET.fullmatch(ticket):
@@ -386,6 +395,8 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
                preview=bool(preview), review=bool(review), rebuild=bool(placements and not guide and not model),
                guide=guide, placements_sha256=_digest(Path(placements)) if placements else None,
                input_sizes={name: size for name, (size, _) in expected.items()})
+    if request:
+        cfg["prediction"] = request
     if model:
         cfg["export"] = model
     rev = call(["git", "-C", str(REPO), "rev-parse", "HEAD"])
@@ -418,13 +429,14 @@ def submit(source, *, units="mm", title="", quality="standard", local=False, con
     progress(f"Submitting the {product} to Spartan")
     # Use the exact script from the pushed laptop revision, never a mutable
     # branch tip after queuing. No edits are made in the Spartan checkout.
+    script = "tray_models" if request else "tray"
     command = f"""set -eu
 umask 077
 cd {PROJECT}
 c={CANONICAL}
 git -C "$c" fetch --quiet origin
 job=$(mktemp /tmp/sherd-fit-XXXXXXXX)
-git -C "$c" show {rev}:hpc/sbatch/tray.sbatch > "$job"
+git -C "$c" show {rev}:hpc/sbatch/{script}.sbatch > "$job"
 bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ticket={owner} mode=fit request={token}
 """
     name, job = _receipt(command, rev, "fit-"+token[:10], progress)
@@ -435,6 +447,8 @@ bash {WORKSPACE}/scripts/new_run.sh {AREA} "$c" {rev} fit-{token[:10]} "$job" ti
                   mapped=bool(guide), guide=guide, placements_sha256=cfg["placements_sha256"],
                   require_surface_checks=bool(guide),
                   quality=quality, revision=rev, input_sizes=cfg["input_sizes"])
+    if request:
+        record["prediction"] = request
     if model:
         record["export"] = model
     _write(dest/"job.json", record)
@@ -587,7 +601,8 @@ def _verify_export(folder, record, summary, pieces):
     from sherd_fit.layouts import SPLIT, held_links, separated_sections, unresolved_flags
     if task["key"] in SPLIT or "unchecked_links" in manifest:
         recipe = _document(folder/"placements.json", "tray-1")
-        flags = [k for k in unresolved_flags(recipe) if set(k.split("-")) <= set(ids)]
+        flags = ([] if task["key"].startswith("flow-") else
+                 [k for k in unresolved_flags(recipe) if set(k.split("-")) <= set(ids)])
         separate = task["key"] in SPLIT
         old = flags if task["key"] == "separate-flags" else []
         if (manifest.get("links_separated") is not separate or manifest.get("unchecked_links") != flags
@@ -628,6 +643,25 @@ def _verify(folder, files, record, summary):
             or (record.get("input_sizes") and
                 {p["file"] for p in pieces.values()} != set(record["input_sizes"]))):
         raise RuntimeError("The returned records do not agree. Resume to fetch them again.")
+    if record.get("prediction"):
+        task = record["prediction"]
+        result = recipe["flow"]
+        audit = json.loads((folder/"predictions.json").read_text(encoding="utf-8"))
+        expected = set(PROFILES[task["models"]].models)
+        if (task != audit["settings"] or expected != set(audit["models"])
+                or set(result["models"]) != expected
+                or result["mode"] != ("assist" if task["extend"] else "audit")
+                or (not task["extend"] and result["added_joins"] != 0)):
+            raise RuntimeError("The model checks differ from this request.")
+        for name, row in result["models"].items():
+            source = audit["models"][name]
+            adapter = source["adapter"]
+            if (row["checkpoints"] != [source["base"]]
+                    or row["adapters"] != ([adapter] if adapter else [])
+                    or row["windows"] != source["windows"]
+                    or name.endswith("-lora") != bool(adapter)
+                    or row["seeds"] != list(range(101, 101+task["draws"]))):
+                raise RuntimeError("The returned model versions or draws changed.")
     if bool(summary.get("mapped")) != bool(record.get("mapped")):
         raise RuntimeError("The returned product does not match this request.")
     if bool(record.get("export")) != bool(summary.get("exported")):
@@ -646,6 +680,8 @@ def _receive(dest, run, record):
         files = ("spartan.json", "START-HERE.txt", "review.html", "placements.json", "export.json")
     elif record.get("mapped"):
         files = MAP_FILES
+    if record.get("prediction"):
+        files += ("predictions.json", "flow.csv")
     if not record["rebuild"] and record.get("revision"):
         files += ("preview.png",)
     incoming = dest/".incoming"
@@ -736,6 +772,11 @@ def main(argv=None):
     parser.add_argument("--regions", type=Path, help="saved drawing areas to omit from this fit")
     parser.add_argument("--ignore-marked", action="store_true", help="fit only unmarked faces of a marked PLY")
     parser.add_argument("--ticket", default="", help="active code ticket, if applicable")
+    parser.add_argument("--models", choices=list(PROFILES), default="none",
+                        help="optional model checks on the host")
+    parser.add_argument("--draws", type=int, default=3, help="draws per model (1–10)")
+    parser.add_argument("--allow-model-joins", action="store_true", dest="extend",
+                        help="allow additional contacts after the normal geometry checks")
     parser.add_argument("--preview", action="store_true", help="keep records only, discard temporary models")
     parser.add_argument("--resume", type=Path, help="resume watching or retrieving an existing job folder")
     args = vars(parser.parse_args(argv))

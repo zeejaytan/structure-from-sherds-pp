@@ -193,6 +193,28 @@ def choices(data, study=None, *, include_flow=False):
         raise ValueError("invalid 3D export record") from exc
 
 
+def inspection_members(data, key):
+    """Inventory for the dependency-free client, after validating the layout key."""
+    option = choose(data, None, key)
+    audit = data["flow"]
+    if not option.key.startswith("flow-"):
+        raise ValueError("select a model proposal")
+    _, kind, n = option.key.split("-")
+    index = int(n)-1
+    if kind == "seat":
+        row = audit["seats"][index]
+        keys = [*row["section"], row["piece"]]
+    elif kind == "pair":
+        row = audit["held"][index]
+        keys = [row["a"], row["b"]]
+    else:
+        keys = list(audit["observations"][index]["poses"])
+    active = {p["id"] for p in data["pieces"] if p["status"] not in ("possible repeat", "set aside")}
+    if len(keys) != len(set(keys)) or len(keys) != option.count or set(keys)-active:
+        raise ValueError("check the sherd identifiers in the model proposal")
+    return sorted(keys)
+
+
 def choose(data, study, key):
     options = choices(data, study, include_flow=bool(key and key.startswith("flow-")))
     if not options:

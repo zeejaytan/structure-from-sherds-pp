@@ -9,7 +9,8 @@ independently centred scans before fitting. GARF and TORA can use small
 windows chosen by break profile with `--neighbours --window 5`. TORA also
 allows `--free-anchor` when an anchor location is unknown. Add `--adapter`
 for architecture-specific LoRA weights. Keep the base and adapted predictions
-in separate folders. Supply one or more `--flow`
+in separate folders. In the Windows launcher, **Model checks** selects
+the GPU job and records each model and adapter with its predictions. Supply one or more `--flow`
 files to `assemble` to check those proposals against the completed geometry
 fit. Add `--audit-only` to leave the assemblies unchanged. Open **Model checks** to inspect
 relative movements and separate trials. The optional `flow-seat-N`,

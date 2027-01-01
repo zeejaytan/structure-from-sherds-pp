@@ -159,6 +159,60 @@ The [LoRA paper](https://arxiv.org/abs/2106.09685) describes the factorised
 update. The [PEFT checkpoint guide](https://huggingface.co/docs/peft/v0.18.0/en/developer_guides/checkpoint)
 explains how adapter parameters differ from a full checkpoint.
 
+## Desktop model checks
+
+Open the Windows launcher and choose **Model checks** on the new tray.
+The default is **Geometry only**. Choose **Base, worn and MOCA** for a
+paired comparison, **GARF · worn** or **TORA · worn** for one adapter,
+or **MOCA then GARF · worn** to use suggested groups as a search hint.
+**GARF · local worn** tests small groups picked from break profiles.
+**TORA · free worn** lets every piece move. The last two are experiments.
+
+Start in review mode. For each model, choose one to ten attempts. Each
+starts from the same sequence of seeds beginning at 101. Selecting
+**Allow new joins** lets the ordinary fit accept extra contacts after
+its surface and conflict checks. Missing pieces need no placeholders.
+Changing settings requires another run. An export always uses saved poses.
+
+```powershell
+python scripts/remote/tray_client.py /path/to/scans --units m --models compare --draws 3
+```
+
+The optional model job runs on a GPU. The standard job remains CPU-only.
+Open **Model checks** in the resulting report. The CSV lists movements
+by model, and `predictions.json` records the source revisions, weights
+and number of windows. Reusable predictions stay on the host in
+`out/predictions/<method>/flow.json`. Select the saved report and **Export
+3D** for full section and trial models. The reduced copies in the report
+can be saved offline.
+
+### Host configuration
+
+The compute owner supplies `inputs/sherd-fit/models-v1.json` in the
+working area, outside the repository. No executable or weight location
+is taken from a tray request. For example, a host offering only GARF uses
+
+```json
+{
+  "schema": "sherd-fit/installation-1",
+  "garf": {
+    "python": "/env/bin/python",
+    "repo": "/models/garf",
+    "revision": "<full git revision>",
+    "checkpoint": "/weights/base.ckpt",
+    "checkpoint_sha256": "<base SHA256>",
+    "adapter": "/weights/adapter.ckpt",
+    "adapter_sha256": "<adapter SHA256>"
+  }
+}
+```
+
+Use the same fields under `tora`. Omit the adapter fields for a base-only
+installation or MOCA. Optional `extra_python` is a list of import directories.
+Optional `cuda_home` and `hf_home` set the local toolkit and offline cache.
+A revision or weight mismatch stops the comparison. Keep the installations,
+their dependencies and this configuration under trusted control.
+
 ## Two optional tests
 
 - `--neighbours --window 5` builds one overlapping context per active

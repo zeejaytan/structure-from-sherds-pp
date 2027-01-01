@@ -36,6 +36,9 @@ def run_job(run, params, workers):
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         product = (Path(tmp) if preview else run/"out")/"fit"
         export = config.get("export")
+        request = config.get("prediction")
+        if request and (export or guide or config.get("rebuild")):
+            raise ValueError("predictions require a new assembly")
         if export:
             from sherd_fit.export3d import export_model
             if guide or config.get("review") or config.get("rebuild") or preview:
@@ -83,13 +86,18 @@ def run_job(run, params, workers):
                              workers=workers, progress=update)
         else:
             decision = folder/"review.json" if config.get("review") else None
+            paths = []
+            if request:
+                from .tray_flow import run_predictions
+                paths = run_predictions(run, request, source, config["units"], decision, workers, update)
             update("Preparing the scan inventory")
             record = assemble(source, product, units=config["units"], title=config["title"],
                               quality=config["quality"], review=decision,
                               delivery="preview" if preview else "models",
+                              flow=paths, audit_only=bool(request and not request["extend"]),
                               workers=workers, progress=update)
         for name in ("review.html", "preview.png", "placements.json", "inventory.csv",
-                     "joins.csv", "review.json", "vessel.json", "map.csv", "sizes.csv", "turns.csv"):
+                     "joins.csv", "flow.csv", "review.json", "vessel.json", "map.csv", "sizes.csv", "turns.csv"):
             file = product/name
             if file.is_file():
                 (keep/name).write_bytes(file.read_bytes())

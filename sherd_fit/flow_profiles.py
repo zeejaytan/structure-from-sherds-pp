@@ -1,0 +1,46 @@
+"""Named desktop comparisons. Keep this module free of numeric dependencies."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Profile:
+    title: str
+    models: tuple[str, ...]
+    help: str
+    context: str = "standard"
+
+
+PROFILES = {
+    "none": Profile("Geometry only", (), "Fit the scans without running a learned model."),
+    "garf-worn": Profile("GARF · worn", ("garf-lora",),
+                         "Suggest rigid positions using the wear-trained GARF adapter."),
+    "tora-worn": Profile("TORA · worn", ("tora-lora",),
+                         "Predict point movements with the wear-trained TORA adapter, then fit rigid pieces."),
+    "paired": Profile("Both worn models", ("garf-lora", "tora-lora"),
+                      "Check the same scans with both implementations of wear training."),
+    "sorted": Profile("MOCA then GARF · worn", ("moca", "garf-lora"),
+                      "Use MOCA to suggest which sherds to show GARF together. Groups can be wrong.",
+                      "sorted"),
+    "compare": Profile("Base, worn and MOCA",
+                       ("garf", "garf-lora", "tora", "tora-lora", "moca"),
+                       "Compare both versions of GARF and TORA with the same random starts. "
+                       "Inspect MOCA groups separately."),
+    "garf": Profile("GARF · base", ("garf",), "Predict one rigid movement per sherd."),
+    "tora": Profile("TORA · base", ("tora",), "Fit rigid sherds to predicted point movements."),
+    "moca": Profile("MOCA", ("moca",),
+                    "Inspect possible vessel groups and positions without supplying the vessel count."),
+    "local": Profile("GARF · local worn", ("garf-lora",),
+                     "Test small groups chosen from the breaks. Slower on large trays.", "local"),
+    "free": Profile("TORA · free worn", ("tora-lora",),
+                    "Allow the largest piece to move as well. Experimental.", "free"),
+}
+
+
+def model_request(models="none", draws=3, extend=False):
+    if (models not in PROFILES or type(draws) is not int or not 1 <= draws <= 10
+            or type(extend) is not bool or (models == "none" and extend)):
+        raise ValueError("choose a model comparison and 1 to 10 draws")
+    if models == "none":
+        return None
+    return dict(models=models, draws=draws, extend=extend)

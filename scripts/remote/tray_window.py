@@ -111,6 +111,7 @@ class Window:
         self.title = tk.StringVar()
         self.units = tk.StringVar(value=next(iter(UNITS)))
         self.quality = tk.StringVar(value=next(iter(QUALITY)))
+        self.profile, self.draws, self.extend = "none", 3, False
         self.preview = tk.BooleanVar()
         self.hide_maps = tk.BooleanVar(value=False)
         self.review = None
@@ -210,8 +211,87 @@ class Window:
         tk.Checkbutton(card, text="Preview only   ·   keep placements without 3D files",
                        variable=self.preview, font=(FONT, 9), fg=MUTED, bg=WHITE, activebackground=WHITE,
                        activeforeground=GREEN, highlightthickness=0, padx=4, pady=6, anchor="w").pack(fill="x")
-        self.launch = button(card, "Assemble tray", self.submit, main=True)
-        self.launch.pack(side="bottom", fill="x", pady=(11, 0))
+        row = frame(card)
+        row.pack(side="bottom", fill="x", pady=(11, 0))
+        self.flow_button = button(row, "Model checks…", self.model_checks, small=True)
+        self.flow_button.pack(side="left", padx=(0, 7))
+        self.launch = button(row, "Assemble tray", self.submit, main=True)
+        self.launch.pack(side="left", fill="x", expand=True)
+
+    def model_checks(self):
+        if self.busy:
+            return
+        dialog = tk.Toplevel(self.root, bg=WHITE, padx=24, pady=19)
+        dialog.title("Model checks")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+        label(dialog, "Model checks", 17, bold=True, face="Georgia").pack(anchor="w")
+        label(dialog, "Optional · Predictions run on Spartan. The scans stay rigid.",
+              10, MUTED).pack(anchor="w", pady=(5, 17))
+        keys = list(client.PROFILES)
+        label(dialog, "Assembly method", bold=True).pack(anchor="w", pady=(0, 5))
+        menu = ttk.Combobox(dialog, state="readonly", font=(FONT, 11), width=47, height=12,
+                            values=[client.PROFILES[k].title for k in keys])
+        menu.pack(fill="x")
+        menu.current(keys.index(self.profile))
+        note = label(dialog, ink=MUTED, wraplength=422, height=3)
+        note.pack(fill="x", pady=(5, 10))
+        row = frame(dialog)
+        row.pack(fill="x")
+        label(row, "Attempts per model", bold=True).pack(side="left")
+        count = ttk.Combobox(row, state="readonly", values=list(range(1, 11)), width=6)
+        count.set(str(self.draws))
+        count.pack(side="right")
+        extend = tk.BooleanVar(dialog, self.extend)
+        allow = tk.Checkbutton(dialog, text="Allow new joins that pass the surface checks", variable=extend,
+                               bg=WHITE, fg=GREEN, activebackground=WHITE, font=(FONT, 10))
+        allow.pack(anchor="w", pady=(12, 6))
+        panel = frame(dialog, WASH, padx=12, pady=10)
+        panel.pack(fill="x")
+        scope = label(panel, wraplength=410, height=3)
+        scope.pack(fill="x")
+
+        def explain(_=None):
+            profile = client.PROFILES[keys[menu.current()]]
+            note.configure(text=profile.help)
+            allow.configure(state="normal" if profile.models else "disabled")
+            count.configure(state="readonly" if profile.models else "disabled")
+            if not profile.models:
+                extend.set(False)
+                text = "The geometry fit compares break surfaces and leaves missing areas open."
+            elif extend.get():
+                text = ("The ordinary fit runs first. The models may suggest extra contacts. "
+                        "Inspect any additions before using the assembly.")
+            else:
+                text = ("Review only. Keep the geometry fit unchanged. Compare the movements "
+                        "and export separate trials from Model checks in the report.")
+            scope.configure(text=text)
+
+        def apply():
+            self.profile = keys[menu.current()]
+            self.draws = int(count.get())
+            self.extend = extend.get()
+            self._prediction_label()
+            dialog.destroy()
+
+        allow.configure(command=explain)
+        menu.bind("<<ComboboxSelected>>", explain)
+        explain()
+        row = frame(dialog)
+        row.pack(fill="x", pady=(17, 0))
+        button(row, "Use these settings", apply, main=True).pack(side="right")
+        button(row, "Cancel", dialog.destroy, small=True).pack(side="left")
+        menu.focus_set()
+        dialog.resizable(False, False)
+
+    def _prediction_label(self):
+        if self.profile == "none":
+            text = "Model checks…"
+        else:
+            mode = "Assist" if self.extend else "Audit"
+            text = f"{mode} · {self.draws}×…"
+        self.flow_button.configure(text=text)
 
     def _library(self, card):
         bar = frame(card)
@@ -282,6 +362,8 @@ class Window:
         self.units.set(next(iter(UNITS)))
         self.quality.set(next(iter(QUALITY)))
         self.preview.set(False)
+        self.profile, self.draws, self.extend = "none", 3, False
+        self._prediction_label()
         self.path.field.focus_set()
 
     def browse_folder(self):
@@ -453,7 +535,7 @@ class Window:
                     note = "Earlier map without the surface crossing check. Use Map to vessel to compare again."
             else:
                 self.revise.configure(state="normal" if not self.busy else "disabled")
-            if n["groups"] or info.get("mapped"):
+            if n["groups"] or info.get("mapped") or info.get("prediction"):
                 self.models.configure(text="Export 3D…",
                                       state="normal" if not self.busy else "disabled")
         else:
@@ -512,6 +594,12 @@ class Window:
         self.units.set(_name(UNITS, info["units"]))
         self.quality.set(_name(QUALITY, info.get("quality")))
         self.preview.set(bool(info.get("preview")))
+        request = info.get("prediction") or {}
+        key = request.get("models", "none")
+        self.profile = key if key in client.PROFILES else "none"
+        self.draws = request.get("draws", 3)
+        self.extend = bool(self.profile != "none" and request.get("extend"))
+        self._prediction_label()
         self.path.field.xview_moveto(1.)
 
     def copy(self, text):
@@ -597,6 +685,9 @@ class Window:
                 check.configure(state="disabled")
                 text = ("Space the sections apart for display. Their positions relative to one another "
                         "are unknown." if item.key == "sections" else "Keep this section in its saved frame.")
+                if item.key.startswith("flow-"):
+                    text = ("Unverified trial from Model checks. This export leaves the assembly unchanged. "
+                            "Sherds may overlap or belong to different vessels.")
             else:
                 check.configure(state="normal")
                 text = "One possible arrangement on "+info["guide"]["file"]+"."
@@ -843,7 +934,8 @@ class Window:
             self._start(options=dict(source=path, local=self.local.get(), title=self.title.get(),
                                      confirmed=selected if self.local.get() else None,
                                      units=UNITS[self.units.get()], quality=QUALITY[self.quality.get()],
-                                     review=self.review, preview=self.preview.get()))
+                                     review=self.review, preview=self.preview.get(), models=self.profile,
+                                     draws=self.draws, extend=self.extend))
         except (OSError, ValueError) as exc:
             messagebox.showerror("Check your scans", str(exc))
 
@@ -852,6 +944,7 @@ class Window:
             return
         self.busy, self.active = True, dest
         self.launch.configure(state="disabled")
+        self.flow_button.configure(state="disabled")
         self.bar.pack(side="right")
         self.bar.start(16)
         self._details()
@@ -894,6 +987,7 @@ class Window:
                     self.bar.pack_forget()
                     self.busy = False
                     self.launch.configure(state="normal")
+                    self.flow_button.configure(state="normal")
                     self._refresh(self.active)
                     if kind == "error":
                         msg = ("Check Recent trays to resume this job." if self.active else
