@@ -91,7 +91,85 @@ def _cpu_attention():
     flash_attn.flash_attn_varlen_qkvpacked_func = _variable_attention
 
 
-def _load(torch, repo, checkpoint, method, device):
+def _inference(weights):
+    # These four branches are only used by the representation loss in training.
+    return {k: v for k, v in weights.items()
+            if not k.startswith(("teacher.", "alignment_teacher.", "projector.", "alignment_loss."))}
+
+
+def _check_frozen(torch, base, trained):
+    """Reject a different backbone, changed normalisation statistics or a trained head."""
+    restored = {}
+    for key, value in trained.items():
+        if key.endswith((".lora_A", ".lora_B")):
+            continue
+        name = key.replace(".base.weight", ".weight").replace(".base.bias", ".bias")
+        if name in restored:
+            raise ValueError("duplicate base weight in the TORA adapter")
+        restored[name] = value
+    if restored.keys() != base.keys():
+        raise ValueError("the TORA adapter and base model have different layers")
+    for key, v in base.items():
+        if v.dtype != restored[key].dtype or not torch.equal(v, restored[key]):
+            raise ValueError(f"TORA changed outside the adapter at {key}")
+
+
+def _check_lora(torch, saved, live):
+    """A successful load must actually move beyond the identity initialisation."""
+    if not saved or saved.keys() != live.keys():
+        raise ValueError("missing or extra LoRA tensors")
+    for k, v in saved.items():
+        if (not torch.isfinite(v).all() or v.dtype != live[k].dtype
+                or not torch.equal(v, live[k])):
+            raise ValueError(f"adapter did not load exactly at {k}")
+    active = 0
+    for k, b in live.items():
+        if ".lora_B" in k:
+            a = live.get(k.replace(".lora_B", ".lora_A"))
+            if a is None or b.ndim != 2 or a.ndim != 2 or b.shape[1] != a.shape[0]:
+                raise ValueError("unpaired LoRA weights")
+            if torch.count_nonzero(a) and torch.count_nonzero(b):
+                active += 1
+    if not active:
+        raise ValueError("no active low-rank update in this adapter")
+    print(f"Verified LoRA · {len(saved)} tensors · {active} active projections", flush=True)
+
+
+def _adapt(torch, model, method, adapter, base):
+    """Apply trusted architecture-specific checkpoints on the host, before inference."""
+    raw = torch.load(adapter, map_location="cpu", weights_only=False)
+    if method == "garf":
+        from peft import get_peft_model_state_dict
+
+        # The actual rank, scaling and target layers come from the GARF file.
+        if "lora_config" not in raw or not hasattr(model, "enable_lora"):
+            raise ValueError("expected a GARF LoRA checkpoint and a compatible GARF checkout")
+        model.enable_lora(str(adapter))
+        live = get_peft_model_state_dict(model.denoiser)
+        _check_lora(torch, raw["state_dict"], live)
+    elif method == "tora":
+        from omegaconf import OmegaConf
+        from tora.utils.lora_setup import apply_lora_from_cfg, set_enabled
+
+        # Full checkpoints may contain teacher weights. Only a frozen backbone
+        # plus this specific six-block sampling recipe is supported.
+        trained = _inference(raw["state_dict"])
+        _check_frozen(torch, base, trained)
+        cfg = OmegaConf.create(dict(lora=dict(enabled=True, r=128, alpha=256, dropout=.1,
+                                             last_n_blocks=6, train_head=False, active=True)))
+        apply_lora_from_cfg(cfg, model, freeze=False)
+        model.load_state_dict(trained, strict=True)
+        set_enabled(model, True)
+
+        def updates(weights):
+            return {k: v for k, v in weights.items() if k.endswith((".lora_A", ".lora_B"))}
+
+        _check_lora(torch, updates(trained), updates(model.state_dict()))
+    else:
+        raise ValueError("this method has no supported adapter")
+
+
+def _load(torch, repo, checkpoint, method, device, adapter=None):
     import hydra
     from omegaconf import OmegaConf
 
@@ -116,10 +194,10 @@ def _load(torch, repo, checkpoint, method, device):
         weights = {k.replace("adjacency_model.", "feature_extractor."): v
                    for k, v in weights.items()}
     else:
-        weights = {k: v for k, v in weights.items()
-                   if not k.startswith(("teacher.", "alignment_teacher.", "projector.",
-                                        "alignment_loss."))}
+        weights = _inference(weights)
     model.load_state_dict(weights, strict=True)
+    if adapter is not None:
+        _adapt(torch, model, method, adapter, weights)
     model = model.eval().to(device)
     if device.type == "cpu":
         import spconv.pytorch as spconv
@@ -200,8 +278,8 @@ def _tora(torch, model, batch, points, sizes, unit, free_anchor=False):
     return [fit_points(p, q) for p, q in zip(points, chunks)]
 
 
-def _single(torch, repo, checkpoint, method, data, jobs, device):
-    model = _load(torch, repo, checkpoint, method, device)
+def _single(torch, repo, checkpoint, method, data, jobs, device, adapter=None):
+    model = _load(torch, repo, checkpoint, method, device, adapter)
     predict = _garf if method == "garf" else _tora
     with torch.no_grad():
         for job in jobs:
@@ -275,7 +353,7 @@ def main(repo, checkpoint, request, output):
     with np.load(request.with_suffix(".npz"), allow_pickle=False) as data, output.open(
             "x", encoding="utf8") as file:
         runs = (_moca(torch, repo, checkpoint, data, jobs, device) if method == "moca" else
-                _single(torch, repo, checkpoint, method, data, jobs, device))
+                _single(torch, repo, checkpoint, method, data, jobs, device, spec.get("adapter")))
         for i, (poses, labels) in enumerate(runs, 1):
             result = dict(poses=[p.tolist() for p in poses], groups=labels)
             print(json.dumps(result, allow_nan=False), file=file, flush=True)

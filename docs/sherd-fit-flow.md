@@ -120,6 +120,45 @@ the initial movement of the second into the first is inverse(A) times B.
 Different groups and draws have unrelated frames. Never compare their
 absolute translations. Transformations with scale, reflection or shear are invalid.
 
+
+## Comparing a trained adapter
+
+A low-rank adaptation (LoRA) adds a small trained update to selected
+layers. A wear recipe can be shared across architectures. The weights
+for one architecture cannot be loaded into the other.
+
+```sh
+sherd-fit predict SCANS --units mm --out adapted --method garf \
+  --python "$MODEL_PYTHON" --repo "$MODEL_REPO" --checkpoint "$BASE" \
+  --adapter "$ADAPTER" --seed 17 --draws 3
+sherd-fit assemble SCANS --units mm --out compare \
+  --flow original/flow.json --flow adapted/flow.json --audit-only
+```
+
+First run the same prediction without `--adapter` into `original`. Use the
+same sherds, device, scale, seeds and window options. The two positions
+are separate columns. The same seed from the same model family can vote
+only once for a new single contact. Use separate assemblies to attribute
+gains to either version. Two adapters for the same architecture require
+separate comparisons.
+
+- GARF expects its own PEFT checkpoint with a saved `lora_config` and
+  adapter tensors. Sherd Fit loads the base first, calls GARF's adapter
+  loader, then checks that the update tensors match the file.
+- TORA needs a checkout with `tora.utils.lora_setup` and a full adapted
+  checkpoint. The supported recipe uses rank 128, alpha 256, dropout 0.1,
+  the last six blocks and a frozen head. The worker checks the original
+  inference weights and buffers against the base before enabling the
+  update. Only training-only teacher and loss branches are left out.
+  Alpha is part of the recipe and cannot be inferred from tensor shapes.
+- Both loaders reject missing, inactive or nonfinite updates. Each
+  `flow.json` includes SHA-256 fingerprints for the base and the optional
+  adapter. Use only trusted model files. MOCA accepts no adapter here.
+
+The [LoRA paper](https://arxiv.org/abs/2106.09685) describes the factorised
+update. The [PEFT checkpoint guide](https://huggingface.co/docs/peft/v0.18.0/en/developer_guides/checkpoint)
+explains how adapter parameters differ from a full checkpoint.
+
 ## Two optional tests
 
 - `--neighbours --window 5` builds one overlapping context per active

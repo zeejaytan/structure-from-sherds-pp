@@ -158,9 +158,10 @@ def _proposals(data):
     for i, row in enumerate(flow.get("observations", []), 1):
         n = len(row["poses"])
         method = row["method"]
-        if method not in ("garf", "tora", "moca") or type(row["seed"]) is not int or not n:
+        if method not in ("garf", "tora", "moca", "garf-lora", "tora-lora") or type(row["seed"]) is not int or not n:
             raise ValueError("invalid model suggestion")
-        label = f"Raw {method.upper()} {i} · seed {row['seed']}"
+        title = method.upper().replace("-LORA", " + LoRA")
+        label = f"Raw {title} {i} · seed {row['seed']}"
         yield Layout(f"flow-draw-{i}", label, n)
 
 

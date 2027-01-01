@@ -25,6 +25,8 @@ class Frame:
     seed: int
     groups: list[dict[int, np.ndarray]]
     checkpoint: str
+    adapter: str | None = None
+    context: str = "standard"
 
     def pairs(self):
         for group in self.groups:
@@ -57,6 +59,15 @@ def decode(data, pieces, units):
     if (not isinstance(checkpoint, str) or not re.fullmatch("[0-9a-f]{64}", checkpoint)
             or not isinstance(rows, list) or not rows):
         raise ValueError("invalid checkpoint fingerprint or empty flow record")
+    adapter = data.get("adapter_sha256")
+    if adapter is not None and (data["method"] == "moca" or not isinstance(adapter, str)
+                                or not re.fullmatch("[0-9a-f]{64}", adapter) or adapter == checkpoint):
+        raise ValueError("invalid LoRA fingerprint or method")
+    method = data["method"] + ("-lora" if adapter else "")
+    context = ("local" if data.get("neighbours") else "sorted" if data.get("sort_sha256")
+               else "standard")
+    if data.get("free_anchor"):
+        context += "-free"
     frames = []
     for row in rows:
         if (not isinstance(row, dict) or type(row.get("seed")) is not int
@@ -79,22 +90,25 @@ def decode(data, pieces, units):
             groups.append(group)
         if len(seen) < 2 or seen != row["poses"].keys():
             raise ValueError("flow groups and poses disagree or contain too few sherds")
-        frames.append(Frame(data["method"], row["seed"], groups, checkpoint))
+        frames.append(Frame(method, row["seed"], groups, checkpoint, adapter, context))
     return frames
 
 
 def load(paths, pieces, units):
     """Overlapping contexts may offer alternatives, but a copied run is not a new draw."""
-    kept, seen = [], set()
+    kept, seen, sources = [], set(), {}
     for path in paths:
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
         for frame in decode(data, pieces, units):
             ids = tuple(sorted(i for group in frame.groups for i in group))
-            key = frame.method, frame.seed, frame.checkpoint, ids
+            version = (frame.checkpoint, frame.adapter)
+            if sources.setdefault(frame.method, version) != version:
+                raise ValueError("compare one checkpoint per model and variant at a time")
+            key = frame.method, frame.seed, frame.context, ids
             if key not in seen:
                 seen.add(key)
                 kept.append(frame)
-    return sorted(kept, key=lambda f: (f.method, f.seed, f.checkpoint,
+    return sorted(kept, key=lambda f: (f.method, f.seed, f.context,
                                         sorted(i for group in f.groups for i in group)))
 
 

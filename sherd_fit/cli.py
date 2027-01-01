@@ -34,6 +34,7 @@ def arguments():
     predict.add_argument("--python", type=Path, required=True, help="model environment Python")
     predict.add_argument("--repo", type=Path, required=True, help="trusted local model checkout")
     predict.add_argument("--checkpoint", type=Path, required=True, help="trusted local model weights")
+    predict.add_argument("--adapter", type=Path, help="trusted LoRA checkpoint for GARF or TORA")
     predict.add_argument("--device", choices=("cuda", "cpu"), default="cuda",
                          help="model execution device (default cuda)")
     predict.add_argument("--seed", type=int, default=17, help="first draw seed (default 17)")

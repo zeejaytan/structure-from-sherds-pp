@@ -149,6 +149,18 @@ def _motion(fit):
     return fit.pose if fit.i < fit.j else inverse(fit.pose)
 
 
+def _votes(trial, i, j, pose, methods):
+    # Reusing a seed after adapting a model is not an independent vote.
+    votes = set()
+    for method in methods:
+        options = trial.observed[method].get((i, j), [])
+        family = method.removesuffix("-lora")
+        for seed, err in _best(options, pose, trial.samples[i], trial.samples[j]).items():
+            if near(err):
+                votes.add((family, seed))
+    return len(votes)
+
+
 def _direct(fit, votes):
     """A single new edge needs both distinct relief and repeatable position."""
     return (votes >= 2 and fit.independent and fit.score >= 6. and fit.length >= 10.
@@ -164,7 +176,7 @@ def _extend(groups, indices, active, trial, methods):
     ranked = []
     for f in candidates:
         support = trial.support(f.i, f.j, f.pose, methods)
-        votes = sum(r["near"] for r in support.values())
+        votes = _votes(trial, f.i, f.j, f.pose, methods)
         if not any(r["mm"] is not None and r["mm"] <= 12 and r["degrees"] <= 20
                    for r in support.values()):
             continue
@@ -254,6 +266,8 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
         frames = [f for f in trial.frames if f.method == m]
         models[m] = dict(seeds=sorted({f.seed for f in frames}), windows=len(frames),
                          checkpoints=sorted({f.checkpoint for f in frames}),
+                         adapters=sorted({f.adapter for f in frames if f.adapter}),
+                         contexts=sorted({f.context for f in frames}),
                          pairs=len(trial.observed[m]), starts=trial.offered[m],
                          matched=sum(bool(c["support"][m]["near"]) for c in contacts
                                      if c["state"] == "control"))
@@ -264,7 +278,8 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
             for group in frame.groups:
                 shown = {i: p.tolist() for i, p in group.items() if i in allowed}
                 if shown:
-                    observations.append(dict(method=frame.method, seed=frame.seed, poses=shown))
+                    observations.append(dict(method=frame.method, seed=frame.seed,
+                                             context=frame.context, poses=shown))
     clusters = []
     if "moca" in methods:
         for f in trial.frames:

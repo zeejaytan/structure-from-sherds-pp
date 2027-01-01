@@ -25,6 +25,49 @@ def example():
 
 
 class FlowInput(unittest.TestCase):
+    def test_one_seed_shared_by_adaptations_is_one_vote(self):
+        from sherd_fit.flow_assist import Search, _votes
+        pieces, data = example()
+        with self.assertRaises(ValueError):
+            flow.decode(dict(data, adapter_sha256="9"*64), pieces, "m")
+        row = dict(data['predictions'][0], groups=[[p.name for p in pieces]])
+        base = dict(data, method="garf", predictions=[row])
+        adapted = dict(base, adapter_sha256="9"*64)
+        with TemporaryDirectory() as tmp:
+            a, b, c = [Path(tmp)/x for x in ("a", "b", "c")]
+            for path, info in [(a, base), (b, adapted), (c, dict(adapted, adapter_sha256="8"*64))]:
+                path.write_text(json.dumps(info), encoding="utf-8")
+            frames = flow.load([a, b], pieces, "m")
+            self.assertEqual([x.method for x in frames], ["garf", "garf-lora"])
+            with self.assertRaises(ValueError):
+                flow.load([b, c], pieces, "m")
+        options = {m.method: {(0, 1): [(m.seed, np.eye(4))]} for m in frames}
+        trial = Search(frames, [np.zeros((3, 3))]*2, options, {}, {}, set())
+        self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 1)
+        options["garf-lora"][0, 1].append((123, np.eye(4)))
+        self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 2)
+
+    def test_adapter_rejects_changed_base_or_inactive_update(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("model Python required for weight checks")
+        from sherd_fit._flow_worker import _check_frozen, _check_lora
+        a, b = torch.ones((1, 4)), torch.ones((3, 1))
+        base = {"part.weight": torch.ones((3, 4))}
+        saved = {"part.lora_A": a, "part.lora_B": b}
+        _check_lora(torch, saved, saved)
+        trained = {"part.base.weight": base["part.weight"], **saved}
+        _check_frozen(torch, base, trained)
+        with self.assertRaises(ValueError):
+            _check_frozen(torch, base, {"part.base.weight": base["part.weight"]+1, **saved})
+        for other in [b*0, b*float("nan")]:
+            changed = {**saved, "part.lora_B": other}
+            with self.assertRaises(ValueError):
+                _check_lora(torch, changed, changed)
+        with self.assertRaises(ValueError):
+            _check_lora(torch, saved, {"part.lora_A": a})
+
     def test_only_within_group_and_once(self):
         pieces, data = example()
         with TemporaryDirectory() as tmp:
