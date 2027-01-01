@@ -345,6 +345,34 @@ class FlowAssembly(unittest.TestCase):
         with self.assertRaises(ValueError):
             choose(data, None, option.key)
 
+    def test_original_triangle_check_follows_the_larger_trial(self):
+        from unittest.mock import patch
+        from sherd_fit.flow_inspection import inspect_trials
+
+        pose = np.eye(4).tolist()
+        pieces = [dict(id=k, file=k+".ply", group=None if k == "A" else "X",
+                       pose=None if k == "A" else pose, status="loose" if k == "A" else "placed")
+                  for k in "ABC"]
+        held = dict(state="review", a="A", b="B", pose=pose, support={})
+        seat = dict(piece="A", section=["B", "C"], pose=pose,
+                    contacts=[dict(neighbour=x) for x in "BC"])
+        audit = dict(contacts=[], held=[held], observations=[], seats=[seat], conflicts=[])
+        data = dict(groups=[dict(id="X", members=["B", "C"])], pieces=pieces,
+                    flow=audit, review=dict(apart=[]), mm_per_unit=1.)
+        ok = dict(found=[], suspected=[], crossings=[], tested=3, skipped=0)
+        hit = dict(first="A", second="C", status="inside", point=[0, 1, 2], radius_mm=.4)
+        with (patch("sherd_fit.flow_inspection._check", return_value=dict(closed=True)) as check,
+              patch("sherd_fit.flow_inspection._load"),
+              patch("sherd_fit.flow_inspection.section_screen", side_effect=[ok, dict(ok, found=[hit])]) as test):
+            inspect_trials(Path("."), data, 1, lambda _: None)
+        self.assertEqual(check.call_count, 3)
+        self.assertEqual([x[0] for x in test.call_args.args[0]], list("ABC"))
+        self.assertEqual(held["inspection"]["layout"], "flow-context-1")
+        self.assertEqual(held["inspection"]["warnings"][0]["second"], "C")
+        self.assertAlmostEqual(held["inspection"]["warnings"][0]["clearance_mm"], .4)
+        self.assertEqual(seat["inspection"]["warnings"], [])
+        self.assertIsNone(pieces[0]["pose"])
+
     def test_no_implicit_trial_or_inactive_scan(self):
         from sherd_fit.flow_export import inspection_layout, seat_poses, pair_poses
         from sherd_fit.layouts import choose

@@ -14,6 +14,24 @@ function flowReview(){
          <small>${units(model.seeds.length,"seed")} · ${units(model.windows,"run")} · ${model.starts} poses checked</small></div>`).join("");
     const state={control:"Control",added:"Added",review:"For review"};
     const groupLink=id=>`<button class="flow-scan" data-piece="${id}" title="${esc(piece[id].file)}">${id}</button>`;
+    function inspection(row){
+        const report=row.inspection;
+        if(!report)return "";
+        const scope=report.layout.startsWith("flow-context-")?"With neighbours":"Trial";
+        const alerts=report.warnings.map(hit=>{
+            const label=hit.status==="inside"?"Overlap":"Possible overlap";
+            return `${label} at ${hit.first} + ${hit.second}`;
+        });
+        if(report.skipped)alerts.push(`${units(report.skipped,"pair")} with open or inconsistent scans`);
+        const text=alerts.length?alerts.join(". "):"No overlap warning";
+        return `${scope} · ${text}.`;
+    }
+    function warning(row){
+        const check=row.inspection;
+        if(!check)return "";
+        const colour=check.warnings.length||check.skipped?"flow-caution":"";
+        return `<small class="${colour}">${esc(inspection(row))}</small>`;
+    }
     function seat(row,index){
         const n=index+1;
         const lengths=row.contacts.map(x=>x.length_mm.toFixed(1)).join(" and ");
@@ -21,6 +39,7 @@ function flowReview(){
         return `<article class="flow-seat"><img src="${gallery.thumbs[row.piece]}" alt="">
         <div><strong>Try ${row.piece} against ${neighbours}</strong>
         <p>Two contacts span ${lengths} mm. Starting from each one gave positions ${row.convergence_mm.toFixed(3)} mm apart. This measures repeatability. Accuracy is unknown.</p>
+        ${warning(row)}
         <small>Unplaced in the fit · separate trial flow-seat-${n}</small></div>
         ${canTurn?`<button class="secondary" data-seat="${index}">Try in 3D</button>`:""}</article>`;
     }
@@ -34,6 +53,7 @@ function flowReview(){
         <details class="flow-key"><summary>How to read the movements</summary>
         <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
         <p>For a review pair, the gap is the signed separation across the break. A negative value suggests penetration. The step is the offset between adjacent wall surfaces. Both are medians in mm. Even a very small gap can occur at the wrong position. Choose Neighbours to see any attached sections in place.</p>
+        <p>Overlap warnings use the original triangles in the widest available trial, including neighbours. The test looks for a point at least 0.35 mm inside both closed scans. Open, inconsistent or folded surfaces can give only partial evidence. Small overlaps can escape the check.</p>
         <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
         ${conflicts.length?`<details class="flow-key"><summary>Set aside for overlap · ${units(conflicts.length,"pair")}</summary>
           <p>The proposed break could meet in isolation. With the other sherds attached, sampled clay occupies the same space. The sections stay apart.</p>
@@ -75,7 +95,7 @@ function flowReview(){
              const hint=row.state==="review"?`${row.length_mm.toFixed(1)} mm break`:piece[row.a].group;
              const dimensions=row.state==="review"?`<small>Gap ${row.gap_mm.toFixed(2)} mm<br>Step ${row.step_mm.toFixed(2)} mm</small>`:"";
              return `<tr><td>${groupLink(row.a)} <span>+</span> ${groupLink(row.b)}</td>
-             <td><b>${state[row.state]}</b><small>${esc(hint)}</small>${dimensions}</td>
+             <td><b>${state[row.state]}</b><small>${esc(hint)}</small>${dimensions}${warning(row)}</td>
              ${names.map(m=>`<td data-model="${esc(nameOf(m))}">${movement(m,row)}</td>`).join("")}
              <td><div class="flow-actions">${canTurn&&pack.pairs[key]?`<button class="secondary" data-compare="${n}">3D</button>`:""}
               ${canTurn&&pack.pairs[key]?.neighbours?`<button class="secondary" data-compare="${n}" data-context>Neighbours</button>`:""}
@@ -150,7 +170,7 @@ function flowReview(){
             const reference=pack.pairs[id], trial=row.state==="review";
             const options=[{label:trial?"Review position":"Fitted contact",transforms:reference.fit,
                 key:trial?"flow-pair-"+(+d.compare+1):"contact-"+id,full:trial,
-                note:trial?"One possible contact. This pair remains outside the assembled model.":
+                note:trial?`One possible contact. This pair remains outside the assembled model. ${inspection(row)}`:
                     "Saved geometry fit. Check the contact in the join inspector."}];
             for(const name of names){
                 const v=row.support[name];
@@ -162,7 +182,7 @@ function flowReview(){
             if(trial&&reference.neighbours){
                 const whole={label:"With neighbours",transforms:reference.neighbours,
                     key:"flow-context-"+(+d.compare+1),full:true,
-                    note:"Trial only. Each attached section moves as one. Check the surrounding walls before trusting this position."};
+                    note:`Trial only. Each attached section moves as one. ${inspection(row)}`};
                 if(d.context!==undefined)options.unshift(whole);
                 else options.push(whole);
             }
@@ -177,7 +197,7 @@ function flowReview(){
             const [before,after]=pack.seats[i];
             open("Try "+row.piece,[
                 {label:"Proposed position",transforms:after,key:"flow-seat-"+(i+1),full:true,
-                 note:"Review only. The section stays fixed. Two contacts locate the loose sherd provisionally."},
+                 note:`Review only. Two contacts locate the loose sherd provisionally. ${inspection(row)}`},
                 {label:"Existing section",transforms:before,key:piece[row.section[0]].group,full:true,
                  note:"Section before the test. This is the position in the assembled model."}]);
         }

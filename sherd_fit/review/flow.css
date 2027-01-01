@@ -76,3 +76,5 @@
  #flow-box select{order:3}
  #flow-box label{order:4;font-size:12px}
 }
+.flow-body small.flow-caution{color:#91391e;font-weight:650;max-width:27ch;white-space:normal;line-height:1.4}
+.flow-seat small.flow-caution{max-width:none}

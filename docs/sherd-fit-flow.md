@@ -241,6 +241,17 @@ The gap is a signed separation across the break and the step measures
 offset at the wall. Both are medians in mm. A narrow gap can occur along
 a short, unrelated break. Check the wall line from more than one angle.
 
+Before publishing, Sherd Fit checks the original triangles of each trial
+in its widest view, including attached neighbours. It looks for a point at
+least 0.35 mm inside both solids. Open or inconsistently wound scans
+cannot support that claim. A folded surface also lowers a hit to a
+possible overlap. Small or unsampled clashes may go undetected.
+The warning stays with the trial when switching to a pair-only view.
+A warning can concern an existing contact in the same section.
+The JSON records the layout, sherd IDs, witness coordinates and clearance
+where available. The test does not move any scan. Full-detail export
+checks the selected layout again, including only the pieces in that export.
+
 **Model runs** lets you inspect every group and filter by method, seed and
 piece. An isolated window never establishes that the pieces share a vessel.
 

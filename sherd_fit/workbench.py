@@ -132,6 +132,8 @@ def publish(result, source, out, *, title=None, workers=1, quality="standard", g
         gallery = pictures(source, data, workers, quality, progress)
         if data.get("flow"):
             from .flow_gallery import prepare
+            from .flow_inspection import inspect_trials
+            inspect_trials(source, data, workers, progress)
             gallery["flow"] = prepare(source, data, workers, progress)
         if baseline is not None:
             if any(p.get("added") for p in data["pieces"]):
