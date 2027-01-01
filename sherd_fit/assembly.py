@@ -81,13 +81,18 @@ def permitted(group_a, group_b, apart):
                    or (j in group_a.poses and i in group_b.poses) for i, j in apart)
 
 
-def compatible(group_a, group_b, motion, indices):
+def first_collision(group_a, group_b, motion, indices):
     for i, a in group_a.poses.items():
         for j, b in group_b.poses.items():
             trans = inverse(a) @ motion @ b
-            if clashes(indices[i], indices[j], trans) > 8:
-                return False
-    return True
+            count = clashes(indices[i], indices[j], trans)
+            if count > 8:
+                return i, j, count
+    return None
+
+
+def compatible(group_a, group_b, motion, indices):
+    return first_collision(group_a, group_b, motion, indices) is None
 
 
 def assemble(indices, fits, apart=()):

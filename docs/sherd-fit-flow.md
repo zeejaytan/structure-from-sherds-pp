@@ -238,6 +238,10 @@ fit while keeping the first piece still. **Hold view** keeps the same camera.
 **Model runs** lets you inspect every group and filter by method, seed and
 piece. An isolated window never establishes that the pieces share a vessel.
 
+A pair that would put another attached sherd through its neighbour is
+summarised under **Set aside for overlap**. Such a position is excluded
+from trials. Raw proposals remain available for diagnosis.
+
 An extra trial can appear when one loose piece touches two different
 neighbours in a section. Start at each break independently, refine both
 contacts with the whole section fixed, and require agreement within 1 mm

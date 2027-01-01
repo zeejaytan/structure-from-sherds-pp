@@ -7,6 +7,7 @@ function flowReview(){
     const names=Object.keys(evidence.models);
     const nameOf=m=>m.toUpperCase().replace("-LORA"," + LoRA");
     const entries=[...evidence.held,...evidence.contacts];
+    const conflicts=evidence.conflicts||[];
     const summary=Object.entries(evidence.models).map(([method,model])=>
         `<div><b>${esc(nameOf(method))}</b><strong>${model.matched} <small>/ ${evidence.initial_joins}</small></strong>
          <span>control joins near a prediction</span>
@@ -33,6 +34,10 @@ function flowReview(){
         <details class="flow-key"><summary>How to read the movements</summary>
         <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
         <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
+        ${conflicts.length?`<details class="flow-key"><summary>Set aside for overlap · ${units(conflicts.length,"pair")}</summary>
+          <p>The proposed break could meet in isolation. With the other sherds attached, sampled clay occupies the same space. The sections stay apart.</p>
+          ${conflicts.map(x=>`<p>Trying ${x.pair.join(" + ")} would overlap ${x.collision.join(" and ")}.</p>`).join("")}
+          </details>`:""}
         ${(evidence.seats||[]).map(seat).join("")}
         <div class="flow-tools"><h3 id="flow-total"></h3>
           <select id="flow-filter" aria-label="Contact type"><option value="">All contacts</option>

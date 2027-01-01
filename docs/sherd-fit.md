@@ -5,7 +5,14 @@ physical surface shape. Decoration, catalogue labels and expected forms have
 no vote. A group can be a single joined pair, part of a pot or an entire
 vessel. A tray may yield no safe joins.
 
-## Optional flow matching
+## Optional flow matching in 0.9
+
+For a new tray, select **Model checks** next to **Assemble tray**. Start
+with review only to compare learned proposals with the ordinary fit. Use
+**Base, worn and MOCA** for both versions of GARF and TORA and a grouping
+suggestion. This uses the host's model installation. The resulting report
+lets you inspect pairs in 3D and export trials separately. A local contact
+that collides with another attached piece is set aside.
 
 [Generate suggestions with GARF, TORA or MOCA](sherd-fit-flow.md) in a
 separate environment. Keep the ordinary fit as a control. The scan-only

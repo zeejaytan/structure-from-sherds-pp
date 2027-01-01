@@ -13,7 +13,8 @@ in separate folders. In the Windows launcher, **Model checks** selects
 the GPU job and records each model and adapter with its predictions. Supply one or more `--flow`
 files to `assemble` to check those proposals against the completed geometry
 fit. Add `--audit-only` to leave the assemblies unchanged. Open **Model checks** to inspect
-relative movements and separate trials. The optional `flow-seat-N`,
+relative movements and separate trials. Review pairs must clear the overlap
+check with every already attached neighbour still in place. The optional `flow-seat-N`,
 `flow-pair-N` and `flow-draw-N` export layouts require explicit selection.
 The geometry path reads triangle faces, samples each piece independently, locates both wall
 edges and compares break surfaces across the tray. It checks each proposed

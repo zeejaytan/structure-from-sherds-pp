@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import contact, flow_seats, openings
-from .assembly import Group, compatible, permitted
+from .assembly import Group, compatible, first_collision, permitted
 from .bridges import separate
 from .geometry import angle, inverse, move
 from .validation import keyed, usable, validate_partition
@@ -236,30 +236,34 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
 
     contacts = [describe(f, "control" if k in original else "added")
                 for k, f in sorted(final.items())]
-    candidates = {}
-    membership = {i: g for g in result for i in g.poses}
-    for m in methods:
-        for f in trial.fits[m]:
-            i, j = keyed(f)
-            if i in membership and membership[i] is membership.get(j):
-                continue
-            side_a = membership.get(i) or Group({i: np.eye(4)}, [])
-            side_b = membership.get(j) or Group({j: np.eye(4)}, [])
-            if not permitted(side_a, side_b, trial.blocked):
-                continue
-            if not usable(f) or f.length < 5. or f.wall_step > .55:
-                continue
-            if (i, j) not in candidates or candidates[i, j].score < f.score:
-                candidates[i, j] = f
-
-    held = []
-    for f in sorted(candidates.values(), key=lambda f: -f.score):
+    sections = {i: g for g in result for i in g.poses}
+    for i in active:
+        if i not in sections:
+            sections[i] = Group({i: np.eye(4)}, [])
+    pool = [f for m in methods for f in trial.fits[m]
+            if usable(f) and f.length >= 5. and f.wall_step <= .55]
+    held, candidates, rejected = [], {}, {}
+    for f in sorted(pool, key=lambda f: -f.score):
+        i, j = key = keyed(f)
+        a, b = sections[i], sections[j]
+        if key in candidates or a is b or not permitted(a, b, trial.blocked):
+            continue
         row = describe(f, "review")
         if not any(v["near"] for v in row["support"].values()):
             continue
+        # A pair can meet while a neighbour on the far side cuts through it.
+        # Apply the same rigid motion to *all* members before offering a trial.
+        motion = a.poses[i] @ _motion(f) @ inverse(b.poses[j])
+        clash = first_collision(a, b, motion, indices)
+        if clash is not None:
+            x, y, _ = clash
+            rejected.setdefault(key, dict(pair=key, collision=(x, y)))
+            continue
         row.update(pose=_motion(f).tolist(), length_mm=round(f.length, 2),
                    gap_mm=round(f.gap, 3), step_mm=round(f.wall_step, 3))
+        candidates[key] = f
         held.append(row)
+    conflicts = [r for key, r in rejected.items() if key not in candidates]
     seats = flow_seats.propose(result, indices, candidates, held, trial)
     models = {}
     for m in methods:
@@ -286,7 +290,8 @@ def finish(groups, indices, active, trial, *, methods=None, audit=False):
             if f.method == "moca":
                 parts = [sorted(set(g) & allowed) for g in f.groups]
                 clusters.append(dict(seed=f.seed, groups=[p for p in parts if p]))
-    report = dict(seats=seats, observations=observations, mode="audit" if audit else "assist", models=models, clusters=clusters,
+    report = dict(seats=seats, conflicts=conflicts, observations=observations,
+                  mode="audit" if audit else "assist", models=models, clusters=clusters,
                   initial_placed=sum(len(g.poses) for g in groups), initial_joins=len(original),
                   added_joins=len(final)-len(original), contacts=contacts, held=held)
     return result, report
@@ -307,6 +312,8 @@ def by_accession(report, ids):
     return dict(report, seats=flow_seats.by_accession(report["seats"], ids),
                 contacts=[pair(r) for r in report["contacts"]],
                 held=[pair(r) for r in report["held"]],
+                conflicts=[{k: sorted(ids[i] for i in v) for k, v in row.items()}
+                           for row in report["conflicts"]],
                 observations=[dict(row, poses={ids[k]: p for k, p in row["poses"].items()})
                               for row in report["observations"]],
                 clusters=[dict(seed=row["seed"],

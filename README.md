@@ -17,6 +17,10 @@ positions, with a separate guide if you turned it on. For original
 triangles or a board of independent groups, choose
 [**Export 3D…**](docs/sherd-fit.md#export-a-3d-model) in **Recent trays**.
 
+**New in 0.9** · [Model checks](docs/sherd-fit-flow.md) compares GARF, TORA,
+optional LoRA adapters and MOCA with the geometry fit. Inspect and export
+individual suggestions in 3D. The default still uses the scans alone.
+
 On this Windows workspace, double-click [Sherd Fit.cmd](scripts/remote/Sherd%20Fit.cmd).
 Choose **Example trays** for a first look at the results, or select your
 scan folder and confirm the units. [See what was tested](docs/notes/2026-12-16-mixed-tray.md)
@@ -170,4 +174,4 @@ To visualize the results, several keyboard events are defined below.
 Pressing `s` button will save current state of data at `Dataset/Result/` including `edge-line` and `obj`. 
 
 ## Bug Report
-Please raise an issue on Github for issues related to this code. If you have any questions related about the code feel free to send an email to here (yoosj@umd.edu). 
+Please raise an issue on Github for issues related to this code. If you have any questions related about the code feel free to send an email to here (yoosj@umd.edu).

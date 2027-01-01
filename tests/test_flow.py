@@ -47,6 +47,30 @@ class FlowInput(unittest.TestCase):
         options["garf-lora"][0, 1].append((123, np.eye(4)))
         self.assertEqual(_votes(trial, 0, 1, np.eye(4), options), 2)
 
+    def test_an_existing_neighbour_can_rule_out_a_review_pair(self):
+        from unittest.mock import patch
+        from sherd_fit import assembly, flow_assist as assist
+
+        # One fitted pair is plausible alone, but the loose sherd collides
+        # with the second member of a fixed section.
+        t = rigid(np.eye(3), [3., 4., 5.])
+        f = SimpleNamespace(i=0, j=2, score=6., length=18., wall_step=.2, gap=.1, pose=t)
+        g = assembly.Group({0: np.eye(4), 1: np.eye(4)}, [])
+        frame = flow.Frame("garf", 7, [{0: np.eye(4), 2: t}], "2"*64)
+        idx = [0, 1, 2]
+        trial = assist.Search([frame], [np.zeros((3, 3))]*3, {"garf": {(0, 2): [(7, t)]}},
+                              {"garf": 1}, {"garf": [f]}, set())
+        with patch.object(assist, "usable", return_value=True), \
+                patch.object(assist, "validate_partition"), \
+                patch.object(assembly, "clashes", side_effect=[0, 12]) as collisions:
+            _, report = assist.finish([g], idx, idx, trial, audit=True)
+        self.assertEqual(report["held"], [])
+        ids = {i: f"S{i+1:03}" for i in idx}
+        record = assist.by_accession(report, ids)
+        self.assertEqual(record["conflicts"], [dict(pair=["S001", "S003"],
+                                                   collision=["S002", "S003"])])
+        np.testing.assert_allclose(collisions.call_args.args[-1], t)
+
     def test_adapter_rejects_changed_base_or_inactive_update(self):
         try:
             import torch
