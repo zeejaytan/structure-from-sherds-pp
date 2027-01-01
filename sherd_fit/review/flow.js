@@ -26,14 +26,36 @@ function flowReview(){
             return `${label} at ${hit.first} + ${hit.second}`;
         });
         if(report.skipped)alerts.push(`${units(report.skipped,"pair")} with open or inconsistent scans`);
+        if(report.folded?.length)alerts.push("Folded surfaces limit the check on "+report.folded.join(", "));
         const text=alerts.length?alerts.join(". "):"No overlap warning";
         return `${scope} · ${text}.`;
     }
     function warning(row){
         const check=row.inspection;
         if(!check)return "";
-        const colour=check.warnings.length||check.skipped?"flow-caution":"";
+        const colour=check.warnings.length||check.skipped||check.folded?.length?"flow-caution":"";
         return `<small class="${colour}">${esc(inspection(row))}</small>`;
+    }
+    function combined(row,index){
+        const n=index+1, count=row.members.length;
+        const extra=count-row.start.length;
+        const start=row.start.length===1?row.start[0]:piece[row.start[0]].group;
+        const spanning=row.links.map(ref=>{
+            const [kind,k]=ref.split("-");
+            if(kind==="seat"){
+                const s=evidence.seats[+k-1];
+                return s.piece+" against "+s.contacts.map(c=>c.neighbour).join(" and ");
+            }
+            const x=evidence.held[+k-1];
+            return x.a+" + "+x.b;
+        }).join(" · ");
+        return `<article class="flow-seat"><img src="${gallery.thumbs[row.start[0]]}" alt="">
+        <div><strong>Combined trial ${n} · ${units(count,"sherd")}</strong>
+        <p>Start with ${esc(start)}. Try ${units(extra,"more sherd")} in place. At least ${row.min_starts} starts support each connection.</p>
+        <p>${esc(spanning)}</p>
+        ${warning(row)}
+        <small>Separate trial flow-group-${n} · the saved assembly is unchanged</small></div>
+        ${canTurn?`<button class="secondary" data-combined="${index}">Try together</button>`:""}</article>`;
     }
     function seat(row,index){
         const n=index+1;
@@ -57,12 +79,16 @@ function flowReview(){
         <p>Control joins come from the ordinary fit. An added contact passed the assembly checks. Pairs for review remain outside the assembly. A suggestion is near if the relative movement is within 5 mm and 10° of the fitted pose. This is agreement between methods. Only a physical check can confirm a join.</p>
         <p>In a whole-section run the network sees previously fitted sherds as one unit. Their internal joins are inputs. They are excluded from agreement counts. Otherwise each active sherd moves individually.</p>
         <p>For a review pair, the gap is the signed separation across the break. A negative value suggests penetration. The step is the offset between adjacent wall surfaces. Both are medians in mm. Even a very small gap can occur at the wrong position. Choose Neighbours to see any attached sections in place.</p>
+        <p>Combined trials link at least three separate units. For each connection at least two starts of one model agree with the measured fit. A two-contact trial takes priority. We check additional links for agreement and inspect the full group for overlap. Small position errors can accumulate across several joins. Confirm each break separately.</p>
         <p>Overlap warnings use the original triangles in the widest available trial, including neighbours. The test looks for a point at least 0.35 mm inside both closed scans. Open, inconsistent or folded surfaces can give only partial evidence. Small overlaps can escape the check.</p>
         <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
         ${conflicts.length?`<details class="flow-key"><summary>Set aside for overlap · ${units(conflicts.length,"pair")}</summary>
           <p>The proposed break could meet in isolation. With the other sherds attached, sampled clay occupies the same space. The sections stay apart.</p>
           ${conflicts.map(x=>`<p>Trying ${x.pair.join(" + ")} would overlap ${x.collision.join(" and ")}.</p>`).join("")}
           </details>`:""}
+        ${(evidence.combinations||[]).map(combined).join("")}
+        ${evidence.combination_holds?.length?`<details class="flow-key"><summary>Combined trials set aside · ${evidence.combination_holds.length}</summary>
+          ${evidence.combination_holds.map(r=>`<p>${esc(r.members.join(", "))} · ${({overlap:"Overlap warning",open:"Incomplete surface check",separation:"A separation would be reversed",disagreement:"Repeated positions disagree"})[r.reason]}</p>`).join("")}</details>`:""}
         ${(evidence.seats||[]).map(seat).join("")}
         <div class="flow-tools"><h3 id="flow-total"></h3>
           <select id="flow-filter" aria-label="Contact type"><option value="">All contacts</option>
@@ -199,6 +225,16 @@ function flowReview(){
                 full:true,note:evidence.models[row.method].fixed_units?
                     "The internal joins were supplied to the model. Relative positions between sections are unverified.":
                     "Raw model suggestion only. Positions can overlap. Membership and contacts are unverified."}]);
+        }else if(d.combined!==undefined){
+            const i=+d.combined, row=evidence.combinations[i], key="flow-group-"+(i+1);
+            const [before,after]=pack.combinations[i];
+            const base=piece[row.start[0]].group;
+            open("Combined trial "+(i+1),[
+                {label:"Combined trial",transforms:after,key,full:true,
+                 note:`For review only. Existing joins stay fixed. ${inspection(row)}`},
+                {label:base?"Starting section":"Starting sherd",transforms:before,
+                 key:base||"starting-sherd",full:Boolean(base),
+                 note:"The other units are hidden. The camera can stay fixed for comparison."}]);
         }else if(d.seat!==undefined){
             const i=+d.seat, row=evidence.seats[i];
             const [before,after]=pack.seats[i];

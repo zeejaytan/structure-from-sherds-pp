@@ -61,6 +61,11 @@ def inspection_layout(data, option):
     elif kind == "context":
         poses = context_poses(data, audit["held"][index], pieces)
         meaning = "Trial only. The proposed contact moves each attached section as one."
+    elif kind == "group":
+        from .flow_groups import TrialGraph
+        poses = TrialGraph(data).replay(audit["combinations"][index])
+        meaning = ("Combined trial only. Repeated suggestions connect complete sections and "
+                   "individual sherds. Errors can accumulate between successive contacts.")
     elif kind == "draw":
         poses = audit["observations"][index]["poses"]
         meaning = ("Raw model suggestion only. The pieces can overlap or belong to different "

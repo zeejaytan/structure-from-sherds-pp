@@ -55,7 +55,11 @@ def _layouts(data, centres):
     for seat in audit["seats"]:
         group = {i: pieces[i]["pose"] for i in seat["section"]}
         seats.append([convert(group), convert(seat_poses(seat, pieces, data["groups"]))])
-    return dict(pairs=pairs, frames=frames, seats=seats)
+    combinations = []
+    for row in audit.get("combinations", []):
+        poses = row["poses"]
+        combinations.append([convert({i: poses[i] for i in row["start"]}), convert(poses)])
+    return dict(pairs=pairs, frames=frames, seats=seats, combinations=combinations)
 
 
 def prepare(source, data, workers, progress):

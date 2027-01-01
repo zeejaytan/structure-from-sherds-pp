@@ -180,6 +180,9 @@ def _proposals(data):
     for i, row in enumerate(flow.get("seats", []), 1):
         yield Layout(f"flow-seat-{i}", f"Trial {i} · {row['piece']} with neighbours",
                      len(row["section"])+1)
+    for i, row in enumerate(flow.get("combinations", []), 1):
+        count = len(row["members"])
+        yield Layout(f"flow-group-{i}", f"Combined trial {i} · {count} sherds", count)
     for i, row in enumerate(flow.get("held", []), 1):
         yield Layout(f"flow-pair-{i}", f"Review {i} · {row['a']} and {row['b']}", 2)
         if "conflicts" in flow:
@@ -236,6 +239,11 @@ def inspection_members(data, key):
     if kind == "seat":
         row = audit["seats"][index]
         keys = [*row["section"], row["piece"]]
+    elif kind == "group":
+        row = audit["combinations"][index]
+        keys = row["members"]
+        if set(keys) != set(row["poses"]) or not set(row["start"]).issubset(keys):
+            raise ValueError("check the members of the combined trial")
     elif kind == "pair":
         row = audit["held"][index]
         keys = [row["a"], row["b"]]

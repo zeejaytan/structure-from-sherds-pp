@@ -22,9 +22,44 @@ def _summary(source, factor, task, measurements):
         warnings.append(dict(first=a, second=b, status=hit["status"],
                              point_mm=hit["point"],
                              clearance_mm=hit.get("radius_mm", hit.get("clearance_mm"))))
-    return dict(layout=key, tested=result["tested"], skipped=result["skipped"],
+    folded = [p["id"] for p in placed if measurements[p["id"]].get("self_crossing_mm") is not None]
+    return dict(layout=key, folded=folded, tested=result["tested"], skipped=result["skipped"],
                 minimum_mm=RADIUS, crossings=len(result["crossings"]),
                 warnings=sorted(warnings, key=lambda row: (row["first"], row["second"])))
+
+
+def _combined(source, data, measurements, progress):
+    """Assemble a reversible trial and recheck all pairs, including remote neighbours."""
+    import numpy as np
+    from .flow_groups import TrialGraph
+
+    audit = data["flow"]
+    graph = TrialGraph(data)
+    factor, cache = data["mm_per_unit"], {}
+    combined, held = [], []
+
+    def samples(members):
+        for i in members:
+            if i not in cache:
+                p = dict(graph.pieces[i], pose=graph.original[i])
+                cache[i] = _load(source, p, factor).sample(256, seed=104729)[0]
+        return np.vstack([cache[i] for i in members])
+
+    for row, poses, reason in graph.candidates(samples):
+        if poses is not None:
+            key = f"flow-group-{len(combined)+1}"
+            placed = [dict(graph.pieces[i], pose=poses[i].tolist()) for i in row["members"]]
+            progress(f"Checking a combined trial of {len(placed)} sherds")
+            test = _summary(source, factor, (key, placed), measurements)
+            if test["warnings"] or test["skipped"]:
+                reason = "overlap" if test["warnings"] else "open"
+            else:
+                row.update(poses={p["id"]: p["pose"] for p in placed}, inspection=test)
+                combined.append(row)
+        if reason:
+            held.append(dict(members=row["members"], reason=reason, checks=row.get("checks", [])))
+    audit["combinations"] = combined
+    audit["combination_holds"] = held
 
 
 def inspect_trials(source, data, workers, progress):
@@ -53,5 +88,7 @@ def inspect_trials(source, data, workers, progress):
         measurements = dict(zip(files, map(_check, files.values())))
     for task, row in zip(tasks, rows):
         row["inspection"] = _summary(source, factor, task, measurements)
+    if len(audit["held"]) >= 2:
+        _combined(source, data, measurements, progress)
     total = sum(len(row["inspection"]["warnings"]) for row in rows)
     progress(f"Found {total} potential overlaps in trial positions")

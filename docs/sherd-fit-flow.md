@@ -326,11 +326,28 @@ and 2°. Each pass must also satisfy the contact and collision checks. The
 two starts may come from the same prediction. Agreement measures stability.
 It cannot establish that the join is real. The piece stays out of the fit.
 
+**Try together** compares the largest starting unit with a combined
+trial. This option appears only when at least three separate units are
+connected by measured contacts, each supported by at least two starts
+of the same model. Base and adapted models cannot pool their votes.
+The trial prefers a measured two-contact seat, then more repeated and
+longer break fits. The full movement of each attached section is fixed.
+All unused repeated links must agree within 5 mm and 10° on the two
+moving units. Check every link individually. Small differences can add
+up over a chain.
+
+The final check uses the original triangles across the whole trial.
+Open pairs, overlap warnings, conflicting positions or a separation
+decision hold it back. A folded scan can limit an otherwise clear
+check. Only one connected component appears in each trial export.
+The accepted fit and its ordinary exports remain unchanged.
+
 Download a display GLB or OBJ in the viewer. To export original triangles,
 use the number shown for the inspection layout in this particular report.
 
 ```sh
 sherd-fit export SCANS --placements fit/placements.json --layout flow-seat-1 --out seat
+sherd-fit export SCANS --placements fit/placements.json --layout flow-group-1 --out together
 sherd-fit export SCANS --placements fit/placements.json --layout flow-pair-1 --out pair
 sherd-fit export SCANS --placements fit/placements.json --layout flow-context-1 --out neighbours
 sherd-fit export SCANS --placements fit/placements.json --layout flow-draw-1 --out prediction
