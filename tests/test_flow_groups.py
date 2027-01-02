@@ -96,11 +96,17 @@ class CombinedTrials(unittest.TestCase):
             self.assertEqual(reason, "separation")
         for skip in (True, False):
             d = collection()
-            verdict = dict(skipped=int(skip), warnings=[] if skip else [dict(first="a", second="e")])
+            verdict = dict(layout="flow-group-1", skipped=int(skip),
+                           warnings=[] if skip else [dict(first="a", second="e")])
             with patch("sherd_fit.flow_inspection._summary", return_value=verdict):
                 _combined(Path("."), d, {}, lambda s: None)
             self.assertFalse(d["flow"]["combinations"])
-            self.assertEqual(d["flow"]["combination_holds"][0]["reason"], "open" if skip else "overlap")
+            blocked = d["flow"]["combination_holds"][0]
+            self.assertEqual(blocked["reason"], "open" if skip else "overlap")
+            self.assertEqual(blocked["inspection"]["warnings"], verdict["warnings"])
+            self.assertEqual(blocked["inspection"]["skipped"], int(skip))
+            self.assertNotIn("layout", blocked["inspection"])
+            self.assertNotIn("poses", blocked)
 
     def test_three_contacts_can_position_one_sherd_without_moving_the_section(self):
         from types import SimpleNamespace

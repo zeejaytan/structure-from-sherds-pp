@@ -46,6 +46,7 @@ def _combined(source, data, measurements, progress):
         return np.vstack([cache[i] for i in members])
 
     for row, poses, reason in graph.candidates(samples):
+        evidence = {}
         if poses is not None:
             key = f"flow-group-{len(combined)+1}"
             placed = [dict(graph.pieces[i], pose=poses[i].tolist()) for i in row["members"]]
@@ -53,11 +54,15 @@ def _combined(source, data, measurements, progress):
             test = _summary(source, factor, (key, placed), measurements)
             if test["warnings"] or test["skipped"]:
                 reason = "overlap" if test["warnings"] else "open"
+                # A rejected trial has no layout or exportable transforms. Keep the
+                # offending sherds visible without borrowing the next trial's key.
+                evidence["inspection"] = {k: v for k, v in test.items() if k != "layout"}
             else:
                 row.update(poses={p["id"]: p["pose"] for p in placed}, inspection=test)
                 combined.append(row)
         if reason:
-            held.append(dict(members=row["members"], reason=reason, checks=row.get("checks", [])))
+            held.append(dict(members=row["members"], reason=reason, checks=row.get("checks", []),
+                             **evidence))
     audit["combinations"] = combined
     audit["combination_holds"] = held
 

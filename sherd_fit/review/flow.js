@@ -6,6 +6,34 @@ function flowReview(){
     const root=$("model-checks"), canTurn=Boolean(pack?.binary);
     const names=Object.keys(evidence.models);
     const nameOf=m=>m.toUpperCase().replace("-LORA"," + LoRA");
+    const contextName=(id,method)=>method==="moca"?"MOCA group":({
+        "standard":"Loose sherds", "local":"Local group", "sorted":"MOCA-guided group",
+        "local-sections":"Local sections", "standard-sections":"Fitted sections",
+        "standard-free":"Free reference", "local-free":"Local · free reference",
+        "standard-garf-centred":"GARF centre estimate"
+    })[id]||id||"Loose sherds";
+    // A seed can cover many overlapping windows. Trace the movement itself:
+    // P_a * T_(a<-b) must equal P_b in the very same observation.
+    const matchedRuns=new WeakMap();
+    function origin(row,method){
+        const v=row.support[method];
+        if(!v?.pose)return -1;
+        if(matchedRuns.has(v))return matchedRuns.get(v);
+        const index=evidence.observations.findIndex(r=>{
+            if(r.method!==method||r.seed!==v.seed||
+               (row.state==="control"&&r.context?.endsWith("-sections")))return false;
+            const a=r.poses[row.a], b=r.poses[row.b];
+            if(!a||!b)return false;
+            for(let i=0;i<3;i++)for(let j=0;j<4;j++){
+                let z=0;
+                for(let k=0;k<4;k++)z+=a[i][k]*v.pose[k][j];
+                if(!(Math.abs(z-b[i][j])<1e-5))return false;
+            }
+            return true;
+        });
+        matchedRuns.set(v,index);
+        return index;
+    }
     const entries=[...evidence.held,...evidence.contacts];
     const conflicts=evidence.conflicts||[];
     const informed=model=>model.fixed_units?
@@ -20,10 +48,14 @@ function flowReview(){
     function inspection(row){
         const report=row.inspection;
         if(!report)return "";
-        const scope=report.layout.startsWith("flow-context-")?"With neighbours":"Trial";
+        const scope=report.layout?.startsWith("flow-context-")?"With neighbours":"Trial";
         const alerts=report.warnings.map(hit=>{
             const label=hit.status==="inside"?"Overlap":"Possible overlap";
-            return `${label} at ${hit.first} + ${hit.second}`;
+            const section=piece[hit.first]?.group;
+            const prior=section&&section===piece[hit.second]?.group?" within "+section:"";
+            const distance=Number.isFinite(hit.clearance_mm)?
+                " ("+hit.clearance_mm.toFixed(2)+" mm local distance)":"";
+            return `${label} at ${hit.first} + ${hit.second}${prior}${distance}`;
         });
         if(report.skipped)alerts.push(`${units(report.skipped,"pair")} with open or inconsistent scans`);
         if(report.folded?.length)alerts.push("Folded surfaces limit the check on "+report.folded.join(", "));
@@ -81,19 +113,22 @@ function flowReview(){
         <p>For a review pair, the gap is the signed separation across the break. A negative value suggests penetration. The step is the offset between adjacent wall surfaces. Both are medians in mm. Even a very small gap can occur at the wrong position. Choose Neighbours to see any attached sections in place.</p>
         <p>Combined trials link at least three separate units. For each connection at least two starts of one model agree with the measured fit. A trial with several breaks on one section takes priority. We check additional links for agreement and inspect the full group for overlap. Small position errors can accumulate across several joins. Confirm each break separately.</p>
         <p>Overlap warnings use the original triangles in the widest available trial, including neighbours. The test looks for a point at least 0.35 mm inside both closed scans. Open, inconsistent or folded surfaces can give only partial evidence. Small overlaps can escape the check.</p>
-        <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping contexts count once per seed. The same seed can still give different results on different hardware.</p></details>
+        <p>We hold each sherd still in turn, measure how far the other surface moves and report the larger root mean square distance. Millimetres and degrees describe the same closest prediction. A seed starts one random draw. Overlapping groups count once per seed. Open the run under a movement to see the sherds the model saw together. For an extended search, a contact inside a section can earn agreement only from the loose sherds. The same seed can still give different results on different hardware.</p></details>
         ${conflicts.length?`<details class="flow-key"><summary>Set aside for overlap · ${units(conflicts.length,"pair")}</summary>
           <p>The proposed break could meet in isolation. With the other sherds attached, sampled clay occupies the same space. The sections stay apart.</p>
           ${conflicts.map(x=>`<p>Trying ${x.pair.join(" + ")} would overlap ${x.collision.join(" and ")}.</p>`).join("")}
           </details>`:""}
         ${(evidence.combinations||[]).map(combined).join("")}
         ${evidence.combination_holds?.length?`<details class="flow-key"><summary>Combined trials set aside · ${evidence.combination_holds.length}</summary>
-          ${evidence.combination_holds.map(r=>`<p>${esc(r.members.join(", "))} · ${({overlap:"Overlap warning",open:"Incomplete surface check",separation:"A separation would be reversed",disagreement:"Repeated positions disagree"})[r.reason]}</p>`).join("")}</details>`:""}
+          ${evidence.combination_holds.map(r=>`<p>${esc(r.members.join(", "))} · ${({overlap:"Overlap warning",open:"Incomplete surface check",separation:"A separation would be reversed",disagreement:"Repeated positions disagree"})[r.reason]}${warning(r)}</p>`).join("")}</details>`:""}
         ${(evidence.seats||[]).map(seat).join("")}
         <div class="flow-tools"><h3 id="flow-total"></h3>
           <select id="flow-filter" aria-label="Contact type"><option value="">All contacts</option>
             <option value="review">For review</option><option value="added">Added</option>
-            <option value="control">Control</option><option value="near">Near a prediction</option></select>
+            <option value="control">Control</option><option value="near">Near a prediction</option>
+            <option value="repeated">Review · repeated</option>
+            <option value="warnings">Review · overlap warning</option>
+            <option value="partial">Review · incomplete check</option></select>
           <input id="flow-find" type="search" aria-label="Search by sherd or filename" placeholder="Sherd or filename"></div>
         <div id="flow-list"></div>
       </div>
@@ -102,6 +137,7 @@ function flowReview(){
         <div class="flow-tools"><h3 id="run-total"></h3>
           <select id="run-model" aria-label="Model">${names.map(m=>`<option value="${m}" ${m==="moca"?"selected":""}>${esc(nameOf(m))}</option>`).join("")}</select>
           <select id="run-seed" aria-label="Seed"></select>
+          <select id="run-context" aria-label="Type of model run" hidden></select>
           <select id="run-focus" aria-label="Containing sherd"><option value="">All sherds</option>${pieces.map(p=>`<option>${p.id}</option>`).join("")}</select>
         </div><div id="run-list"></div>
       </div></div>`;
@@ -109,13 +145,19 @@ function flowReview(){
         const v=x.support[m];
         if(evidence.models[m].fixed_units&&x.state==="control")return '<span class="flow-none">Given in section</span>';
         if(!v.seen)return '<span class="flow-none">No shared group</span>';
+        const index=origin(x,m), r=evidence.observations[index];
+        const button=canTurn&&r&&pack.frames?.[index]?
+            `<button class="flow-origin" data-origin="${index}" aria-label="Open ${esc(nameOf(m))} run ${index+1} for ${x.a} and ${x.b}">${esc(contextName(r.context,m))} · run ${index+1} ↗</button>`:"";
         return `<span class="flow-value ${v.near?"agrees":""}">${v.mm.toFixed(2)} mm · ${v.degrees.toFixed(1)}°</span>
-            <small>${v.near} of ${v.seen} near</small>`;
+            <small>${v.near} of ${v.seen} near</small>${button}`;
     }
     function links(){
         const text=$("flow-find").value.trim().toLowerCase(), kind=$("flow-filter").value;
         const rows=entries.filter(x=>(!kind||x.state===kind||
-            (kind==="near"&&Object.values(x.support).some(v=>v.near)))&&
+            (kind==="near"&&Object.values(x.support).some(v=>v.near))||
+            (kind==="repeated"&&x.state==="review"&&Object.values(x.support).some(v=>v.near>=2))||
+            (kind==="warnings"&&x.inspection?.warnings.length)||
+            (kind==="partial"&&(x.inspection?.skipped||x.inspection?.folded?.length)))&&
             [x.a,x.b,piece[x.a].file,piece[x.b].file].some(t=>t.toLowerCase().includes(text)));
         $("flow-total").textContent=units(rows.length,"pair");
         $("flow-list").innerHTML=rows.length?`<div class="flow-scroll"><table>
@@ -135,25 +177,31 @@ function flowReview(){
     }
     function runs(){
         const seed=Number($("run-seed").value), model=$("run-model").value, focus=$("run-focus").value;
-        const rows=evidence.observations.filter(r=>r.method===model&&r.seed===seed&&(!focus||r.poses[focus]));
+        const context=$("run-context").value;
+        const rows=evidence.observations.filter(r=>r.method===model&&r.seed===seed&&
+            (!context||r.context===context)&&(!focus||r.poses[focus]));
         const kind=model==="moca"?"group":"window";
         $("run-total").textContent=units(rows.length,kind);
         $("run-list").innerHTML=rows.map((r,i)=>{
             const keys=Object.keys(r.poses).sort(), ix=evidence.observations.indexOf(r);
             return `<article class="flow-run"><div>
                 <strong>${esc(nameOf(model))} ${kind} · ${units(keys.length,"sherd")}</strong>
-                <small>Seed ${seed} · ${esc(r.context||"standard")} · flow-draw-${ix+1}</small>
+                <small>Seed ${seed} · ${esc(contextName(r.context,model))} · flow-draw-${ix+1}</small>
                 ${canTurn?`<button class="secondary" data-flow-run="${ix}">Inspect in 3D</button>`:""}</div>
                 <div class="flow-chips">${keys.map(groupLink).join("")}</div></article>`;
         }).join("")||'<p class="flow-note">No group contains this sherd in the selected run.</p>';
     }
     function seeds(){
-        const items=evidence.models[$("run-model").value].seeds;
+        const m=$("run-model").value, info=evidence.models[m];
+        const contexts=info.contexts||[], control=$("run-context");
+        control.hidden=contexts.length<2;
+        control.replaceChildren(new Option("All groups",""),...contexts.map(k=>new Option(contextName(k,m),k)));
+        const items=info.seeds;
         $("run-seed").replaceChildren(...items.map(i=>new Option("Seed "+i,i)));
         runs();
     }
     $("run-model").onchange=seeds;
-    $("run-seed").onchange=$("run-focus").onchange=runs;
+    $("run-seed").onchange=$("run-focus").onchange=$("run-context").onchange=runs;
     $("flow-filter").onchange=$("flow-find").oninput=links;
     links();seeds();
 
@@ -206,9 +254,11 @@ function flowReview(){
             for(const name of names){
                 const v=row.support[name];
                 if(!reference[name])continue;
+                const run=origin(row,name);
+                const ref=run<0?"":`Run ${run+1} · ${contextName(evidence.observations[run].context,name)}. `;
                 options.push({label:nameOf(name)+" · seed "+v.seed,transforms:reference[name],
                     key:"proposal-"+name+"-"+id+"-"+v.seed,full:false,
-                    note:`Unverified prediction with ${row.a} held still. Difference from the fitted pose is ${v.mm.toFixed(2)} mm and ${v.degrees.toFixed(1)}°. Use Fit if the other piece is off screen.`});
+                    note:`${ref}Unverified prediction with ${row.a} held still. Difference from the fitted pose is ${v.mm.toFixed(2)} mm and ${v.degrees.toFixed(1)}°. Use Fit if the other piece is off screen.`});
             }
             if(trial&&reference.neighbours){
                 const whole={label:"With neighbours",transforms:reference.neighbours,
@@ -218,8 +268,8 @@ function flowReview(){
                 else options.push(whole);
             }
             open(row.a+" + "+row.b,options);
-        }else if(d.flowRun!==undefined){
-            const index=+d.flowRun, row=evidence.observations[index];
+        }else if(d.flowRun!==undefined||d.origin!==undefined){
+            const index=+(d.flowRun??d.origin), row=evidence.observations[index];
             const label=nameOf(row.method)+" · seed "+row.seed;
             open("Model run "+(index+1),[{label,transforms:pack.frames[index],key:"flow-draw-"+(index+1),
                 full:true,note:row.context?.endsWith("-sections")?

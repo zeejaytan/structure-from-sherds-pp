@@ -26,6 +26,8 @@
 .flow-body tbody tr:last-child td{border-bottom:none}
 .flow-body tr:hover td{background:#f8faf5}
 .flow-value.agrees{color:var(--green);font-weight:700}
+.flow-origin{display:block;margin-top:6px;background:none;border:0;padding:3px 0;font-size:12px;font-weight:600;color:var(--green);text-align:left}
+.flow-origin:hover,.flow-origin:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .flow-none{color:var(--muted)}
 .flow-run,.flow-seat{margin:12px 0;padding:16px 20px;gap:18px}
 .flow-seat img{width:108px;height:80px}
