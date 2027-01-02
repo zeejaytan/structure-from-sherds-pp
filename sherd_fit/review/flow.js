@@ -185,7 +185,7 @@ function flowReview(){
         draw(null);
     }
     $("flow-done").onclick=()=>dialog.close();
-    dialog.onclose=()=>viewer.removeAttribute("srcdoc");
+    dialog.onclose=()=>{if(!dialog.open)viewer.removeAttribute("srcdoc")};
     root.onclick=e=>{
         const btn=e.target.closest("button");
         if(!btn)return;
@@ -222,7 +222,7 @@ function flowReview(){
             const index=+d.flowRun, row=evidence.observations[index];
             const label=nameOf(row.method)+" · seed "+row.seed;
             open("Model run "+(index+1),[{label,transforms:pack.frames[index],key:"flow-draw-"+(index+1),
-                full:true,note:evidence.models[row.method].fixed_units?
+                full:true,note:row.context?.endsWith("-sections")?
                     "The internal joins were supplied to the model. Relative positions between sections are unverified.":
                     "Raw model suggestion only. Positions can overlap. Membership and contacts are unverified."}]);
         }else if(d.combined!==undefined){
@@ -246,3 +246,49 @@ function flowReview(){
         }
     };
 }
+
+// Offline reports can open directly at the same key used for 3D export.
+function openFlowLink(){
+    const match=/^#flow-(seat|group|pair|context|draw)-([1-9][0-9]*)$/.exec(location.hash);
+    if(!tray.flow||(!match&&location.hash!=="#model-checks"))return;
+    changePage("model-checks");
+    const root=$("model-checks"), dialog=$("flow-box");
+    if(dialog.open)dialog.close();
+    if(!match)return;
+    const kind=match[1], index=Number(match[2])-1;
+    const items={seat:tray.flow.seats,group:tray.flow.combinations,pair:tray.flow.held,
+        context:tray.flow.held,draw:tray.flow.observations}[kind];
+    const row=items?.[index];
+    if(!row||!Number.isSafeInteger(index)){
+        toast("That inspection number is unavailable in this report.");
+        return;
+    }
+    const run=kind==="draw";
+    root.querySelector(run?'[data-mode="runs"]':'[data-mode="links"]').click();
+    if(run){
+        $("run-model").value=row.method;
+        $("run-focus").value="";
+        $("run-model").onchange();
+        $("run-seed").value=String(row.seed);
+        $("run-seed").onchange();
+    }else if(kind==="pair"||kind==="context"){
+        $("flow-filter").value="";
+        $("flow-find").value="";
+        $("flow-filter").onchange();
+    }
+    const button=root.querySelector({
+        seat:`[data-seat="${index}"]`,
+        group:`[data-combined="${index}"]`,
+        pair:`[data-compare="${index}"]:not([data-context])`,
+        context:`[data-compare="${index}"][data-context]`,
+        draw:`[data-flow-run="${index}"]`
+    }[kind]);
+    if(!button){
+        toast("This inspection view is unavailable. Check the comparison table.");
+        return;
+    }
+    button.scrollIntoView({block:"center",inline:"nearest"});
+    button.click();
+}
+window.addEventListener("DOMContentLoaded",openFlowLink);
+window.addEventListener("hashchange",openFlowLink);

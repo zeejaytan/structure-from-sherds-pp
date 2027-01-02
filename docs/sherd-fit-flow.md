@@ -361,3 +361,10 @@ available when at least one other sherd is attached to either side. Each option 
 can conflict with one another or a review decision. They never change the
 saved assembly. The trial and ordinary exports both test the actual displayed
 positions for possible overlaps. Keep the export receipt with the model.
+
+To bookmark a view offline, append `#model-checks` or the layout key
+to the report's filename. For example, `review.html#flow-group-1` opens
+the first combined trial and `review.html#flow-seat-1` opens the first
+multi-contact seat if available. The same shortcut works with pair,
+context and draw numbers. Keep the bookmark with its original report.
+Numbers are local to that report.
