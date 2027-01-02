@@ -169,13 +169,71 @@ def _assign_offsets(path, predictions, jobs, active, frames):
             job["anchor_offset_mm"] = shift.tolist()
 
 
+def _search_jobs(method, active, pieces, seed, draws, proposals, apart, blocks, span):
+    """Use the same sample in three settings. Identical loose windows cost one call."""
+    jobs, seen = [], set()
+    slots = {i: k for k, i in enumerate(active)}
+
+    def collect(s, kind, parts, batches):
+        pooled = kind == "local-sections"
+        for group in batches:
+            # The worker sees one anonymous array with the pooled samples at the end.
+            ids = [len(active)+i if pooled else slots[i] for i in group]
+            key = s, tuple(ids)
+            if key not in seen:
+                jobs.append(dict(seed=s, ids=ids, context=kind, free_anchor=False,
+                                 unit_mm=_unit(method, parts, group, span)))
+                seen.add(key)
+
+    for s in range(seed, seed+draws):
+        collect(s, "standard", pieces, windows(active, pieces, 16, s))
+        collect(s, "local", pieces, neighbourhoods(active, pieces, 5, s, proposals, apart))
+        if blocks is not None:
+            units = list(range(len(blocks.units)))
+            # Entire sections can be kept apart even if some loose pairs are allowed.
+            if len(blocks.apart) < len(units)*(len(units)-1)//2:
+                collect(s, "local-sections", blocks.units,
+                        neighbourhoods(units, blocks.units, 5, s, blocks.offers, blocks.apart))
+    return jobs
+
+
+def _search_samples(loose, blocks):
+    if blocks is None:
+        return loose
+    offset = len(loose["areas"])
+    joined = dict(loose, areas=np.concatenate([loose["areas"], blocks.arrays["areas"]]))
+    for j in range(len(blocks.units)):
+        joined[f"s{offset+j}"] = blocks.arrays[f"s{j}"]
+    return joined
+
+
+def _return_motion(result, job, frames, names, blocks):
+    """A model call uses either loose or pooled coordinates, never both."""
+    mode = job.get("context")
+    if blocks is not None and mode in (None, "local-sections"):
+        if mode:
+            ids = [k-len(names) for k in job["ids"]]
+            if any(k < 0 or k >= len(blocks.units) for k in ids):
+                raise ValueError("invalid pooled sample in the search")
+            job = dict(job, ids=ids)
+        result, job = blocks.expand(result, job)
+        frames = blocks.frames
+    row = _restore(result, job, frames, names)
+    if mode:
+        row["context"] = mode
+    return row
+
+
 def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, device, workers,
-         adapter=None, references=None, blocks=None):
+         adapter=None, references=None, blocks=None, loose=None):
     entry = Path(__file__).with_name("_flow_worker.py").resolve()
     with TemporaryDirectory(prefix="sherd-fit-") as tmp:
         path = Path(tmp).resolve()
         spec, result = path / "input.json", path / "output.jsonl"
-        if blocks is None:
+        if loose is not None:
+            frames, arrays = loose
+            np.savez(spec.with_suffix(".npz"), **_search_samples(arrays, blocks))
+        elif blocks is None:
             frames = _pack(spec.with_suffix(".npz"), pieces, active, UNITS[units], method, seed)
         else:
             np.savez(spec.with_suffix(".npz"), **blocks.arrays)
@@ -199,17 +257,14 @@ def _run(python, repo, checkpoint, method, jobs, pieces, active, units, seed, de
         names = [pieces[i].name for i in active]
         restored = []
         for line, job in zip(rows, jobs):
-            result = json.loads(line)
-            if blocks is not None:
-                result, job = blocks.expand(result, job)
-            restored.append(_restore(result, job, frames, names))
+            restored.append(_return_motion(json.loads(line), job, frames, names, blocks))
         return restored
 
 
 def predict(source, out, *, units, method, python, repo, checkpoint, review=None, workers=1,
             seed=17, draws=3, window=16, span_mm=None, sort_with=None, device="cuda",
             free_anchor=False, neighbours=False, adapter=None, anchor_from=None,
-            sections=False, progress=print):
+            sections=False, explore=False, progress=print):
     """Generate a portable suggestion file. No change to the assembly or inputs."""
     from .engine import Decisions, _decisions, _match_inventory
 
@@ -219,6 +274,10 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
         raise ValueError("use a known model, 1–100 draws, valid seed and window of 2–100 sherds")
     if span_mm is not None and (not np.isfinite(span_mm) or not 1 <= span_mm <= 10000):
         raise ValueError("the model span must be between 1 and 10000 mm")
+    if explore and (method == "moca" or free_anchor or anchor_from or sort_with or sections
+                    or neighbours or window != 16):
+        raise ValueError("--explore sets its own windows, sections and anchor. "
+                         "Use GARF or TORA with the default window settings")
     if sections and (method == "moca" or anchor_from is not None or sort_with is not None):
         raise ValueError("--sections requires GARF or TORA without --anchor-from or --sort-with")
     if anchor_from is not None and (method != "tora" or free_anchor):
@@ -244,23 +303,26 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
     exe = Path(exe).absolute()
     choices = read_decisions(review) if review else Decisions()
     paths = paths_in(source)
-    blocks, proposals = None, []
-    if sections:
+    blocks, proposals, loose = None, [], None
+    if sections or explore:
         from .engine import solve
         from .flow_sections import pool
 
         progress("Fitting the ordinary sections before model prediction")
         control = solve(paths, units, workers, choices, progress,
-                        capture_offers=proposals.extend if neighbours else None)
+                        capture_offers=proposals.extend if neighbours or explore else None)
         pieces, repeats = control.pieces, control.repeats
         selected, apart, _ = _decisions(pieces, choices)
         inactive = {r.withheld for r in repeats}
         active = [i for i in selected if i not in inactive]
         if len(active) >= 2:
             frames, arrays = _samples(pieces, active, UNITS[units], method, seed)
-            blocks = pool(pieces, active, control.groups, proposals, apart, frames, arrays, seed)
+            if explore:
+                loose = frames, arrays
+            if control.groups or not explore:
+                blocks = pool(pieces, active, control.groups, proposals, apart, frames, arrays, seed)
             del arrays
-            if blocks is None:
+            if blocks is None and control.groups:
                 progress("One complete section. Checking the scans independently instead")
     else:
         pieces, indices = prepare(paths, UNITS[units], workers, progress)
@@ -274,22 +336,30 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
         del indices
     if len(active) < 2:
         raise ValueError("at least two distinct active scans are needed")
-    targets, parts = active, pieces
-    if blocks is not None:
-        targets, parts = list(range(len(blocks.units))), blocks.units
-        proposals, apart = blocks.offers, blocks.apart
-        progress(f"Testing {len(parts)} moving units. Internal joins cannot count as predictions")
-    affinity = (flow.affinities(flow.load([sort_with], pieces, units), len(pieces))
-                if sort_with else None)
-    jobs = []
-    for s in range(seed, seed+draws):
-        if neighbours:
-            groups = neighbourhoods(targets, parts, window, s, proposals, apart, affinity)
-        else:
-            groups = [active] if method == "moca" else windows(targets, parts, window, s, affinity)
-        for group in groups:
-            jobs.append(dict(seed=s, free_anchor=free_anchor, ids=[targets.index(i) for i in group],
-                             unit_mm=_unit(method, parts, group, span_mm)))
+    if explore:
+        jobs = _search_jobs(method, active, pieces, seed, draws, proposals, apart, blocks, span_mm)
+        if not any(j["context"] == "local-sections" for j in jobs):
+            blocks = None
+        for kind in ("standard", "local", "local-sections"):
+            count = sum(j["context"] == kind for j in jobs)
+            progress(f"Extended search · {kind} · {count} distinct windows")
+    else:
+        targets, parts = active, pieces
+        if blocks is not None:
+            targets, parts = list(range(len(blocks.units))), blocks.units
+            proposals, apart = blocks.offers, blocks.apart
+            progress(f"Testing {len(parts)} moving units. Internal joins cannot count as predictions")
+        affinity = (flow.affinities(flow.load([sort_with], pieces, units), len(pieces))
+                    if sort_with else None)
+        jobs = []
+        for s in range(seed, seed+draws):
+            if neighbours:
+                groups = neighbourhoods(targets, parts, window, s, proposals, apart, affinity)
+            else:
+                groups = [active] if method == "moca" else windows(targets, parts, window, s, affinity)
+            for group in groups:
+                jobs.append(dict(seed=s, free_anchor=free_anchor, ids=[targets.index(i) for i in group],
+                                 unit_mm=_unit(method, parts, group, span_mm)))
     progress(f"{method.upper()} · {len(active)} scans · {len(repeats)} repeats held · "
              f"{draws} draws · {len(jobs)} model calls")
     fingerprint = digest(checkpoint)
@@ -297,7 +367,7 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
     anchor_hash = digest(Path(anchor_from)) if anchor_from is not None else None
     references = flow.load([anchor_from], pieces, units) if anchor_hash else None
     rows = _run(exe, repo, checkpoint, method, jobs, pieces, active, units, seed, device,
-                workers, adapter, references, blocks)
+                workers, adapter, references, blocks, loose)
     data = dict(schema=flow.SCHEMA, method=method, units=units, pose_units="mm",
                 inventory=flow.inventory(pieces), checkpoint_sha256=fingerprint,
                 adapter_sha256=adaptation,
@@ -307,6 +377,8 @@ def predict(source, out, *, units, method, python, repo, checkpoint, review=None
                 sort_sha256=digest(Path(sort_with)) if sort_with else None, predictions=rows)
     if blocks is not None:
         data.update(schema=flow.SECTION_SCHEMA, fixed_blocks=blocks.names(pieces, active))
+    if explore:
+        data.update(schema=flow.SEARCH_SCHEMA, local_window=5)
     if anchor_hash:
         if digest(Path(anchor_from)) != anchor_hash:
             raise ValueError("GARF reference changed during prediction")

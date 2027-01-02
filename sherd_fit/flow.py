@@ -17,6 +17,7 @@ from .geometry import checked_pose, inverse
 
 SCHEMA = "sherd-fit/flow-1"
 SECTION_SCHEMA = "sherd-fit/flow-sections-1"
+SEARCH_SCHEMA = "sherd-fit/flow-search-1"
 METHODS = ("garf", "tora", "moca")
 
 
@@ -54,7 +55,9 @@ def unique(pairs):
 
 
 def _read_blocks(data, names):
-    if data["schema"] != SECTION_SCHEMA:
+    if data["schema"] == SEARCH_SCHEMA and "fixed_blocks" not in data:
+        return ()
+    if data["schema"] not in (SECTION_SCHEMA, SEARCH_SCHEMA):
         if "fixed_blocks" in data:
             raise ValueError("measured sections require a section prediction record")
         return ()
@@ -76,7 +79,7 @@ def _read_blocks(data, names):
 
 
 def decode(data, pieces, units):
-    if (not isinstance(data, dict) or data.get("schema") not in (SCHEMA, SECTION_SCHEMA)
+    if (not isinstance(data, dict) or data.get("schema") not in (SCHEMA, SECTION_SCHEMA, SEARCH_SCHEMA)
             or data.get("method") not in METHODS or data.get("pose_units") != "mm"):
         raise ValueError("expected a Sherd Fit flow-1 file with poses in mm")
     if data.get("units") != units or data.get("inventory") != inventory(pieces):
@@ -96,8 +99,13 @@ def decode(data, pieces, units):
                else "standard")
     if data.get("free_anchor"):
         context += "-free"
+    search = data["schema"] == SEARCH_SCHEMA
+    if search and (data["method"] == "moca" or data.get("window") != 16
+                   or data.get("local_window") != 5 or data.get("neighbours")
+                   or data.get("free_anchor") or data.get("sort_sha256") or data.get("anchor_sha256")):
+        raise ValueError("invalid settings for an extended search")
     blocks = _read_blocks(data, names)
-    if blocks:
+    if blocks and not search:
         context += "-sections"
     anchor = data.get("anchor_sha256")
     if anchor is not None:
@@ -133,11 +141,34 @@ def decode(data, pieces, units):
             groups.append(group)
         if len(seen) < 2 or seen != row["poses"].keys():
             raise ValueError("flow groups and poses disagree or contain too few sherds")
-        if blocks:
-            visible = [b for b in blocks if not b.isdisjoint(groups[0])]
+        # Only the pooled observations inherit the fitted section poses. Individual
+        # observations remain independent checks, even if the same sherds appear.
+        mode, fixed = context, blocks
+        if search:
+            mode = row.get("context")
+            if mode not in ("standard", "local", "local-sections"):
+                raise ValueError("missing or invalid search context")
+            if mode == "local-sections":
+                if not fixed:
+                    raise ValueError("section observations require a fixed partition")
+            else:
+                fixed = ()
+                if len(seen) > (16 if mode == "standard" else 5):
+                    raise ValueError("too many sherds in a search window")
+        elif "context" in row:
+            raise ValueError("per-window context requires an extended search")
+        if fixed:
+            visible = [b for b in fixed if not b.isdisjoint(groups[0])]
+            if search and len(visible) > 5:
+                raise ValueError("too many units in a search window")
             if len(visible) < 2 or set(groups[0]) != set().union(*visible):
                 raise ValueError("a prediction must contain at least two complete moving units")
-        frames.append(Frame(method, row["seed"], groups, checkpoint, adapter, context, blocks))
+        frames.append(Frame(method, row["seed"], groups, checkpoint, adapter, mode, fixed))
+    if search:
+        loose = {f.seed for f in frames if f.context == "standard"}
+        pooled = {f.seed for f in frames if f.blocks}
+        if loose != {f.seed for f in frames} or (blocks and pooled != loose):
+            raise ValueError("incomplete extended search")
     return frames
 
 

@@ -89,7 +89,8 @@ def run_predictions(run, request, source, units, review, workers, update):
                              method=method, python=cfg["python"], repo=cfg["repo"],
                              checkpoint=cfg["checkpoint"], adapter=adapter, seed=101,
                              draws=request["draws"], window=5 if local else 16, sections=profile.context == "sections",
-                             neighbours=local, free_anchor=profile.context == "free",
+                             neighbours=local, explore=profile.context == "explore",
+                             free_anchor=profile.context == "free",
                              sort_with=sort_with, anchor_from=anchor, progress=update)
         if record["adapter_sha256"] != expected or record["checkpoint_sha256"] != cfg["checkpoint_sha256"]:
             raise ValueError("model installation changed during inference")

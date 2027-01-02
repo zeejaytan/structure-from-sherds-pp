@@ -17,6 +17,9 @@ PROFILES = {
                          "Suggest rigid positions using the wear-trained GARF adapter."),
     "sections": Profile("GARF · whole sections", ("garf-lora",),
                         "Move fitted sections as one with worn GARF. Slow, experimental.", "sections"),
+    "explore": Profile("GARF · extended search", ("garf-lora",),
+                       "Try loose pieces in broad and local groups, then move fitted sections. "
+                       "Slow. Each random start votes once.", "explore"),
     "tora-worn": Profile("TORA · worn", ("tora-lora",),
                          "Predict point movements with the wear-trained TORA adapter, then fit rigid pieces."),
     "paired": Profile("Both worn models", ("garf-lora", "tora-lora"),

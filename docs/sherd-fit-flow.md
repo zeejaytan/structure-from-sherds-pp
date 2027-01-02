@@ -167,6 +167,7 @@ paired comparison, **GARF · worn** or **TORA · worn** for one adapter,
 or **MOCA then GARF · worn** to use suggested groups as a search hint.
 **GARF · local worn** tests small groups picked from break profiles.
 **GARF · whole sections** tries those groups with the earlier fits held rigid.
+**GARF · extended search** checks loose pieces and whole sections in one run.
 **GARF · compare local** compares the two GARF versions on these groups.
 **TORA · free worn** lets every piece move. **GARF then TORA · worn**
 uses the first model to estimate the reference position for the second.
@@ -249,6 +250,35 @@ with MOCA, `--sort-with` or `--anchor-from`.
 A mistake in the ordinary fit travels with its section. Check that fit
 first. Inspect **Neighbours** on a new proposal to see the surrounding
 sherds, including any overlap warnings. A review pair remains a trial.
+
+## Search both loose sherds and fitted sections
+
+For a broader review, choose **GARF · extended search**. Leave **Allow new joins**
+off while comparing positions. One model session uses the same anonymous
+samples and random starts in three arrangements.
+
+1. Give the model up to 16 loose pieces at a time.
+2. Pick groups of up to five loose pieces using the break profiles.
+3. Keep measured sections intact. Show up to five of these sections or loose pieces together.
+
+A section moves without changing its internal contacts. Only independent
+loose observations can provide a check on an existing join. Repeated views of
+the same pair in one draw count once. More windows cost more time and give
+the model more chances to propose a misleading contact. Check **Neighbours**
+and the original surfaces before relying on a proposed position.
+
+```sh
+sherd-fit predict SCANS --units mm --method garf --repo /models/GARF --python /env/garf/bin/python --checkpoint /weights/GARF.ckpt --adapter /weights/worn.ckpt --explore --draws 3 --seed 101 --out search
+sherd-fit assemble SCANS --units mm --flow search/flow.json --audit-only --out review
+```
+
+The command also accepts TORA with its own interpreter, weights and optional
+adapter. Use the real scan units in both commands. The search fixes the two
+window sizes, neighbourhood selection and anchor settings. It omits identical
+loose windows and skips the section pass when the geometry fit supplies no
+useful grouping. A single `sherd-fit/flow-search-1` record keeps the context
+of each observation. Recompute after changing scans, scale or review decisions.
+The ordinary prediction formats are still accepted.
 
 ## Optional experiments
 
