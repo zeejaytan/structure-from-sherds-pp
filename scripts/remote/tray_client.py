@@ -655,6 +655,10 @@ def _verify(folder, files, record, summary):
             raise RuntimeError("The model checks differ from this request.")
         for name, row in result["models"].items():
             source = audit["models"][name]
+            profile = PROFILES[task["models"]]
+            if (("context" in source or task["models"] == "combined")
+                    and source.get("context") != profile.context_for(name)):
+                raise RuntimeError("The returned search strategy differs from this request.")
             adapter = source["adapter"]
             if task["models"] == "centred" and name == "tora-lora":
                 if (source.get("anchor_sha256") != audit["models"]["garf-lora"]["sha256"]

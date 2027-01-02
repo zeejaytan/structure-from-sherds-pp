@@ -168,6 +168,12 @@ or **MOCA then GARF · worn** to use suggested groups as a search hint.
 **GARF · local worn** tests small groups picked from break profiles.
 **GARF · whole sections** tries those groups with the earlier fits held rigid.
 **GARF · extended search** checks loose pieces and whole sections in one run.
+**GARF + TORA + MOCA · extended** adds two further searches to that
+GARF run. Base TORA moves fitted sections in local groups. MOCA suggests
+membership and positions across the whole pile. The models receive no
+predictions from one another in this comparison. Its extra trials can
+increase the review workload. Choose **Base, worn and MOCA** instead when
+the question is how the two versions of each model differ.
 **GARF · compare local** compares the two GARF versions on these groups.
 **TORA · free worn** lets every piece move. **GARF then TORA · worn**
 uses the first model to estimate the reference position for the second.
@@ -279,6 +285,13 @@ loose windows and skips the section pass when the geometry fit supplies no
 useful grouping. A single `sherd-fit/flow-search-1` record keeps the context
 of each observation. Recompute after changing scans, scale or review decisions.
 The ordinary prediction formats are still accepted.
+
+To reproduce the three-model extended profile, keep the extended GARF file
+and make two more predictions on the same source with matching units and seeds.
+Use the standard MOCA command with `--seed 101`. Run base TORA with
+`--seed 101 --sections --neighbours --window 5`. Pass all three files via
+repeated `--flow` arguments to one audit. Each model has its own observations.
+Checks that compare movements across models use the actual scan coordinates.
 
 ## Optional experiments
 

@@ -133,6 +133,20 @@ class ClientChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.submit("/project/input", **args)
 
+    def test_extended_search_sets_one_strategy_per_model(self):
+        for profile in client.PROFILES.values():
+            if isinstance(profile.context, tuple):
+                self.assertEqual(len(profile.models), len(profile.context))
+            for model in profile.models:
+                self.assertIsInstance(profile.context_for(model), str)
+        combined = client.PROFILES["combined"]
+        self.assertEqual({k: combined.context_for(k) for k in combined.models},
+                         {"garf-lora": "explore", "tora": "sections", "moca": "standard"})
+        self.assertEqual(client.PROFILES["explore"].context_for("garf-lora"), "explore")
+        with self.assertRaises(ValueError):
+            combined.context_for("tora-lora")
+        self.assertFalse(client.model_request("combined")["extend"])
+
     def test_flow_draw_selection_has_no_dependency_on_mesh_processing(self):
         members = ["S001", "S002"]
         row = dict(poses={i: [] for i in members}, method="garf-lora", seed=102)

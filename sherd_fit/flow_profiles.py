@@ -8,7 +8,13 @@ class Profile:
     title: str
     models: tuple[str, ...]
     help: str
-    context: str = "standard"
+    context: str | tuple[str, ...] = "standard"
+
+    def context_for(self, model):
+        slot = self.models.index(model)
+        if isinstance(self.context, str):
+            return self.context
+        return self.context[slot]
 
 
 PROFILES = {
@@ -20,6 +26,9 @@ PROFILES = {
     "explore": Profile("GARF · extended search", ("garf-lora",),
                        "Try loose pieces in broad and local groups, then move fitted sections. "
                        "Slow. Each random start votes once.", "explore"),
+    "combined": Profile("GARF + TORA + MOCA · extended", ("garf-lora", "tora", "moca"),
+                        "Run extended worn GARF, base TORA on whole sections and MOCA on the pile. "
+                        "Allow extra time.", ("explore", "sections", "standard")),
     "tora-worn": Profile("TORA · worn", ("tora-lora",),
                          "Predict point movements with the wear-trained TORA adapter, then fit rigid pieces."),
     "paired": Profile("Both worn models", ("garf-lora", "tora-lora"),

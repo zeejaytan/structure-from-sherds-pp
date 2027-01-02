@@ -70,6 +70,7 @@ def run_predictions(run, request, source, units, review, workers, update):
     labels = {}
     for name in profile.models:
         method = name.removesuffix("-lora")
+        context = profile.context_for(name)
         cfg = config[method]
         update("Running "+name.upper().replace("-LORA", " + LoRA"))
         has_adapter = name.endswith("-lora")
@@ -80,22 +81,22 @@ def run_predictions(run, request, source, units, review, workers, update):
                 or (adapter and digest(Path(adapter)) != expected)):
             raise ValueError(f"the installed weights changed for {name}")
         sort_with = (out/"moca"/"flow.json"
-                     if profile.context == "sorted" and method != "moca" else None)
+                     if context == "sorted" and method != "moca" else None)
         anchor = (out/"garf-lora"/"flow.json"
-                  if profile.context == "centred" and method == "tora" else None)
-        local = profile.context in ("local", "sections")
+                  if context == "centred" and method == "tora" else None)
+        local = context in ("local", "sections")
         with _environment(cfg, out):
             record = predict(source, out/name, units=units, review=review, workers=workers,
                              method=method, python=cfg["python"], repo=cfg["repo"],
                              checkpoint=cfg["checkpoint"], adapter=adapter, seed=101,
-                             draws=request["draws"], window=5 if local else 16, sections=profile.context == "sections",
-                             neighbours=local, explore=profile.context == "explore",
-                             free_anchor=profile.context == "free",
+                             draws=request["draws"], window=5 if local else 16, sections=context == "sections",
+                             neighbours=local, explore=context == "explore",
+                             free_anchor=context == "free",
                              sort_with=sort_with, anchor_from=anchor, progress=update)
         if record["adapter_sha256"] != expected or record["checkpoint_sha256"] != cfg["checkpoint_sha256"]:
             raise ValueError("model installation changed during inference")
         path = out/name/"flow.json"
-        labels[name] = dict(source=cfg["revision"], sha256=digest(path),
+        labels[name] = dict(source=cfg["revision"], sha256=digest(path), context=context,
                             base=record["checkpoint_sha256"], adapter=record["adapter_sha256"],
                             windows=len(record["predictions"]))
         if anchor:
