@@ -102,6 +102,38 @@ class CombinedTrials(unittest.TestCase):
             self.assertFalse(d["flow"]["combinations"])
             self.assertEqual(d["flow"]["combination_holds"][0]["reason"], "open" if skip else "overlap")
 
+    def test_three_contacts_can_position_one_sherd_without_moving_the_section(self):
+        from types import SimpleNamespace
+        from sherd_fit.assembly import Group
+        from sherd_fit.flow_export import seat_poses
+        from sherd_fit.flow_seats import propose, _spread
+
+        points = probe([])
+        poses = [np.asarray(offset(x)) for x in [0., -1., 2.]]
+        self.assertEqual(_spread(poses, points), (3., 0.))
+        group = Group({k: np.eye(4) for k in range(3)}, [])
+        trial = SimpleNamespace(blocked=set(), samples=[points]*4)
+        fits = {(i, 3): SimpleNamespace(i=i, j=3, score=3.-i) for i in range(3)}
+        held = [dict(i=i, j=j) for i, j in fits]
+        with patch("sherd_fit.flow_seats._joint", return_value=(1., dict(piece=3))) as call:
+            self.assertEqual(propose([group], None, range(4), fits, held, trial), [dict(piece=3)])
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(len(call.call_args.args[2]), 3)
+        with patch("sherd_fit.flow_seats._joint",
+                   side_effect=[None, None, (1., dict(piece=3)), None]) as call:
+            propose([group], None, range(4), fits, held, trial)
+            self.assertEqual([len(c.args[2]) for c in call.call_args_list], [3, 2, 2, 2])
+        pieces = {i: dict(pose=offset(i), group="A01") for i in range(3)}
+        pieces[3] = dict(pose=None, group=None)
+        row = dict(section=[0, 1, 2], piece=3, contacts=[dict(neighbour=i) for i in range(3)],
+                   pose=offset(5.))
+        groups = [dict(members=[0, 1, 2])]
+        result = seat_poses(row, pieces, groups)
+        self.assertEqual(result[3], offset(5.))
+        self.assertIsNone(pieces[3]["pose"])
+        with self.assertRaises(ValueError):
+            seat_poses(dict(row, contacts=row["contacts"]+[row["contacts"][0]]), pieces, groups)
+
     def test_cycles_and_priority_of_two_contact_seat(self):
         d = collection()
         d["flow"]["held"].append(match("c", "e", 4.))

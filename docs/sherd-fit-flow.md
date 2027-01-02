@@ -319,18 +319,19 @@ A pair that would put another attached sherd through its neighbour is
 summarised under **Set aside for overlap**. Such a position is excluded
 from trials. Raw proposals remain available for diagnosis.
 
-An extra trial can appear when one loose piece touches two different
-neighbours in a section. Start at each break independently, refine both
-contacts with the whole section fixed, and require agreement within 1 mm
-and 2°. Each pass must also satisfy the contact and collision checks. The
-two starts may come from the same prediction. Agreement measures stability.
+An extra trial can appear when one loose piece touches two or more
+neighbours in a section. Consider up to six breaks, preferring the largest
+consistent subset. Start independently from each selected break and fit the
+others with the whole section fixed. Every pair of results must agree within
+1 mm and 2°. Each pass must also satisfy the contact and collision checks.
+The different starting positions may come from the same prediction. Agreement measures stability.
 It cannot establish that the join is real. The piece stays out of the fit.
 
 **Try together** compares the largest starting unit with a combined
 trial. This option appears only when at least three separate units are
 connected by measured contacts, each supported by at least two starts
 of the same model. Base and adapted models cannot pool their votes.
-The trial prefers a measured two-contact seat, then more repeated and
+The trial prefers a measured multi-contact seat, then more repeated and
 longer break fits. The full movement of each attached section is fixed.
 All unused repeated links must agree within 5 mm and 10° on the two
 moving units. Check every link individually. Small differences can add

@@ -39,10 +39,10 @@ def context_poses(data, row, pieces):
 def seat_poses(row, pieces, groups):
     section, loose = row["section"], row["piece"]
     neighbours = {c["neighbour"] for c in row["contacts"]}
-    if (len(neighbours) != 2 or not neighbours.issubset(section)
-            or len(row["contacts"]) != 2 or pieces[loose]["group"]
+    if (len(neighbours) < 2 or not neighbours.issubset(section)
+            or len(row["contacts"]) != len(neighbours) or pieces[loose]["group"]
             or not any(g["members"] == section for g in groups)):
-        raise ValueError("the trial must have two neighbours in one unchanged section")
+        raise ValueError("the trial must have at least two distinct neighbours in one unchanged section")
     return {**{i: pieces[i]["pose"] for i in section}, loose: row["pose"]}
 
 
@@ -54,7 +54,7 @@ def inspection_layout(data, option):
     pieces = {p["id"]: p for p in data["pieces"]}
     if kind == "seat":
         poses = seat_poses(audit["seats"][index], pieces, data["groups"])
-        meaning = "Trial only. A loose sherd is shown against two neighbours in a fixed section."
+        meaning = "Trial only. A loose sherd is shown against multiple neighbours in a fixed section."
     elif kind == "pair":
         poses = pair_poses(audit["held"][index], pieces)
         meaning = "Trial only. This possible contact was held for review."

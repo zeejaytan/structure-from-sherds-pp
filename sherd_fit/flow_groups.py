@@ -79,10 +79,11 @@ class TrialGraph:
             loose = seat["piece"]
             u = self.unit[seat["section"][0]]
             neighbours = {c["neighbour"] for c in seat["contacts"]}
-            if (self.unit[loose] != loose or len(neighbours) != 2 or len(seat["contacts"]) != 2
+            if (self.unit[loose] != loose or len(neighbours) < 2
+                    or len(seat["contacts"]) != len(neighbours)
                     or set(self.members[u]) != set(seat["section"])
                     or not neighbours.issubset(self.members[u])):
-                raise ValueError("invalid two-contact trial")
+                raise ValueError("invalid multi-contact trial")
             n = min(repeated.get(frozenset([loose, j]), 0) for j in neighbours)
             if n >= 2:
                 yield Edge(f"seat-{i}", u, loose, checked_pose(seat["pose"], loose), n,

@@ -1,4 +1,4 @@
-"""Look for a review position where one loose sherd meets two existing neighbours.
+"""Look for a review position where one loose sherd meets multiple neighbours.
 
 This is a separate inspection layout. Nothing in the control or the lists
 of accepted joins is modified, even when the trial looks convincing.
@@ -22,14 +22,19 @@ def _disagreement(left, right, points):
     return mm, float(angle(left[:3, :3].T @ right[:3, :3]))
 
 
-def _joint(group, loose, first, second, indices, points):
+def _spread(poses, points):
+    errors = [_disagreement(a, b, points) for a, b in combinations(poses, 2)]
+    return max(e[0] for e in errors), max(e[1] for e in errors)
+
+
+def _joint(group, loose, fits, indices, points):
     starts = []
-    for f in (first, second):
+    for f in fits:
         if f.i == loose:
             starts.append(group.poses[f.j] @ inverse(f.pose))
         else:
             starts.append(group.poses[f.i] @ f.pose)
-    mm, degrees = _disagreement(*starts, points)
+    mm, degrees = _spread(starts, points)
     if mm > 5. or degrees > 10.:
         return None
 
@@ -37,10 +42,10 @@ def _joint(group, loose, first, second, indices, points):
     # a different part of a smooth edge, even with a good initial vote.
     solutions = []
     for start in starts:
-        trial = Group({**group.poses, loose: start}, [first, second])
+        trial = Group({**group.poses, loose: start}, list(fits))
         refine(trial, indices, fixed=group.poses)
         solutions.append(trial.poses[loose])
-    spread, turn = _disagreement(*solutions, points)
+    spread, turn = _spread(solutions, points)
     if spread > 1. or turn > 2.:
         return None
     tests = []
@@ -49,7 +54,7 @@ def _joint(group, loose, first, second, indices, points):
             return None
         poses = {**group.poses, loose: pose}
         contacts = []
-        for f in (first, second):
+        for f in fits:
             verified = at_pose(f.i, f.j, inverse(poses[f.i]) @ poses[f.j], indices)
             if (not usable(verified) or verified.length < 6 or verified.coverage < .8
                     or verified.roughness > .45 or verified.agreement < .35):
@@ -83,10 +88,16 @@ def propose(groups, indices, candidates, held, trial):
     proposals = []
     for (loose, parent), choices in sorted(pairs.items()):
         best = None
-        for a, b in combinations(sorted(choices, key=lambda f: -f.score)[:6], 2):
-            trial_fit = _joint(membership[parent], loose, a, b, indices, trial.samples[loose])
-            if trial_fit is not None and (best is None or trial_fit[0] > best[0]):
-                best = trial_fit
+        # A third break may remove a clash left by either pair in isolation.
+        # Prefer the most measured neighbours that agree from every start.
+        ranked = sorted(choices, key=lambda f: -f.score)[:6]
+        for size in range(len(ranked), 1, -1):
+            for fits in combinations(ranked, size):
+                trial_fit = _joint(membership[parent], loose, fits, indices, trial.samples[loose])
+                if trial_fit is not None and (best is None or trial_fit[0] > best[0]):
+                    best = trial_fit
+            if best is not None:
+                break
         if best is not None:
             proposals.append(best[1])
     return proposals
