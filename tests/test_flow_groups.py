@@ -116,13 +116,17 @@ class CombinedTrials(unittest.TestCase):
         fits = {(i, 3): SimpleNamespace(i=i, j=3, score=3.-i) for i in range(3)}
         held = [dict(i=i, j=j) for i, j in fits]
         with patch("sherd_fit.flow_seats._joint", return_value=(1., dict(piece=3))) as call:
-            self.assertEqual(propose([group], None, range(4), fits, held, trial), [dict(piece=3)])
+            self.assertEqual(propose([group], None, fits, held, trial), [dict(piece=3)])
             self.assertEqual(call.call_count, 1)
             self.assertEqual(len(call.call_args.args[2]), 3)
         with patch("sherd_fit.flow_seats._joint",
                    side_effect=[None, None, (1., dict(piece=3)), None]) as call:
-            propose([group], None, range(4), fits, held, trial)
+            propose([group], None, fits, held, trial)
             self.assertEqual([len(c.args[2]) for c in call.call_args_list], [3, 2, 2, 2])
+        trial.blocked.add((1, 3))
+        with patch("sherd_fit.flow_seats._joint") as call:
+            self.assertEqual(propose([group], None, fits, held, trial), [])
+            call.assert_not_called()
         pieces = {i: dict(pose=offset(i), group="A01") for i in range(3)}
         pieces[3] = dict(pose=None, group=None)
         row = dict(section=[0, 1, 2], piece=3, contacts=[dict(neighbour=i) for i in range(3)],
